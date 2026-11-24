@@ -3,7 +3,11 @@
 // it keeps a year, where each wear happened, to about a kilometer, and for a
 // wear logged from a live window the weather it was logged in and the pick
 // shown (wearStamp). A wear can also keep the compliments it got (`praise`,
-// addPraise), which only the journal's own screens read: picks don't.
+// addPraise), which only the journal's own screens read: picks don't. One of
+// two bottles layered keeps the other as `with` (toggleWear's `partner`): the
+// window's wear is still one bottle, the one that went on first, and both
+// count as worn wherever a bottle's wears are counted (wornIds: rotation,
+// last worn, Most worn, a bottle's own history).
 import { describe } from './wmo.js';
 
 const KEY = 'scentcast.history';
@@ -13,12 +17,17 @@ export const MAX_PRAISE = 9;
 
 // A wear as the log keeps one: a bottle, a real date and day or night.
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** The bottle a wear was layered with (its `with`), or null: never the bottle itself. */
+export const partnerOf = h => (h?.with != null && h.with !== '' && String(h.with) !== String(h.id) ? String(h.with) : null);
+/** The bottles a wear is of: its own, then the one layered with it. */
+export const wornIds = h => (partnerOf(h) ? [String(h.id), partnerOf(h)] : [String(h.id)]);
 const isWear = h => Boolean(h) && typeof h === 'object' && h.id != null && h.id !== ''
   && typeof h.date === 'string' && ISO_DATE.test(h.date) && !Number.isNaN(Date.parse(h.date)) && (h.slot === 'day' || h.slot === 'night');
 // A wear's compliments as kept: a whole number from 1 to MAX_PRAISE, else none.
 const praiseOf = h => (Number.isInteger(h?.praise) && h.praise >= 1 ? Math.min(h.praise, MAX_PRAISE) : 0);
-const wearsOf = list => (Array.isArray(list) ? list.filter(isWear).map(({ praise, ...h }) => ({
+const wearsOf = list => (Array.isArray(list) ? list.filter(isWear).map(({ praise, with: partner, ...h }) => ({
   ...h, id: String(h.id), ...(h.pick != null && { pick: String(h.pick) }), ...(praiseOf({ praise }) && { praise: praiseOf({ praise }) }),
+  ...(partnerOf({ id: h.id, with: partner }) && { with: partnerOf({ id: h.id, with: partner }) }),
 })) : []);
 // A planned event as src/events.js keeps one ({ dateISO, slot, occasion id });
 // whether the app has the occasion is for the reader to check.
@@ -96,9 +105,15 @@ export function stampedWindow(h, lat = null) {
 // for Saturday's formal night was still worn for it, and where the trip's
 // card logged it). The log stays newest first, so a wear logged for an
 // earlier day goes in its place.
-export function toggleWear(id, dateISO, slot, where = null, occasion = null, stamp = null) {
+// `partner`: the bottle layered with it (Wear › Layer's "Wear this pair"),
+// kept as the wear's `with`. Given one, the toggle is the pair's: the same
+// two again clear the wear, and the bottle alone (or with another) becomes
+// the pair. Without one it's the bottle's, as ever: logged again it clears,
+// partner and all.
+export function toggleWear(id, dateISO, slot, where = null, occasion = null, stamp = null, partner = undefined) {
   const history = loadHistory();
   const current = wornIn(history, dateISO, slot);
+  const layered = partner === undefined ? null : partnerOf({ id, with: partner });
   const rest = history.filter(h => !(h.date === dateISO && h.slot === slot));
   const place = !stamp && Number.isFinite(current?.lat) && Number.isFinite(current.lon) ? current : where;
   // A live window's own stamp, even one with no weather (typical weather on
@@ -112,24 +127,30 @@ export function toggleWear(id, dateISO, slot, where = null, occasion = null, sta
     ...(use && { occasion: String(use) }),
     ...(wx && { wx }),
     ...(pick != null && { pick }),
+    ...(layered && { with: layered }),
+    // The bottle already logged, now layered (under this one, or over it) or
+    // no longer: it's still being worn, so its compliments stay.
+    ...(partner !== undefined && current?.praise && [id, layered].includes(current.id) && { praise: current.praise }),
   };
   const at = rest.findIndex(h => h.date < dateISO || (h.date === dateISO && slot === 'night'));
-  const next = current?.id === id ? rest : at < 0 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
+  const same = current?.id === id && (partner === undefined || partnerOf(current) === layered);
+  const next = same ? rest : at < 0 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
   save(next);
   return next;
 }
 
 /**
  * Adds `by` compliments to the wear logged for a window (takes them off for
- * a negative), when that wear is still `id`'s: another tab may have changed
- * or cleared it since the page was drawn, and a compliment is the bottle's.
+ * a negative), when that wear is still `id`'s (its own, or one it was
+ * layered in): another tab may have changed or cleared it since the page
+ * was drawn, and a compliment is the bottle's.
  * Saves and returns { history, praise: the wear's count now, changed }, or
  * null when the wear isn't there. A wear keeps up to MAX_PRAISE, and none
  * at 0; one logged again for another bottle starts without any (toggleWear).
  */
 export function addPraise(id, dateISO, slot, by = 1) {
   const history = loadHistory();
-  const at = history.findIndex(h => h.date === dateISO && h.slot === slot && h.id === String(id));
+  const at = history.findIndex(h => h.date === dateISO && h.slot === slot && wornIds(h).includes(String(id)));
   if (at < 0) return null;
   const { praise: had = 0, ...wear } = history[at];
   const praise = Math.max(0, Math.min(MAX_PRAISE, had + by));
@@ -151,11 +172,14 @@ export function praiseStats(history, todayISO, days = null) {
   const by = new Map();
   for (const h of history) {
     if (h.planned || h.date > todayISO || h.date < since) continue;
-    const row = by.get(h.id) ?? { id: h.id, praise: 0, wears: 0, praised: 0, latest: '' };
-    row.wears++;
-    if (praiseOf(h)) { row.praise += praiseOf(h); row.praised++; }
-    if (h.date > row.latest) row.latest = h.date;
-    by.set(h.id, row);
+    // A compliment on two bottles layered is both's.
+    for (const id of wornIds(h)) {
+      const row = by.get(id) ?? { id, praise: 0, wears: 0, praised: 0, latest: '' };
+      row.wears++;
+      if (praiseOf(h)) { row.praise += praiseOf(h); row.praised++; }
+      if (h.date > row.latest) row.latest = h.date;
+      by.set(id, row);
+    }
   }
   return [...by.values()].filter(r => r.praise)
     .sort((a, b) => b.praise - a.praise || b.praised / b.wears - a.praised / a.wears || b.latest.localeCompare(a.latest))
@@ -163,13 +187,42 @@ export function praiseStats(history, todayISO, days = null) {
 }
 
 /**
+ * The pairs worn layered over the last `days` days up to today (the whole
+ * log without `days`): [{ ids: [the one that usually went on first, the
+ * other], wears, latest }], most worn first, then the one worn more
+ * recently. The same two are one pair whichever went on first.
+ */
+export function pairStats(history, todayISO, days = null) {
+  const since = days ? shiftISO(todayISO, -(days - 1)) : '';
+  const by = new Map();
+  for (const h of history) {
+    if (h.planned || h.date > todayISO || h.date < since || !partnerOf(h)) continue;
+    const key = wornIds(h).sort().join('\n');
+    const row = by.get(key) ?? { firsts: new Map(), wears: 0, latest: '' };
+    row.wears++;
+    row.firsts.set(String(h.id), (row.firsts.get(String(h.id)) ?? 0) + 1);
+    if (h.date > row.latest) row.latest = h.date;
+    by.set(key, row);
+  }
+  return [...by].map(([key, { firsts, wears, latest }]) => {
+    const [a, b] = key.split('\n');
+    const first = (firsts.get(b) ?? 0) > (firsts.get(a) ?? 0) ? b : a;
+    return { ids: [first, first === a ? b : a], wears, latest };
+  }).sort((x, y) => y.wears - x.wears || y.latest.localeCompare(x.latest));
+}
+
+/**
  * Whether a wear button drawn from `shown` (the journal as the page had it)
  * finds its work done: another open tab logged that bottle for the window
  * since (a "Wear this"), or cleared it (a "Wearing"). Toggling then would
- * undo that tab's wear, so the page only reads the journal again.
+ * undo that tab's wear, so the page only reads the journal again. With a
+ * `partner`, the button is a pair's: done when the window holds those two.
  */
-export function wearSettled(shown, id, dateISO, slot) {
-  const wore = history => wornIn(history, dateISO, slot)?.id === id;
+export function wearSettled(shown, id, dateISO, slot, partner = undefined) {
+  const wore = history => {
+    const h = wornIn(history, dateISO, slot);
+    return h?.id === id && (partner === undefined || partnerOf(h) === partnerOf({ id, with: partner }));
+  };
   return wore(shown) !== wore(loadHistory());
 }
 
@@ -226,11 +279,12 @@ export function parseJournal(data) {
 // CLI's and the Omarchy widget's plans read to agree with the app's:
 // "scj1." then base64url of { t: the device's date, i: the bottle ids the
 // rest point into, w: wears as [bottle, days before t, 0 day | 1 night,
-// use?], h: switched-off bottles, s: stars and skin nudges as [bottle,
+// use?, the bottle layered with it?], h: switched-off bottles, s: stars and skin nudges as [bottle,
 // stars or 0, longevity, sillage], c: wears per use, e: the days and nights
 // planned for an occasion as [days after t, 0 day | 1 night, occasion id]
 // }. A wear's use is left out for 'daily' and 0 when it was logged without
-// one; readers from before `e` skip it. The wears are the
+// one (and written out, 'daily' too, before a partner); readers from before
+// `e` skip it, and ones from before layered wears read the bottle alone. The wears are the
 // last RECENT_DAYS days' (rotation), each other bottle's latest and the
 // journal's first (the nudge counts idle days from them), so a plan reads
 // them as it reads the whole log. No places: Claude and the widget are
@@ -254,8 +308,13 @@ export function journalToken(history, hidden = [], skin = {}, { todayISO, events
     .sort((a, b) => b.date.localeCompare(a.date) || (a.slot === b.slot ? 0 : a.slot === 'night' ? -1 : 1));
   const since = shiftISO(todayISO, -(RECENT_DAYS - 1));
   const kept = logged.filter(h => h.date >= since);
-  const seen = new Set(kept.map(h => h.id));
-  for (const h of logged) if (!seen.has(h.id)) { seen.add(h.id); kept.push(h); }
+  // Each other bottle's latest wear, layered ones counting for both.
+  const seen = new Set(kept.flatMap(wornIds));
+  for (const h of logged) {
+    if (wornIds(h).every(id => seen.has(id))) continue;
+    for (const id of wornIds(h)) seen.add(id);
+    kept.push(h);
+  }
   const first = logged.at(-1);
   if (first && !kept.includes(first)) kept.push(first);
   const ids = [], at = new Map();
@@ -266,7 +325,9 @@ export function journalToken(history, hidden = [], skin = {}, { todayISO, events
   };
   const w = kept.map(h => {
     const use = !h.occasion ? 0 : h.occasion === 'daily' ? undefined : String(h.occasion);
-    return [ref(h.id), daysBetweenISO(h.date, todayISO), h.slot === 'night' ? 1 : 0, ...(use === undefined ? [] : [use])];
+    const partner = partnerOf(h);
+    return [ref(h.id), daysBetweenISO(h.date, todayISO), h.slot === 'night' ? 1 : 0,
+      ...(partner ? [use ?? 'daily', ref(partner)] : use === undefined ? [] : [use])];
   });
   const h = [...hidden].map(ref);
   // Stars and nudges only: a bottle with just a note (src/skin.js) says nothing a plan reads.
@@ -310,7 +371,7 @@ export function journalFromToken(token) {
     need(Array.isArray(e) && Number.isInteger(e[1]) && [0, 1].includes(e[2]));
     const use = e.length < 4 ? 'daily' : e[3];
     need(use === 0 || typeof use === 'string');
-    return { id: bottle(e[0]), date: shiftISO(t, -e[1]), slot: e[2] ? 'night' : 'day', ...(use && { occasion: use }) };
+    return { id: bottle(e[0]), date: shiftISO(t, -e[1]), slot: e[2] ? 'night' : 'day', ...(use && { occasion: use }), ...(e.length > 4 && { with: bottle(e[4]) }) };
   });
   const skin = Object.fromEntries(s.map(e => {
     need(Array.isArray(e));
@@ -380,10 +441,11 @@ export function journalStats(history, todayISO, days = 30) {
   let wears = 0;
   for (const h of history) {
     if (h.date > todayISO) continue;
-    if (!lastWorn.has(h.id) || h.date > lastWorn.get(h.id)) lastWorn.set(h.id, h.date);
+    // A window is one wear, of two bottles when they were layered.
+    for (const id of wornIds(h)) if (!lastWorn.has(id) || h.date > lastWorn.get(id)) lastWorn.set(id, h.date);
     if (h.date < since) continue;
     wears++;
-    counts.set(h.id, (counts.get(h.id) ?? 0) + 1);
+    for (const id of wornIds(h)) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const top = [...counts].sort((a, b) => b[1] - a[1] || (lastWorn.get(b[0]) > lastWorn.get(a[0]) ? 1 : -1));
   return { wears, bottles: counts.size, top, lastWorn, since };

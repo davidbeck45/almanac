@@ -26,7 +26,7 @@
 // device's for the file's, store by store, for the stores the file carries.
 // mergeBackup is pure; restoreBackup reads each store as it's stored now,
 // merges and saves, so another open tab's changes are never saved over.
-import { parseJournal, isJournalToken, loadHistory, saveHistory, MAX_ENTRIES, MAX_PRAISE } from './history.js';
+import { parseJournal, isJournalToken, loadHistory, saveHistory, partnerOf, MAX_ENTRIES, MAX_PRAISE } from './history.js';
 import { loadSkin, saveSkin, tidySkin, mergeSkin, hasRating, loadAsked, saveAsked, tidyAsked } from './skin.js';
 import { loadEvents, saveEvents, tidyEvents } from './events.js';
 import { loadHidden, saveHidden, DEFAULT_HIDDEN } from './hidden.js';
@@ -108,9 +108,10 @@ function tidyRecord(r) {
 // the compliments addPraise gave it): a hand-edited file's other keys stay
 // out (`planned`, which rotation and Copy for Claude read as a plan, not a
 // wear).
-function tidyWear({ id, date, slot, lat, lon, occasion, wx, pick, praise }) {
+function tidyWear({ id, date, slot, lat, lon, occasion, wx, pick, praise, with: partner }) {
   return {
     id, date, slot,
+    ...(partnerOf({ id, with: partner }) && { with: partnerOf({ id, with: partner }) }),
     ...(Number.isFinite(lat) && Number.isFinite(lon) && { lat, lon }),
     ...(typeof occasion === 'string' && occasion && { occasion }),
     ...(isMap(wx) && { wx: Object.fromEntries(Object.entries(wx).filter(([, v]) => Number.isFinite(v))) }),

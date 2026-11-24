@@ -16,6 +16,8 @@
 import { packTrip, withEvents } from '../../pack.js';
 import { rank, daysBetween, isDisliked } from '../../engine.js';
 import { sprayGuide, decantFor } from '../../spray.js';
+import { bagLayers, pairLine } from '../../blend.js';
+import { pairingKept, warmPairing } from '../../layering.js';
 import { tripWindows, forecastError, placeClock, placeDate, windowOpen } from '../../weather.js';
 import { OCCASIONS, occasionById } from '../../occasions.js';
 import { shiftISO } from '../../history.js';
@@ -203,15 +205,18 @@ const eventWords = (occasion, slot) => {
 
 /**
  * The packing list as plain text, for the clipboard or a share sheet: the
- * bottles and their roles, then a line a day ("Sun, Oct 25: Terra by day;
- * date night: Sticky Fingers").
+ * bottles and their roles, the pairs among them worth layering (`layers`,
+ * bagLayers'), then a line a day ("Sun, Oct 25: Terra by day; date night:
+ * Sticky Fingers").
  */
-export function packingText(result, trip, { today = '' } = {}) {
+export function packingText(result, trip, { today = '', layers = [] } = {}) {
   const lines = [`Packing for ${trip.place.name}, ${datesText(trip.fromISO, trip.toISO)}`, ''];
   for (const b of result.bottles) {
     const decant = decantOf(b.record, result.plan);
     lines.push(`${b.record.name} (${b.record.brand}): ${uncap(roleOf(b.record, result.plan))}${decant ? `; ${uncap(decant.text)}` : ''}`);
   }
+  // Two of them layered are one more scent from the same bag (bagLayers).
+  if (layers.length) lines.push('', 'Layer from the bag:', ...layers.map(pairLine));
   lines.push('');
   for (const d of planDays(result.plan)) {
     const say = (p, slot) => p && (p.occasion ? `${eventWords(p.occasion, slot)}: ${p.pick.name}` : `${p.pick.name} ${slot === 'day' ? 'by day' : 'at night'}`);
@@ -338,8 +343,26 @@ function noticesHTML(result, max) {
   return out.join('');
 }
 
-/** The packed bottles on their shelf, why each, and the list to copy. */
-export function tripPackHTML(result, trip, { canShare = false } = {}) {
+// The pairs among the packed bottles worth layering: what each smells like,
+// what it's for and how much of each, a blend being one more scent from the
+// same bag.
+function layersHTML(layers) {
+  if (!layers.length) return '';
+  const rows = layers.map(({ base, pair }) => {
+    const [first, second] = pair.first.id === base.id ? [base, pair.fragrance] : [pair.fragrance, base];
+    return `<li><p class="trip-layer-names"><b>${esc(first.name)} + ${esc(second.name)}</b></p>
+      <p>${esc(pair.blend.smell)}</p>
+      <p class="trip-layer-how">${esc(`${pair.blend.for.text} ${pair.blend.sprays.text}`)}</p></li>`;
+  }).join('');
+  return `<div class="trip-layers" role="group" aria-labelledby="trip-layers-title">
+    <h3 id="trip-layers-title">${icon.plus}Layer from the bag</h3>
+    <p class="muted small">Two of these worn together make a scent you didn’t pack.</p>
+    <ul>${rows}</ul>
+  </div>`;
+}
+
+/** The packed bottles on their shelf, why each, the pairs among them worth layering (`layers`, bagLayers'), and the list to copy. */
+export function tripPackHTML(result, trip, { canShare = false, layers = [] } = {}) {
   const first = record => result.plan.find(p => p.pick === record)?.window;
   const bags = result.bottles.map(b => {
     const f = b.record;
@@ -363,6 +386,7 @@ export function tripPackHTML(result, trip, { canShare = false } = {}) {
     ${sectionHead(`${icon.suitcase}Pack ${plural(result.bottles.length, 'bottle')}`, '', { id: 'trip-pack-title' })}
     <ul class="trip-bags" style="--n:${result.bottles.length}">${bags}</ul>
     ${noticesHTML(result, trip.max)}
+    ${layersHTML(layers)}
     <div class="trip-actions">
       <div class="trip-max"><span id="trip-max-label">Bottles at most</span>${maxSeg(trip.max)}</div>
       <div class="trip-share">
@@ -466,6 +490,31 @@ const sameDates = (a, b) => Boolean(a && b) && samePlace(a.place, b.place) && a.
 let memo = null; // { trip, frags, result, contexts }
 let queued = null; // { trip, frags } to pack once the page has painted
 
+// The packed bottles' pairs worth layering, worked out once for a plan. A
+// pair is judged against each bottle's pairing across the whole list (n² of
+// them), so a list past LAYERS_INLINE works that out in slices once the pane
+// has painted (`app` given), the block joining the pack when it's in; Copy
+// and Share, which someone asked for, work it out there and then.
+const LAYERS_INLINE = 40;
+let layered = { result: null, frags: null, layers: [] };
+let warming = null;
+function layersOf(result, frags = rankedFragrances(), app = null) {
+  if (layered.result === result && layered.frags === frags) return layered.layers;
+  if (app && frags.length > LAYERS_INLINE && !pairingKept(frags)) {
+    if (warming !== frags) {
+      warming = frags;
+      warmPairing(frags).then(() => {
+        if (warming !== frags) return;
+        warming = null;
+        if (onTrip()) repaint(app);
+      }, () => { warming = null; });
+    }
+    return [];
+  }
+  layered = { result, frags, layers: bagLayers(result.bottles.map(b => b.record), frags) };
+  return layered.layers;
+}
+
 function packNow(trip, frags = rankedFragrances()) {
   if (memo?.trip === trip && memo.frags === frags) return memo.result;
   const events = trip.events.map(e => ({ ...e, occasion: occasionById(e.occasion) }));
@@ -511,7 +560,7 @@ export function renderTrip(app = null) {
   if (!shown) return head + skeleton('Planning what to pack…');
   for (const [key, win, occasion, ranked] of memo.contexts) storeContext(key, relabel(win, there), occasion, ranked, { place: memo.trip.place });
   return `${head}
-    <div class="trip-out${result ? '' : ' refreshing'}"${result ? '' : ' aria-busy="true"'}>${tripPackHTML(shown, trip, { canShare: canShare() })}${tripPlanHTML(shown, { today: there })}</div>`;
+    <div class="trip-out${result ? '' : ' refreshing'}"${result ? '' : ' aria-busy="true"'}>${tripPackHTML(shown, trip, { canShare: canShare(), layers: layersOf(shown, rankedFragrances(), app) })}${tripPlanHTML(shown, { today: there })}</div>`;
 }
 
 // An event filled in but not added yet counts: Plan adds it first. One
@@ -837,7 +886,7 @@ export const actions = {
   async 'trip-copy'(el, app) {
     const trip = savedTrip();
     if (!trip) return;
-    const ok = await copyText(packingText(packNow(trip), trip, { today: todayThere(trip) }));
+    const ok = await copyText(packingText(packNow(trip), trip, { today: todayThere(trip), layers: layersOf(packNow(trip)) }));
     const instead = canShare() ? 'Try Share instead.' : 'Select the plan and copy it yourself.';
     app.showToast(ok ? '<span>Packing list copied</span>' : `<span class="note">This browser won’t let the page copy. ${instead}</span>`, { tone: ok ? 'success' : 'error' });
   },
@@ -845,7 +894,7 @@ export const actions = {
     const trip = savedTrip();
     if (!trip) return;
     try {
-      await navigator.share({ title: `Packing for ${trip.place.name}`, text: packingText(packNow(trip), trip, { today: todayThere(trip) }) });
+      await navigator.share({ title: `Packing for ${trip.place.name}`, text: packingText(packNow(trip), trip, { today: todayThere(trip), layers: layersOf(packNow(trip)) }) });
     } catch (err) {
       if (err?.name !== 'AbortError') app.showToast('<span>Couldn’t open sharing. Copy the list instead.</span>', { tone: 'error' });
     }

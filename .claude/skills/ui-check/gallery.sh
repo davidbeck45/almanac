@@ -4,7 +4,7 @@
 # root with the app served:
 #   bash .claude/skills/ui-check/gallery.sh [APP] [OUT] [NAME...]
 # APP defaults to http://127.0.0.1:5173/, OUT to shots/gallery. NAMEs pick
-# screens: now week occasion trip owned wishlist worn insights discover
+# screens: now week occasion trip layer owned wishlist worn insights discover
 # bottle shop compare settings (shop: the page of a bottle not in the
 # wardrobe). Files are OUT/<theme>-<name>-<W>x<H>.png. dev/shoot.mjs's
 # lines about console errors, failed requests or waits that timed out go to
@@ -21,6 +21,7 @@ SCREENS=(
   'week|#/wear/week|.wk-list'
   'occasion|#/wear/occasion/formal|.pick'
   'trip|#/wear/trip|.trip-form'
+  'layer|#/wear/layer|.pair-bottle'
   'owned|#/wardrobe/owned|.row'
   'wishlist|#/wardrobe/wishlist|.wish-reasons, .message'
   'worn|#/wardrobe/worn|.calendar'

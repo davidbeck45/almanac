@@ -1,5 +1,5 @@
 // Hash routes, so deep links and Back work without a server:
-//   #/wear/now | week[?plan=…] | occasion[/<id>] | trip
+//   #/wear/now | week[?plan=…] | occasion[/<id>] | trip | layer[?for=<occasion>&pair=<id>,<id>]
 //   #/wardrobe/owned | wishlist | worn | insights
 //   #/discover[?q=…&styles=…&seeds=…&…] (a bottle's style links: ?styles=<id>,<id>)
 //   #/bottle/<id>[?ctx=<context key>]
@@ -19,8 +19,10 @@ const LEGACY_VIEWS = { today: '#/wear/now', week: '#/wear/week', occasion: '#/we
 // (src/views/discover/query.js reads and writes them).
 const DISCOVER_KEYS = ['q', 'by', 'tab', 'styles', 'mode', 'seeds', 'season', 'time', 'lean', 'longevity', 'projection', 'safe', 'discontinued', 'mists'];
 // The query keys each kind of route keeps (a pane's under 'dest/pane'): the
-// Week's `plan` is a plan link's events to confirm (src/events.js parseEventText).
-const QUERY_KEYS = { bottle: ['ctx'], discover: DISCOVER_KEYS, 'wear/week': ['plan'] };
+// Week's `plan` is a plan link's events to confirm (src/events.js parseEventText),
+// the Layer pane's `for` the occasion its pairs dress for and `pair` the two
+// bottles tried against each other (src/views/wear/layer.js).
+const QUERY_KEYS = { bottle: ['ctx'], discover: DISCOVER_KEYS, 'wear/week': ['plan'], 'wear/layer': ['for', 'pair'] };
 // The panes that take an argument, and which ones they know: an unknown one
 // is dropped, so the shell rewrites the URL to the pane alone.
 const PANE_ARGS = { 'wear/occasion': id => Boolean(occasionById(id)) };

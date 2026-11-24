@@ -1,18 +1,21 @@
 // Wear: what to wear now (the hero and the next window), the week ahead, for
-// an occasion (now, or on another date or in another place), or on a trip.
+// an occasion (now, or on another date or in another place), on a trip, or
+// layered two at a time.
 // Templates are pure (test/ui.test.js and test/wear.test.js render them);
 // the panes read src/app/state.js. The Trip pane lives in wear/trip.js, the
-// Occasion pane's "When and where?" in wear/when.js, and the place and date
-// pickers both use in wear/pickers.js. Styles: src/css/wear.css.
+// Layer pane in wear/layer.js, the Occasion pane's "When and where?" in
+// wear/when.js, and the place and date pickers both use in wear/pickers.js.
+// Styles: src/css/wear.css.
 import { renderScene, stagePoint, skyLight } from '../scene.js';
 import { calendarSeason, eventPhrase, isDisliked, PLAN_MARGIN } from '../engine.js';
 import { OCCASIONS, occasionById } from '../occasions.js';
 import { sprayGuide } from '../spray.js';
+import { blendSprays } from '../blend.js';
 import { packTrip } from '../pack.js';
 import { planTies, rankedTies, tieLine, contrast } from '../contrast.js';
 import { setSkin, loadSkin, loadAsked, markAsked, wasAsked } from '../skin.js';
 import { theme } from '../theme.js';
-import { toggleWear, wearStamp, wornIn, journalStats, journalFreshness, shiftISO, wearSettled, loadHistory, MAX_PRAISE } from '../history.js';
+import { toggleWear, wearStamp, wornIn, partnerOf, journalStats, journalFreshness, shiftISO, wearSettled, loadHistory, MAX_PRAISE } from '../history.js';
 import { parseEventText, loadEvents } from '../events.js';
 import { WINDOWS } from '../weather.js';
 import { routeHash, go } from '../app/router.js';
@@ -28,6 +31,7 @@ import {
 import * as trip from './wear/trip.js';
 import * as when from './wear/when.js';
 import * as pickers from './wear/pickers.js';
+import * as layer from './wear/layer.js';
 
 // ---------- The sky ----------
 
@@ -189,10 +193,11 @@ export function tiesHTML(ties, win, ctx, { when } = {}) {
 // and how much to spray (`spray`: sprayGuide's answer; it opens the bottle
 // page's spray section), for a window planned for an occasion (`event`, the
 // window) what for, with a way to clear it, then the bottles that suit the
-// window as well (`ties`, in `win`) and Now's question about the pick, when
+// window as well (`ties`, in `win`), the bottle it's layered with once he's
+// wearing a pair (`layered`, markup) and Now's question about the pick, when
 // it asks one (`ask`, markup); elsewhere (`full`) it shows the photo and name
 // too, and the ties as suiting `tieWhen` ("formal wear") just as well.
-export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicker = '', spray = null, event = null, ties = [], win = null, tieWhen, ask = '', praise = '' } = {}) {
+export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicker = '', spray = null, event = null, ties = [], win = null, tieWhen, ask = '', praise = '', layered = '' } = {}) {
   const f = entry.fragrance;
   const wash = `--accord:${accordColor(Object.keys(f.accords)[0])}`;
   const open = (cls, inner, label = '') => `<button class="${cls}" data-action="open" data-ctx="${esc(ctx)}" data-id="${esc(f.id)}"${label ? ` aria-label="${esc(label)}"` : ''}>${inner}</button>`;
@@ -206,6 +211,7 @@ export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicke
       ${tiesHTML(ties, win, ctx)}
       ${chips(f.accords)}
       ${canWear || hint ? `<div class="pick-actions">${hint}${canWear ? wearButton(entry, ctx, worn) : ''}</div>` : ''}
+      ${layered}
       ${praise}
       ${ask}
     </div>`;
@@ -223,6 +229,18 @@ export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicke
     </div>
     <div class="pick-actions">${canWear ? wearButton(entry, ctx, worn) : ''}${matchBadge(entry)}</div>
   </div>`;
+}
+
+/**
+ * Now's card once he's wearing a pair (Wear › Layer's "Wear this pair"): the
+ * bottle layered with the one the card is for, which opens its page, and how
+ * much of each (`sprays`, blendSprays': the card's bottle went on first), in
+ * place of the card's own spray line, which counts for the bottle alone.
+ */
+export function pickLayeredHTML(f, ctx, sprays = null) {
+  const said = ({ count, unit }) => `${count} ${unit}${count === 1 ? '' : 's'}`;
+  const how = sprays ? `: ${said(sprays.first)} of this first, then ${sprays.second.unit === sprays.first.unit ? sprays.second.count : said(sprays.second)} of it on top` : '';
+  return `<p class="pick-layered">${icon.plus}<span>Layered with <button class="link-btn" data-action="open" data-ctx="${esc(ctx)}" data-id="${esc(f.id)}">${esc(f.name)}</button>${esc(how)}</span></p>`;
 }
 
 /**
@@ -764,14 +782,20 @@ function nowPane(app) {
   const ties = planTies(todayPlan(), { history: state.history })[slots.findIndex(p => p.win === win)] ?? [];
   const ask = nowQuestion(pick, worn);
   // Wearing the pick, with no question in its place: a compliment can be noted on the wear.
-  const wear = worn === pick.fragrance.id && !ask.inPick ? wornIn(state.history, win.dateISO, win.slot) : null;
+  const logged = worn === pick.fragrance.id ? wornIn(state.history, win.dateISO, win.slot) : null;
+  const wear = ask.inPick ? null : logged;
   const praise = wear ? pickPraiseHTML(pick.fragrance, wear) : '';
+  // Two bottles layered: the card's is the one that went on first.
+  const partner = logged && partnerOf(logged) ? findRecord(partnerOf(logged)) : null;
   return `${banner()}${firstVisit() ? welcomeHTML() : ''}
     ${awayHTML}
     <section class="card slot" aria-labelledby="slot-title">
       ${slotHeadHTML(win, nowHour(), { id: 'slot-title' })}
       <div class="now-picks">
-        ${pickHTML(pick, win.slot, worn, { canWear: canWear(win), spray: sprayGuide(pick.fragrance, win, win.occasion ?? null), event: win, ties, win, ask: ask.inPick, praise })}
+        ${pickHTML(pick, win.slot, worn, {
+    canWear: canWear(win), spray: partner ? null : sprayGuide(pick.fragrance, win, win.occasion ?? null), event: win, ties, win, ask: ask.inPick, praise,
+    layered: partner ? pickLayeredHTML(partner, win.slot, blendSprays(pick.fragrance, partner, win, win.occasion ?? null)) : '',
+  })}
         ${other ? nextWindowHTML(other, wornId(other.win), nowHour()) : ''}
       </div>
       ${away ? '' : allDayHTML(allDayPick(), win.slot)}
@@ -867,6 +891,13 @@ function tripPane(app) {
   return banner() + trip.renderTrip(app);
 }
 
+// Pairs to layer (wear/layer.js): the forecast when there is one, bottles either way.
+function layerPane(app, route) {
+  if (!state.demo && !state.shared && state.active === 'demo') return skeletonHTML(1);
+  if (!activeFragrances().length) return banner() + emptyState();
+  return banner() + layer.renderLayer(app, route);
+}
+
 const place = () => state.loc?.name ?? 'your area';
 
 export const wear = {
@@ -885,6 +916,7 @@ export const wear = {
       after: showChosenOccasion,
     },
     { id: 'trip', label: 'Trip', title: () => 'Trip', heading: trip.tripHeading, render: tripPane, after: app => trip.freshenTrip(app) },
+    { id: 'layer', label: 'Layer', title: () => 'Layer', heading: layer.layerHeading, render: layerPane },
   ],
   // The headings are for screen readers and the tab title: the hero says it.
   hiddenHeading: true,
@@ -957,6 +989,7 @@ function answerSkin(el, app, key) {
 }
 
 export const actions = {
+  ...layer.actions,
   ...trip.actions,
   ...when.actions,
   ...pickers.actions,
@@ -1115,6 +1148,7 @@ export const fields = { ...pickers.fields };
 export const changes = {
   ...trip.changes,
   ...when.changes,
+  ...layer.changes,
   // Plan the week: a choice saves as it's made and the Week behind the sheet
   // plans around it. The sheet stays as drawn, so its select keeps focus,
   // and its status line says what the choice did.

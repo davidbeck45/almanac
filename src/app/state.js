@@ -6,7 +6,7 @@ import { rank, rankEvent, planWindows } from '../engine.js';
 import { planTies, TIE_POINTS } from '../contrast.js';
 import { week, wxAt, standIn, cachedForecast, forecastError, clock, placeClock, windowOpen } from '../weather.js';
 import { loadLocation } from '../location.js';
-import { loadHistory, wornIn, journalStats, journalCalendar, occasionCounts, addPraise } from '../history.js';
+import { loadHistory, wornIn, wornIds, journalStats, journalCalendar, occasionCounts, addPraise } from '../history.js';
 import { loadHidden, hiddenFor } from '../hidden.js';
 import { applySkin, loadSkin, skinStamp } from '../skin.js';
 import { loadEvents, setEvent as storeEvent, eventOn, withStoredEvents } from '../events.js';
@@ -459,7 +459,7 @@ export const todayISO = () => state.wx?.todayISO ?? deviceToday();
 
 export function wearInfo(id) {
   if (!state.wx) return null;
-  const stats = journalStats(state.history.filter(h => h.id === id), state.wx.todayISO);
+  const stats = journalStats(state.history.filter(h => wornIds(h).includes(id)), state.wx.todayISO);
   return { count: stats.wears, last: stats.lastWorn.get(id) ?? null };
 }
 

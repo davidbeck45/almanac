@@ -747,7 +747,8 @@ export function daysBetween(fromISO, toISO) {
 export function rotationPenalty(fragId, history, todayISO, slot) {
   let penalty = 0, daysAgo = null, planned = false, latest = 0;
   for (const h of history) {
-    if (h.id !== fragId) continue;
+    // A wear layered with this bottle (`with`) was a wear of it too.
+    if (h.id !== fragId && h.with !== fragId) continue;
     if (h.date === todayISO && h.slot === slot) continue;
     const d = daysBetween(h.date, todayISO);
     if (d < 0 || d >= ROTATION_PENALTY.length) continue;
@@ -789,7 +790,7 @@ function nudgeIdle(scored, history, todayISO, slot, saved) {
   for (const h of history) {
     if (h.date > todayISO || (h.date === todayISO && h.slot === slot)) continue;
     if (!h.planned && (start === null || h.date < start)) start = h.date;
-    if (!last.has(h.id) || h.date > last.get(h.id)) last.set(h.id, h.date);
+    for (const id of h.with ? [h.id, h.with] : [h.id]) if (!last.has(id) || h.date > last.get(id)) last.set(id, h.date);
   }
   if (start === null || !scored.length) return;
   const since = f => {

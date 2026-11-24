@@ -245,6 +245,9 @@
 /* Wearing the pick: a quiet line for a compliment it got, its count and Undo. */
 .pick-praise { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin-top: var(--s-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .pick-praise > svg { flex: none; width: 14px; height: 14px; color: var(--text-tertiary); }
+/* Wearing a pair: the bottle layered with the card's. */
+.pick-layered { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.pick-layered > svg { flex: none; width: 14px; height: 14px; color: var(--text-tertiary); }
 /* The match sits in the glow's corner: a light accord (white floral,
    vanilla) lifts it enough to take secondary text under 4.5:1. */
 .pick .match { color: var(--text-primary); }
@@ -911,3 +914,53 @@ button.trip-cell:active { transform: scale(0.98); }
 @container page (min-width: 560px) {
   .trip-now-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
 }
+
+/* ---------- Layer: pairs to wear together ---------- */
+.pairs-card .slot-head { margin-bottom: var(--s-3); }
+.pairs-for { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
+.pairs-for .trip-select { flex: 0 1 220px; }
+.pairs-intro { margin: 0 0 var(--s-4); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.pairs-none { margin: 0; }
+.pairs { display: grid; gap: var(--s-3); }
+.pair { display: grid; align-content: start; padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); }
+.pair > .sk { margin: var(--s-2) 0; }
+/* The two bottles, the one sprayed first before the plus, and how well they pair. */
+.pair-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
+.pair-bottle { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: var(--s-2); min-width: 0; min-height: var(--hit); text-align: left; }
+.pair-bottle img { width: 34px; height: 42px; object-fit: contain; filter: var(--drop-small); }
+.pair-bottle > span { display: grid; min-width: 0; }
+.pair-bottle b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-family: var(--display); font-size: var(--fs-body); line-height: 19px; font-style: italic; font-weight: 600; }
+.pair-bottle small { overflow: hidden; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .pair-bottle:hover b { color: var(--ambient); } }
+.pair-plus { color: var(--text-tertiary); font-size: var(--fs-headline); line-height: 1; font-weight: 600; }
+.pair-score { display: grid; justify-items: end; padding-left: var(--s-1); color: var(--ambient); font-variant-numeric: tabular-nums; text-align: right; }
+.pair-score b { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 700; }
+.pair-score small { max-width: 84px; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 500; }
+.pair .pairing-facts { margin-top: var(--s-3); }
+.pair .reasons.compact { margin: var(--s-3) 0 0; }
+.pair-actions { display: flex; justify-content: flex-end; margin-top: var(--s-3); }
+/* On a narrow phone the names take the row and the score sits over them. */
+@container page (max-width: 420px) {
+  .pair-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .pair-score { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: baseline; justify-content: flex-start; gap: var(--s-2); padding: 0; }
+  .pair-score small { max-width: none; }
+}
+@container page (min-width: 760px) {
+  .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pairs-try .pairs { grid-template-columns: minmax(0, 1fr); }
+}
+/* Try any two: a bottle either side of the plus. */
+.pairs-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
+.pairs-pick .trip-select { display: flex; }
+.pairs-pick .trip-select select { padding-right: var(--s-6); font-size: var(--fs-body); text-overflow: ellipsis; }
+
+/* Trip: the packed bottles' pairs worth layering. */
+.trip-layers { display: grid; gap: var(--s-2); margin-top: var(--s-4); padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--fill-faint); }
+.trip-layers h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.trip-layers h3 svg { width: 14px; height: 14px; flex: none; color: var(--ambient); }
+.trip-layers > .muted.small { margin-top: 0; }
+.trip-layers ul { display: grid; gap: var(--s-3); }
+.trip-layers li { display: grid; gap: var(--s-1); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.trip-layers li p { margin: 0; }
+.trip-layer-names { font-family: var(--display); font-size: var(--fs-body); line-height: var(--lh-body); font-style: italic; }
+.trip-layer-how { color: var(--text-secondary); }

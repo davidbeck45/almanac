@@ -12,7 +12,8 @@ import { rank } from '../engine.js';
 import { applySkin } from '../skin.js';
 import { saveMine, shareURL, localMatches, nameMatches, importLines, MAX_IMPORT_LINES } from '../collections.js';
 import { customRecord, MAX_CUSTOM_ACCORDS } from '../custom.js';
-import { clearHistory, journalExport, journalToken, journalStats, praiseStats, toggleWear, wornIn, shiftISO, loadHistory, MAX_PRAISE } from '../history.js';
+import { clearHistory, journalExport, journalToken, journalStats, praiseStats, pairStats, toggleWear, wornIn, wornIds, partnerOf, shiftISO, loadHistory, MAX_PRAISE } from '../history.js';
+import { routeHash } from '../app/router.js';
 import { backupExport, deviceStores } from '../backup.js';
 import { loadSkin } from '../skin.js';
 import { esc, plural, shortDate, weekdayShort, relativeDay, accordLabel, toastName, loggedWhen, wearPhrase, praiseSaid } from '../ui.js';
@@ -336,7 +337,7 @@ export function wearsByMonth(history, todayISO, days) {
     if (h.date > todayISO || h.date < since) continue;
     const at = months.get(h.date.slice(0, 7));
     at.wears++;
-    at.ids.add(h.id);
+    for (const id of wornIds(h)) at.ids.add(id);
   }
   return [...months.values()].map(({ month, wears, ids }) => ({ month, wears, bottles: ids.size }));
 }
@@ -344,11 +345,13 @@ export function wearsByMonth(history, todayISO, days) {
 /**
  * A calendar day as its button names it: the day, and what was worn when
  * ("Sat, Oct 31: Mango Sticky Rice by day, Aventus at night"; "Yesterday,
- * Nov 1: nothing logged"). A day ahead says only its date.
+ * Nov 1: nothing logged"), two bottles layered as "Liquid Brun with
+ * Rifaaqat at night". A day ahead says only its date.
  */
 export function calendarLabel(c, resolve, todayISO) {
   if (c.future) return shortDate(c.dateISO);
-  const worn = ['day', 'night'].filter(k => c[k]).map(k => `${resolve(c[k].id)?.name ?? 'a bottle from another list'} ${SLOT_WORDS[k]}`);
+  const nameOf = id => resolve(id)?.name ?? 'a bottle from another list';
+  const worn = ['day', 'night'].filter(k => c[k]).map(k => `${nameOf(c[k].id)}${partnerOf(c[k]) ? ` with ${nameOf(partnerOf(c[k]))}` : ''} ${SLOT_WORDS[k]}`);
   return `${logDayTitle(c.dateISO, todayISO)}: ${worn.length ? worn.join(', ') : 'nothing logged'}`;
 }
 
@@ -412,7 +415,7 @@ export function dustWhenText(when, todayISO) {
  * once the journal reaches past today's. `praise` (praiseStats' over the
  * span) lists the bottles that got compliments, once any did.
  */
-export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0, pages = 0, months = null, praise = [] }, resolve, { confirmClear = false, list = null } = {}) {
+export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0, pages = 0, months = null, praise = [], pairs = [] }, resolve, { confirmClear = false, list = null } = {}) {
   if (!stats.wears && !stats.lastWorn.size) {
     return messageHTML({ glyph: icon.journal, title: 'Nothing logged yet', body: 'Choose Wear this on a pick and it shows up here, on a calendar with your most-worn bottles.',
       action: `<div class="message-actions">
@@ -483,6 +486,15 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
       <ul class="rank-list">${praised.map(p => `<li>${img(p.f)}<span class="row-text"><b>${esc(p.f.name)}</b><small>over ${esc(plural(p.wears, 'wear'))}</small></span>
         <span class="rank-bar"><span style="width:${((p.praise / mostPraise) * 100).toFixed(0)}%"></span></span><span class="rank-n">${p.praise}<span class="visually-hidden"> ${p.praise === 1 ? 'compliment' : 'compliments'}</span></span></li>`).join('')}</ul></section>`
     : '';
+  // The pairs worn layered in the span (Wear › Layer's Wear this pair), each
+  // opening the pane with the two chosen, where it says again what they make.
+  const layered = pairs.map(p => ({ ...p, bottles: p.ids.map(resolve) })).filter(p => p.bottles.every(Boolean)).slice(0, rows);
+  const pairList = layered.length
+    ? `<section aria-labelledby="worn-pairs-title"><h3 id="worn-pairs-title">Worn together</h3>
+      <ul class="pair-list">${layered.map(({ bottles: [a, b], wears, latest }) => `<li><a href="${esc(routeHash({ dest: 'wear', pane: 'layer', query: { pair: `${a.id},${b.id}` } }))}">
+        <span class="pair-thumbs">${img(a)}${img(b)}</span><span class="row-text"><b>${esc(a.name)} + ${esc(b.name)}</b><small>Last ${esc(relativeDay(latest, todayISO))}</small></span>
+        <span class="rank-n">${wears}×<span class="visually-hidden"> worn together</span></span></a></li>`).join('')}</ul></section>`
+    : '';
   const dustList = dusty.length
     ? `<ul class="dust-list">${dusty.map(({ f, last, when }) => `<li><button data-action="open" data-ctx="${esc(when?.ctx ?? '')}" data-id="${esc(f.id)}">${img(f)}<span><b>${esc(f.name)}</b><small>${last ? `Last worn ${esc(relativeDay(last, todayISO))}` : 'Not worn yet'}</small>${when ? `<small class="dust-when${when.kind === 'none' ? '' : ' on'}">${esc(dustWhenText(when, todayISO))}</small>` : ''}</span></button></li>`).join('')}</ul>`
     : '<p class="muted small">Every bottle in rotation got worn this month. Nice.</p>';
@@ -502,6 +514,7 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
     </section>
     <section><h3>Most worn</h3>${mostList}</section>
     ${praiseList}
+    ${pairList}
     <section><h3>Gathering dust</h3>${list ? `<p class="muted small journal-scope">From ${esc(list)}: in rotation, not worn in 30 days.</p>` : ''}${dustList}</section>
     <div class="action-row end">
       <button class="btn secondary" data-action="journal-export">${icon.download}Export</button>
@@ -530,6 +543,7 @@ function wornData() {
     calendar: wornPage ? calendarPage(state.history, today, wornPage) : data.calendar,
     months: days > 30 ? wearsByMonth(state.history, today, days) : null,
     praise: praiseStats(state.history, today, days),
+    pairs: pairStats(state.history, today, days),
   };
 }
 
@@ -782,7 +796,7 @@ export function logSheetHTML({ dateISO, slot, filter = '', said = '' }, { bottle
     const n = worn[k].praise ?? 0, whose = `: ${esc(nameOf(worn[k]))} ${SLOT_WORDS[k]}`;
     const praise = `data-action="journal-log-praise" data-id="${esc(worn[k].id)}" data-slot="${k}"`;
     return `<li class="log-worn-item">
-      <span class="log-slot">${slotIcon(k)}</span><span class="row-text"><b>${esc(nameOf(worn[k]))}</b><small>${k === 'day' ? 'Day' : 'Night'}${n ? ` · ${esc(plural(n, 'compliment'))}` : ''}</small></span>
+      <span class="log-slot">${slotIcon(k)}</span><span class="row-text"><b>${esc(nameOf(worn[k]))}</b><small>${k === 'day' ? 'Day' : 'Night'}${worn[k].with ? ` · with ${esc(worn[k].with)}` : ''}${n ? ` · ${esc(plural(n, 'compliment'))}` : ''}</small></span>
       <button class="btn tertiary compact" data-action="journal-log-clear" data-slot="${k}" data-id="${esc(worn[k].id)}">Clear<span class="visually-hidden">${whose}</span></button>
       <span class="log-praise">
         <button class="btn tertiary compact" ${praise} data-by="1"${n >= MAX_PRAISE ? ' disabled' : ''}>${icon.praise}<span>${n ? 'Another compliment' : 'Got a compliment'}<span class="visually-hidden">${whose}</span></span></button>
@@ -828,7 +842,9 @@ function logSheet(s) {
   const { lastWorn } = journalStats(state.history, today);
   const wearOn = k => {
     const h = wornIn(state.history, s.dateISO, k);
-    return h ? { id: h.id, f: findRecord(h.id), praise: h.praise ?? 0 } : null;
+    // Two bottles layered: the one that went on first is the wear, the other its `with`.
+    const partner = h && partnerOf(h);
+    return h ? { id: h.id, f: findRecord(h.id), praise: h.praise ?? 0, ...(partner && { with: findRecord(partner)?.name ?? 'a bottle from another list' }) } : null;
   };
   return logSheetHTML(s, { bottles: logOrder(activeFragrances(), lastWorn), worn: { day: wearOn('day'), night: wearOn('night') }, lastWorn, todayISO: today });
 }

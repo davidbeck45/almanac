@@ -45,7 +45,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { rank, planWindows, comfortRange, eventPhrase } from '../src/engine.js';
-import { blendPicks, bestPairs, checkPair, blendJSON } from '../src/blend.js';
+import { blendPicks, bestPairs, checkPair, blendJSON, bagLayers, pairLine } from '../src/blend.js';
 import { OCCASIONS, occasionById, findOccasion } from '../src/occasions.js';
 import { parseEventText, planText } from '../src/events.js';
 import { routeHash } from '../src/app/router.js';
@@ -777,6 +777,8 @@ async function main() {
     const weather = w => ({ source: w.typical ? 'typical' : 'forecast', feelsF: Math.round(w.feelsF), humidity: Math.round(w.humidity), dewF: Math.round(w.dewF), condition: w.condition, rainChance: w.pop });
     // How much of each to decant for the windows it's worn (src/spray.js decantFor): null for a spare or an oil.
     const decantOf = record => decantFor(trip.plan.filter(p => p.pick === record).map(p => sprayGuide(record, p.window, p.occasion)));
+    // Two of the packed bottles layered are one more scent from the same bag.
+    const layers = bagLayers(trip.bottles.map(b => b.record), fragrances);
     if (args.json) {
       console.log(JSON.stringify({
         place,
@@ -801,6 +803,7 @@ async function main() {
         })),
         uncovered: trip.uncovered.map(u => ({ date: u.window.dateISO, slot: u.window.slot, occasion: u.occasion?.id ?? null, best: u.best.name, score: +u.score.toFixed(3) })),
         variety: trip.variety && { add: trip.variety.add.name, everyDay: trip.variety.everyDay.map(f => f.name), slot: trip.variety.slot },
+        layers: layers.map(({ base, pair }) => ({ bottles: [pair.first.name, pair.first === base ? pair.fragrance.name : base.name], score: +pair.score.toFixed(3), ...blendJSON(pair.blend) })),
       }, null, 2));
     } else {
       const onSlot = occasion && `${occasion.label} ${(slot ?? occasion.slot) === 'day' ? 'days' : 'nights'}`;
@@ -810,6 +813,7 @@ async function main() {
         const decant = decantOf(b.record);
         console.log(`  ${b.record.name} (${b.record.brand}${b.record.original ? `, inspired by ${inspiredBy(b.record)}` : ''}): ${b.why}${decant ? `. ${decant.text}.` : ''}`);
       }
+      if (layers.length) console.log(`\n  Layer from the bag:\n${layers.map(row => `    ${pairLine(row)}`).join('\n')}`);
       console.log('');
       for (const p of trip.plan) {
         const w = p.window;

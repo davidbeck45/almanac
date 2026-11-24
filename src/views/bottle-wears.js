@@ -9,11 +9,11 @@
 // latest wear (src/history.js addPraise), and the lines count them. The same
 // `praise` action serves Now's card and Worn's log sheet.
 import { occasionById } from '../occasions.js';
-import { MAX_PRAISE } from '../history.js';
+import { MAX_PRAISE, wornIds } from '../history.js';
 import { esc, temp, deg, plural, shortDate, relativeDay, wearPhrase, praiseSaid } from '../ui.js';
 import { icon } from '../ui/components.js';
 import { addSection } from './bottle.js';
-import { state, notePraise } from '../app/state.js';
+import { state, notePraise, findRecord } from '../app/state.js';
 import { wornToday } from './wear/trip.js';
 
 /** Stamped wears it takes before the feels-like range, or the pick's share, says anything. */
@@ -38,12 +38,16 @@ export const ENOUGH_WEARS = 3;
  *     the wears that recorded a pick, null without one,
  *   praise: { count, wears }: the compliments those wears got and how many
  *     of them got one, null without any,
+ *   layered: { wears, with: [{ id, wears }] }: the wears it was layered
+ *     with another bottle in, and which ones, most often first; null
+ *     without any,
  *   last: { date, slot, praise }: its newest wear (a day's night after its
  *     day), which a new compliment goes to.
  */
 export function bottleWears(history, id, todayISO) {
   const key = String(id);
-  const all = (history ?? []).filter(h => String(h.id) === key && !h.planned && h.date <= todayISO);
+  // Its own wears, and the ones it was layered in (a wear's `with`).
+  const all = (history ?? []).filter(h => wornIds(h).includes(key) && !h.planned && h.date <= todayISO);
   if (!all.length) return null;
   const months = [];
   let [y, mo] = todayISO.split('-').map(Number);
@@ -53,7 +57,7 @@ export function bottleWears(history, id, todayISO) {
   }
   const byMonth = new Map(months.map(m => [m.month, m]));
   const year = all.filter(h => byMonth.has(h.date.slice(0, 7)));
-  const uses = new Map();
+  const uses = new Map(), partners = new Map();
   let felt = null, picked = null;
   for (const h of year) {
     byMonth.get(h.date.slice(0, 7)).wears++;
@@ -65,6 +69,9 @@ export function bottleWears(history, id, todayISO) {
         : { lowF: h.wx.f, highF: h.wx.f, wears: 1 };
     }
     if (h.pick != null) picked = { wears: (picked?.wears ?? 0) + (String(h.pick) === key ? 1 : 0), of: (picked?.of ?? 0) + 1 };
+    // Layered: with which bottle, whichever of the two went on first.
+    const other = wornIds(h).find(id => id !== key);
+    if (other) partners.set(other, (partners.get(other) ?? 0) + 1);
   }
   const dates = all.map(h => h.date).sort();
   const praised = year.filter(h => h.praise > 0);
@@ -82,6 +89,7 @@ export function bottleWears(history, id, todayISO) {
     felt,
     picked,
     praise: praised.length ? { count: praised.reduce((n, h) => n + h.praise, 0), wears: praised.length } : null,
+    layered: partners.size ? { wears: [...partners.values()].reduce((a, b) => a + b, 0), with: [...partners].sort((a, b) => b[1] - a[1]).map(([id, wears]) => ({ id, wears })) } : null,
     last: { date: newest.date, slot: newest.slot, praise: newest.praise ?? 0 },
   };
 }
@@ -106,7 +114,7 @@ const usePhrase = u => `${u.id === 'daily' ? 'as' : 'for'} ${u.phrase}`;
  * commonest uses), the feels-like it was worn in, and how often it was the
  * pick its list showed.
  */
-export function wearLines(w, todayISO) {
+export function wearLines(w, todayISO, nameOf = () => null) {
   const since = w.since ? ` since ${dated(w.since, todayISO)}` : '';
   const slots = !w.night ? `All ${w.count} by day${since}.` : !w.day ? `All ${w.count} at night${since}.` : `${w.day} by day and ${w.night} at night${since}.`;
   const uses = !w.uses.length ? ''
@@ -118,7 +126,22 @@ export function wearLines(w, todayISO) {
     : p.wears === 0 ? `You chose it over the pick on each of the ${p.of} wears that recorded one.`
     : `It was the pick on ${p.wears} of the ${p.of} wears that recorded one.`;
   const praise = w.praise ? `${plural(w.praise.count, 'compliment')} over ${plural(w.count, 'wear')}.` : '';
-  return [slots, uses, feltLine(w.felt), pick, praise].filter(Boolean);
+  return [slots, uses, feltLine(w.felt), pick, layeredLine(w, nameOf), praise].filter(Boolean);
+}
+
+/**
+ * The wears it was layered in: "4 of them layered, most often with
+ * Rifaaqat." (`nameOf(id)`: a bottle's name, or null for one from another
+ * list, which goes unnamed); "Always layered with Rifaaqat." when every
+ * wear was, with the one bottle.
+ */
+export function layeredLine(w, nameOf = () => null) {
+  if (!w.layered) return '';
+  const { wears, with: partners } = w.layered;
+  const name = nameOf(partners[0].id);
+  if (wears === w.count && partners.length === 1) return name ? `Always layered with ${name}.` : 'Always layered.';
+  const most = !name ? '' : partners.length === 1 ? `, with ${name}` : `, most often with ${name}`;
+  return `${wears} of them layered${most}.`;
 }
 
 /**
@@ -151,7 +174,7 @@ function monthsHTML(w, todayISO) {
  * The section for a bottle's model and its reading (bottleWears): '' for a
  * bottle that isn't his, or that he has never worn.
  */
-export function yourWearsHTML(m, w) {
+export function yourWearsHTML(m, w, nameOf = () => null) {
   if ((!m.owned && !m.inMine) || !w) return '';
   const today = m.todayISO;
   // The strip's twelve calendar months, named by their first ("since Dec
@@ -173,11 +196,12 @@ export function yourWearsHTML(m, w) {
       : `${day === shortDate(w.latest) ? `on ${dated(w.latest, today)}` : day} ${night ? 'at night' : 'by day'}`;
     const use = w.uses[0] ? `, ${usePhrase(w.uses[0])}` : '';
     const praise = w.praise ? ` It got ${w.praise.count === 1 ? 'a compliment' : `${w.praise.count} compliments`}.` : '';
-    return head(`<p class="bw-line">${esc(`Worn once${w.since ? '' : ` since ${from}`}, ${when}${use}.${praise}`)}</p>
+    const layered = w.layered ? `, layered${nameOf(w.layered.with[0].id) ? ` with ${nameOf(w.layered.with[0].id)}` : ''}` : '';
+    return head(`<p class="bw-line">${esc(`Worn once${w.since ? '' : ` since ${from}`}, ${when}${use}${layered}.${praise}`)}</p>
     ${praiseHTML(w.id, w.last, today)}`);
   }
   return head(`${monthsHTML(w, today)}
-    <ul class="bw-lines" role="list">${wearLines(w, today).map(line => `<li class="bw-line">${esc(line)}</li>`).join('')}</ul>
+    <ul class="bw-lines" role="list">${wearLines(w, today, nameOf).map(line => `<li class="bw-line">${esc(line)}</li>`).join('')}</ul>
     ${praiseHTML(w.id, w.last, today)}`);
 }
 
@@ -187,7 +211,7 @@ export function yourWearsHTML(m, w) {
 addSection({
   id: 'wears',
   order: 280,
-  render: m => { const today = wornToday(); return yourWearsHTML({ ...m, todayISO: today }, bottleWears(state.history, m.f.id, today)); },
+  render: m => { const today = wornToday(); return yourWearsHTML({ ...m, todayISO: today }, bottleWears(state.history, m.f.id, today), id => findRecord(id)?.name ?? null); },
   actions: {
     // Got a compliment, or Take one off (data-by), on this page and on Now's
     // card (Worn's log sheet has its own, with its own status line). The wear

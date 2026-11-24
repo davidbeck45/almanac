@@ -461,6 +461,12 @@ test('--pack plans a trip: few bottles, every window, events on their night', ()
   assert.equal(text.status, 0, text.stderr);
   assert.match(text.stdout, /Pack .+\./);
   assert.equal((text.stdout.match(/\. Decant \d+ ml, about \d+ sprays?\.\n/g) ?? []).length, JSON.parse(cli('--pack', '--loc', '40.7,-74', '--from', from, '--to', to, '--json').stdout).bottles.length, 'a decant on each bottle’s line');
+  // The packed bottles that are worth layering, when two are: each from the bag, with what the blend is.
+  assert.ok(Array.isArray(out.layers) && out.layers.length <= 2);
+  for (const l of out.layers) {
+    assert.ok(l.bottles.every(name => out.bottles.some(b => b.name === name)) && l.score >= 0.55 && l.smell && l.for.text && l.sprays.text, JSON.stringify(l));
+  }
+  assert.equal((text.stdout.match(/\n {2}Layer from the bag:\n/g) ?? []).length, JSON.parse(cli('--pack', '--loc', '40.7,-74', '--from', from, '--to', to, '--json').stdout).layers.length ? 1 : 0);
 });
 
 test('--pack takes a trip-wide occasion onto its slot, and --slot packs for days or nights only', () => {

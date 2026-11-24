@@ -36,6 +36,7 @@ Wait on content, never on a container: skeletons share class names (Discover's s
 | Week | `#/wear/week` | `.wk-list` |
 | Occasion | `#/wear/occasion/formal` | `.pick` |
 | Trip | `#/wear/trip` | `.trip-form` |
+| Layer | `#/wear/layer` or `?for=date&pair=94713,99060` | `.pair-bottle` |
 | Owned | `#/wardrobe/owned` | `.row` |
 | Wishlist | `#/wardrobe/wishlist` | `.wish-reasons, .message` |
 | Worn | `#/wardrobe/worn` | `.calendar` |
@@ -46,13 +47,13 @@ Wait on content, never on a container: skeletons share class names (Discover's s
 | Compare | `#/compare/70748,85097` | `.cmp-table` |
 | Settings | `#/settings` | `.set-group` |
 
-Every screen at once, in both themes with the sample journal, takes about two minutes: `bash .claude/skills/ui-check/gallery.sh "$APP" shots/gallery [names]`. Names pick screens, in the table's order: `now week occasion trip owned wishlist worn insights discover bottle shop compare settings`.
+Every screen at once, in both themes with the sample journal, takes about two minutes: `bash .claude/skills/ui-check/gallery.sh "$APP" shots/gallery [names]`. Names pick screens, in the table's order: `now week occasion trip layer owned wishlist worn insights discover bottle shop compare settings`.
 
 Variants:
 
 - **Theme**: add `&theme=gruvbox` to the query. Both themes are dark and the app has no light mode, so shoot's `--dark` and `--light` change nothing: "dark mode" is the default theme; shoot gruvbox too when the question is about themes.
 - **Still sky**: `--reduced-motion` stops stars, rain and smoke, so a before and after differ only by your change. Shoot the same recipe into `shots/before/` and `shots/after/`.
-- **Whole page**: `--full-shot <file>` at that point, or `--full-page` for every shot. On a phone the fixed tab bar lands where the screen ended, over the content, and bottle photos below the fold are lazy and never load; first hide the one and load the others: `--eval "document.querySelector('.nav').style.display = 'none'; document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager'; })" --wait 1000`.
+- **Whole page**: `--full-shot <file>` at that point, or `--full-page` for every shot. On a phone the fixed tab bar lands where the screen ended, over the content, and bottle photos below the fold are lazy and never load; first hide the one and load the others: `--eval "document.querySelector('.nav').style.display = 'none'; document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager'; })" --wait 1000`. Under 1100px only: from there `.nav` is the left rail, and hiding it drops the page into the rail's narrow column, which looks like a broken layout and isn't one.
 - **Interaction**: `--click .hero-pick --wait .bp-head` opens the top pick's page (a real tap on phones); `--click '.seg.glass [data-value=day]'` flips Now to Day; `--key Tab` moves focus; `--click '.disc-search input' --type fig` searches Discover; `--eval` does the rest.
 - **A bottle page's lower sections**: Smells like asks only once its slot nears the view (CLAUDE.md's "The bottle page"), so scroll to it first: `--wait .bc-verdict --eval "document.querySelector('#bp-dupes').scrollIntoView()" --wait .dupe-group`.
 

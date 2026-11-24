@@ -177,6 +177,14 @@ button.cal-cell:active { transform: scale(0.95); }
 .rank-bar { height: 6px; overflow: hidden; border-radius: var(--r-pill); background: var(--fill); }
 .rank-bar span { display: block; height: 100%; border-radius: var(--r-pill); background: linear-gradient(90deg, color-mix(in srgb, var(--ambient) 55%, transparent), var(--ambient)); }
 .rank-n { color: var(--text-secondary); font-size: var(--fs-footnote); font-variant-numeric: tabular-nums; text-align: right; }
+/* Worn together: two bottles layered, a row that opens the Layer pane on them. */
+.pair-list { display: grid; gap: var(--s-1); }
+.pair-list a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: var(--hit); padding: var(--s-1) var(--s-0); border-radius: var(--r-control); color: inherit; text-decoration: none; }
+.pair-thumbs { display: flex; }
+.pair-thumbs img { width: 30px; height: 34px; object-fit: contain; }
+.pair-thumbs img + img { margin-left: calc(-1 * var(--s-2)); }
+@media (hover: hover) { .pair-list a:hover b { color: var(--ambient); } }
+.pair-list a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* A row's tiles as tall as its tallest (a name on two lines). */
 .dust-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }

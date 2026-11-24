@@ -8,7 +8,7 @@ import { parseRoute, routeHash } from '../src/app/router.js';
 import { firstVisit, setWelcomed } from '../src/app/state.js';
 import * as wear from '../src/views/wear.js';
 
-const PANES = { wear: ['now', 'week', 'occasion', 'trip'], wardrobe: ['owned', 'wishlist', 'worn', 'insights'], discover: [] };
+const PANES = { wear: ['now', 'week', 'occasion', 'trip', 'layer'], wardrobe: ['owned', 'wishlist', 'worn', 'insights'], discover: [] };
 
 test('the guide opens at #/guide, and the footer links there', () => {
   assert.deepEqual(parseRoute('#/guide', PANES), { dest: 'guide', pane: null, arg: null, query: {} });

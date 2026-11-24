@@ -10,6 +10,7 @@
 import { rank, comfortRange, restReason, SEASONS, performanceRating, isDisliked } from '../engine.js';
 import { pairingKept, warmPairing } from '../layering.js';
 import { blendPicks } from '../blend.js';
+import { routeHash } from '../app/router.js';
 import { setHidden } from '../hidden.js';
 import { loadWants, saveWants, hasWant, setWant } from '../wishlist.js';
 import { loadSkin, applySkin } from '../skin.js';
@@ -498,6 +499,9 @@ function altsSection({ alts, ctx, ctxLabel, worn }) {
   return `<section class="bp-section"><h3>Also good for ${esc(inSentence(ctxLabel))}</h3>${shelfHTML(alts, ctx, { wornId: worn })}</section>`;
 }
 
+// The Layer pane with this bottle chosen (and the occasion, when the page came from one's list).
+const layerHash = ({ occasion, pair }) => routeHash({ dest: 'wear', pane: 'layer', query: { for: occasion?.id ?? '', pair: pair.join(',') } });
+
 // Partners from the same collection (src/layering.js), heavier one sprayed first.
 // A list this long works out its pairings (n²) after the page draws, while
 // nobody's tapping, so the first page each session opens at once.
@@ -517,7 +521,7 @@ function layeringAfter(model, app) {
   }, () => {});
 }
 
-function layeringSection({ f, partners, ctx, occasion }) {
+function layeringSection({ f, partners, ctx, occasion, active }) {
   const title = `Layer it with${occasion ? ` <span class="h3-aside">for ${esc(occasion.phrase)}</span>` : ''}`;
   if (partners === undefined) {
     const row = '<li class="row"><span class="row-main"><span class="sk bp-sk-thumb"></span><span class="sk-lines"><span class="sk sk-line w70"></span><span class="sk sk-line w40"></span></span></span></li>';
@@ -533,9 +537,11 @@ function layeringSection({ f, partners, ctx, occasion }) {
         ${pairBodyHTML(p, f)}
       </li>`;
   }).join('');
+  // One in the list being ranked can be tried against any other there (Wear › Layer).
+  const more = active ? `<p class="pairing-more"><a class="link-btn" href="${esc(layerHash({ occasion, pair: [f.id, ''] }))}" data-focus="bp-layer-more">Try it with any other bottle</a></p>` : '';
   return `<section class="bp-section"><h3>${title}</h3>${rows
     ? `<ul class="pairings">${rows}</ul>`
-    : `<p class="muted small">Nothing else in this collection layers well with it${occasion ? ` for ${esc(occasion.phrase)}` : ''}.</p>`}</section>`;
+    : `<p class="muted small">Nothing else in this collection layers well with it${occasion ? ` for ${esc(occasion.phrase)}` : ''}.</p>`}${more}</section>`;
 }
 
 function accordsSection({ f }) {

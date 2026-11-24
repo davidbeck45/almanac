@@ -103,6 +103,7 @@
 .pairing-head > svg { width: 16px; height: 16px; color: var(--text-tertiary); }
 @media (hover: hover) { .pairing-head:hover > svg { color: var(--text-primary); } }
 .pairing .reasons.compact { margin: var(--s-3) 0 0; }
+.pairing-more { margin: var(--s-3) 0 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 
 .pyramid { display: grid; gap: var(--s-3); }
 .layer { display: grid; grid-template-columns: 48px 1fr; align-items: start; gap: var(--s-2); }

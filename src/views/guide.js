@@ -27,7 +27,8 @@ export const GUIDE = [
       { name: 'Now', href: '#/wear/now', text: 'The pick for the day or night ahead, why it suits, how much to spray and where, and the bottles that suit it just as well. Below it, the rest of your wardrobe ranked for the window. Switch between Day and Night at the top.' },
       { name: 'Week', href: '#/wear/week', text: 'A plan for every day and night of the next week, taking turns so your bottles share the wear. Tap <b>Plan</b> to mark a day or night for a date, the office, formal wear and so on: that window gets the best bottle for it, and the days before leave it be.' },
       { name: 'Occasion', href: '#/wear/occasion', text: 'Rank your wardrobe for one occasion (office, date night, night out, formal, casual, outdoors, a night in). <b>When and where?</b> ranks it for another date or city, and lets you plan it.' },
-      { name: 'Trip', href: '#/wear/trip', text: 'Give a place, dates and any events, and it packs the fewest bottles that cover the trip, with a plan for which to wear when, how much of each to decant, and a packing list to share. While you’re away, Now shows the trip’s day.' },
+      { name: 'Layer', href: '#/wear/layer', text: 'The best pairs in your wardrobe to wear together, for the weather ahead. Each says what the two smell like layered, what the blend opens on and dries down to, what it’s for, and how much of each to spray, which one first. <b>Dressing for</b> finds the pairs that suit an occasion, and <b>Try any two</b> tells you what two bottles of your choosing would make. <b>Wear this pair</b> logs both, so both get a rest afterwards.' },
+      { name: 'Trip', href: '#/wear/trip', text: 'Give a place, dates and any events, and it packs the fewest bottles that cover the trip, with a plan for which to wear when, how much of each to decant, which two of them layer into one more scent, and a packing list to share. While you’re away, Now shows the trip’s day.' },
     ],
   },
   {
@@ -36,7 +37,7 @@ export const GUIDE = [
     items: [
       { name: 'Owned', href: '#/wardrobe/owned', text: 'Every bottle you own. Switch one off to leave it out of the picks (it still counts as yours). Sort by brand, by how well each fits now, by when you last wore it, or by your stars.' },
       { name: 'Wishlist', href: '#/wardrobe/wishlist', text: 'Bottles you’ve hearted with <b>Want</b>, each checked against your wardrobe: Strong fit, Good, Covered, Risky or Redundant. Add a note to remember where you smelled it or the price you’re waiting for.' },
-      { name: 'Worn', href: '#/wardrobe/worn', text: 'Your wear journal: a calendar (tap a day to log a wear you forgot, or to note a compliment one got), your most worn and most complimented bottles, and the ones gathering dust, with when this week each would suit. Export it to keep a backup.' },
+      { name: 'Worn', href: '#/wardrobe/worn', text: 'Your wear journal: a calendar (tap a day to log a wear you forgot, or to note a compliment one got), your most worn and most complimented bottles, the pairs you’ve worn together, and the ones gathering dust, with when this week each would suit. Export it to keep a backup.' },
       { name: 'Insights', href: '#/wardrobe/insights', text: 'What your wardrobe covers and where it’s thin, as a map of occasions against the weather, what each bottle is for, the styles you own, and bottles that would fill the gaps. Set <b>How you wear</b> so it weighs the occasions you actually dress for.' },
     ],
   },

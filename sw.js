@@ -28,7 +28,7 @@
 // the new one's from then on (a lazy import, the pool worker): it reloads
 // instead, at its next page change or once out of sight. It knows its
 // version by VERSION in src/app/version.js, which is CACHE: bump both.
-const CACHE = 'almanac-v29';
+const CACHE = 'almanac-v30';
 const NETWORK_WAIT_MS = 2500;
 const SLOW_MS = 1000;
 // Dataset files (data/fragrantica/) load a shard at a time as people search
@@ -95,6 +95,7 @@ const SHELL = [
   'src/views/wear/pickers.js',
   'src/views/wear/trip.js',
   'src/views/wear/when.js',
+  'src/views/wear/layer.js',
   'src/ui.js',
   'src/ui/components.js',
   'src/accords.js',
