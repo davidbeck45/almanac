@@ -553,6 +553,13 @@ export function performanceLevel(frag, key) {
   return mine ? clamp(level + PERSONAL_SHIFT * Math.sign(mine), -1, 1) : level;
 }
 
+/**
+ * The rating on Parfumo's 0–10 that a well-voted bottle at `level` (-1..1)
+ * would carry: performanceLevel's inverse, for a record made up from levels
+ * (a layered pair read as one scent, src/blend.js).
+ */
+export const ratingAtLevel = (level, key) => PERFORMANCE_MID[key] + clamp(level, -1, 1) * PERFORMANCE_SPAN;
+
 // A wish for less (a quiet bottle for the office) wants one that keeps to
 // itself, not one nobody can smell: the level counts down to LESS_ENOUGH,
 // and past it back the other way at LESS_BACK the rate. Counted all the way

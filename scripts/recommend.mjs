@@ -4,8 +4,10 @@
 //   node scripts/recommend.mjs --loc "40.71,-74.01[,New York]" --exclude "Sauvage,Jake"
 //   node scripts/recommend.mjs --city "New York" --week   (day + night plan for the next 7 days)
 //   node scripts/recommend.mjs --city "New York" --week --events "2026-10-31 night formal"   (planned around it)
-//   node scripts/recommend.mjs --layer "Liquid Brun"       (what layers with it; --layer all for the best pairs)
+//   node scripts/recommend.mjs --layer "Liquid Brun"       (what layers with it and what each blend smells like; --layer all for the best pairs)
 //   node scripts/recommend.mjs --layer "Liquid Brun" --city "New York" [--slot night] [--date 2026-11-07]   (for that weather)
+//   node scripts/recommend.mjs --layer all --occasion date   (the pairs whose blend suits an occasion)
+//   node scripts/recommend.mjs --layer "Liquid Brun" --with "Rifaaqat"   (would these two layer? whatever they'd rank)
 //   node scripts/recommend.mjs --ideal "Amber Empire"     (the temperatures it wears best in)
 //   node scripts/recommend.mjs --why "Liam" --city "New York" [--slot night] [--occasion date] [--date 2026-11-07]   (where it ranks in a window's picks, and why)
 //   node scripts/recommend.mjs --mix                       (the collection's scent styles, bottle by bottle)
@@ -43,7 +45,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { rank, planWindows, comfortRange, eventPhrase } from '../src/engine.js';
-import { layerPicks, byPick } from '../src/layering.js';
+import { blendPicks, bestPairs, checkPair, blendJSON } from '../src/blend.js';
 import { OCCASIONS, occasionById, findOccasion } from '../src/occasions.js';
 import { parseEventText, planText } from '../src/events.js';
 import { routeHash } from '../src/app/router.js';
@@ -84,7 +86,7 @@ const WARDROBE = ['json', 'exclude', 'journal', 'demo'];
 const PLACE = ['city', 'loc'];
 const FILTERS = ['season', 'slot', 'lean', 'min-value', 'min-rating', 'mists'];
 const MODES = [
-  ['layer', [...PLACE, 'slot', 'date']],
+  ['layer', [...PLACE, 'slot', 'date', 'occasion', 'with', 'top']],
   ['ideal', []],
   ['mix', []],
   ['doubles', []],
@@ -140,9 +142,10 @@ function insteadOf(key, mode, name, args) {
     case 'occasion':
       if (mode === 'gaps' || mode === 'check' || mode === 'roles') return `${off}; say how often you dress for it with --uses "${findOccasion(args.occasion)?.id ?? 'OCCASION'}=often"`;
       if (suggesting) return `${off}; narrow suggestions with --season or --slot`;
-      return mode === 'layer' ? `${off}; layering reads only the weather (--slot, --date)` : off;
+      return off;
     case 'value': case 'no-value': return suggesting ? `${off}; for value picks, set a floor with --min-value 3.8` : mode === 'roles' ? `${off}, which reads only the bottles you own; it goes with --gaps and --check` : `${off}; it goes with --gaps and --check`;
     case 'uses': return `${off}; it goes with --gaps, --check and --roles`;
+    case 'with': return `${off}; it names the second bottle of a pair for --layer NAME`;
     case 'style': return `${off}; --style on its own lists bottles of a style, and with --check names the styles you like`;
     case 'all': return `${off}; it goes with --style`;
     case 'season': case 'lean': case 'min-value': case 'min-rating': return `${off}; it filters --style, --more-like and --notes`;
@@ -186,6 +189,21 @@ export function matchBottles(fragrances, text) {
 // "The week ahead" and "Today" both run in time order: tonight before tomorrow's daytime.
 const byTime = (a, b) => a.dateISO.localeCompare(b.dateISO) || SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot);
 const sign = r => `${r.tone === 'good' ? '+' : '-'} ${r.text}`;
+// A layered pair as --layer prints one: the two and their score, then what
+// the blend smells like, how it wears, what it's for, why the two go together
+// (what one does to the other is the description's to say) and how much of each.
+function pairLines(base, pair) {
+  const b = pair.blend;
+  const why = pair.reasons.filter(r => r.kind !== 'complement');
+  return [
+    `${base.name} + ${pair.fragrance.name} (${Math.round(pair.score * 100)}%)`,
+    `  Smells: ${[b.smell, b.change.text].filter(Boolean).join(' ')}`,
+    b.wear.text && `  Wears:  ${[b.wear.text, b.loud && `${b.loud}.`].filter(Boolean).join(' ')}`,
+    `  For:    ${b.for.text}`,
+    why.length && `  Why:    ${why.map(r => r.text).join('; ')}.`,
+    `  Spray:  ${b.sprays.text}`,
+  ].filter(Boolean);
+}
 // "Althaïr (Parfums de Marly)" for a dupe; undefined drops out of the JSON.
 const inspiredBy = f => f.original ? `${f.original.name} (${f.original.brand})` : undefined;
 
@@ -312,6 +330,7 @@ async function main() {
         json: { type: 'boolean', default: false },
         week: { type: 'boolean', default: false },
         layer: { type: 'string' },
+        with: { type: 'string' },
         ideal: { type: 'string' },
         why: { type: 'string' },
         journal: { type: 'string' },
@@ -555,37 +574,39 @@ async function main() {
     }
   }
 
-  // Partners for one bottle, or the best pairs overall. The weather is optional:
-  // with a place, pairs are scored for the next window (or --slot's), or for
-  // --date's night (its day with --slot day), typical weather past the forecast.
+  // Partners for one bottle, the best pairs overall, or one pair asked about
+  // by name (--with), each with what the blend smells like and is for. The
+  // weather is optional: with a place, pairs are scored for the next window
+  // (or --slot's), or for --date's night (its day with --slot day), typical
+  // weather past the forecast. With --occasion, the pairs are the ones whose
+  // blend suits it.
   if (args.layer) {
+    const everyPair = args.layer.toLowerCase() === 'all';
+    if (args.with !== undefined && everyPair) fail('--with names the second bottle of a pair; give the first with --layer NAME');
     let win = null;
     if (args.city || args.loc) {
       const place = await resolvePlace();
       if (args.date) {
-        [win] = await windowsAt(place, args.date, args.date, 'date', { slots: [slot ?? 'night'] });
+        [win] = await windowsAt(place, args.date, args.date, 'date', { slots: [slot ?? occasion?.slot ?? 'night'] });
         if (!win) fail(`No weather came back for ${args.date}`);
       } else {
         const wx = summarize(await forecastFor(place));
-        win = slot ? wx[slot] : [wx.day, wx.night].filter(Boolean).sort(byTime)[0];
+        const wanted = slot ?? occasion?.slot;
+        win = wanted ? wx[wanted] : [wx.day, wx.night].filter(Boolean).sort(byTime)[0];
+        if (!win) fail(`${wanted === 'day' ? 'Today' : 'Tonight'} is over in ${place.name}; pick a day with --date`);
       }
     }
-    const pairLine = (a, p) => `${a.name} + ${p.fragrance.name} (${Math.round(p.score * 100)}%): ${p.reasons.map(r => r.text).join('; ')}. Spray ${p.first.name} first.`;
+    const count = args.top === undefined ? (everyPair ? 10 : 5) : top;
     let rows;
-    if (args.layer.toLowerCase() === 'all') {
-      // Each direction discounts the partner's all-round pairing, so keeping the
-      // lower of the two discounts both bottles.
-      const pairs = new Map();
-      for (const f of fragrances) {
-        for (const p of layerPicks(f, fragrances, Infinity, win)) {
-          const key = [f.id, p.fragrance.id].sort().join('+');
-          if (!pairs.has(key) || pairs.get(key).pair.rank > p.rank) pairs.set(key, { base: f, pair: p });
-        }
-      }
-      rows = [...pairs.values()].sort((x, y) => byPick(x.pair, y.pair)).slice(0, 10);
-    } else {
+    if (everyPair) rows = bestPairs(fragrances, count, win, { occasion });
+    else {
       const base = findBottle(args.layer);
-      rows = layerPicks(base, fragrances, 5, win).map(pair => ({ base, pair }));
+      const others = fragrances.filter(f => f.id !== base.id);
+      if (args.with !== undefined) {
+        const other = findBottle(args.with);
+        if (other.id === base.id) fail(`--with "${args.with}" names ${base.name} itself; give the bottle to layer it with`);
+        rows = [{ base, pair: checkPair(base, other, win, { occasion, collection: others }) }];
+      } else rows = blendPicks(base, fragrances, count, win, { occasion }).map(pair => ({ base, pair }));
     }
     if (args.json) {
       console.log(JSON.stringify(rows.map(({ base, pair }) => ({
@@ -596,13 +617,16 @@ async function main() {
         score: +pair.score.toFixed(3),
         ...(pair.community && { parfumo: { consensus: pair.community.consensus, ...(pair.community.via && { votedOn: pair.community.via }) } }),
         ...(pair.offWeather && { offWeather: true }),
+        ...(occasion && { occasion: occasion.id, occasionFit: +pair.occasionFit.toFixed(2) }),
         sprayFirst: pair.first.name,
         reasons: pair.reasons.map(sign),
+        ...blendJSON(pair.blend),
         ...(win && { window: { label: win.label, ...(args.date && { date: win.dateISO }), feelsF: Math.round(win.feelsF), humidity: Math.round(win.humidity), condition: win.condition, ...(win.typical && { typical: true }) } }),
       })), null, 2));
     } else {
       if (win) console.log(`${win.label}${args.date ? ` ${win.dateISO}` : ''}: ${win.typical ? `typically ${win.condition.toLowerCase()}` : win.condition}, feels ${Math.round(win.feelsF)}°F, ${Math.round(win.humidity)}% humidity\n`);
-      console.log(rows.length ? rows.map(({ base, pair }) => pairLine(base, pair)).join('\n') : 'Nothing in the collection layers well with it.');
+      console.log(rows.length ? rows.map(({ base, pair }) => pairLines(base, pair).join('\n')).join('\n\n')
+        : occasion ? `Nothing in the collection layers well with it for ${occasion.phrase}.` : 'Nothing in the collection layers well with it.');
     }
     return;
   }
@@ -1444,7 +1468,7 @@ function whyLines(w) {
 }
 
 const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) [--occasion ${OCCASIONS.map(o => o.id).join('|')}] [--slot day|night] [--week] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--top N] [--json]
-       node scripts/recommend.mjs --layer NAME|all [--city NAME | --loc LAT,LON[,NAME]] [--slot day|night] [--date YYYY-MM-DD] [--exclude NAME,NAME] [--json]
+       node scripts/recommend.mjs --layer NAME|all [--with NAME] [--occasion ID] [--city NAME | --loc LAT,LON[,NAME]] [--slot day|night] [--date YYYY-MM-DD] [--top N] [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --ideal NAME [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --why NAME (--city NAME | --loc LAT,LON[,NAME]) [--slot day|night] [--occasion ID] [--date YYYY-MM-DD] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --mix [--exclude NAME,NAME] [--demo] [--json]

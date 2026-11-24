@@ -20,7 +20,7 @@ Live at **https://davidbeck45.github.io/almanac/**. It opens on my wardrobe; add
 
 **Discover**: search 137,000 Fragrantica perfumes by name or by notes ("iris leather", "smoky vanilla"), get more of the styles you love or more like bottles you pick, and filter by season, time of day, lean, longevity, projection, value and blind-buy safety. Each pick says why: the bottle you own it's closest to, what voters say it smells like, a cheaper twin. Add it to your wishlist or your collection in a tap.
 
-**Bottle page**: every bottle has one. Why it ranks where it does, how much to spray and where, what to layer it with and which to spray first, its style, what smells like it (its original, cheaper twins), what voters say (value for money, how many owners keep it, how safe a blind buy it is, how its ratings spread) and Fragrantica members' pros and cons, its accords, seasons and notes. Rate your own bottles and say whether they last or project more on your skin; the picks follow. Keep a note on each in your own words: where you got it, how it smells to you. A bottle you own also says when this week it gets a turn, and shows your own history with it: a year of wears by month, by day and night, what you wore it for, the weather you've worn it in and the compliments it got. For a bottle you don't own, a verdict on how it would fit your wardrobe. **Compare** puts two or three side by side and says which to wear tonight.
+**Bottle page**: every bottle has one. Why it ranks where it does, how much to spray and where, what to layer it with (what each blend smells like, the occasion it's for, how much of each and which to spray first), its style, what smells like it (its original, cheaper twins), what voters say (value for money, how many owners keep it, how safe a blind buy it is, how its ratings spread) and Fragrantica members' pros and cons, its accords, seasons and notes. Rate your own bottles and say whether they last or project more on your skin; the picks follow. Keep a note on each in your own words: where you got it, how it smells to you. A bottle you own also says when this week it gets a turn, and shows your own history with it: a year of wears by month, by day and night, what you wore it for, the weather you've worn it in and the compliments it got. For a bottle you don't own, a verdict on how it would fit your wardrobe. **Compare** puts two or three side by side and says which to wear tonight.
 
 **Settings**: your place, °F or °C, two themes, a still sky, which list is ranked, and the journal. Export saves everything you've added on this device as one file (wears, ratings, plans, wants, your own list and settings), and Restore from a file reads one back: it says what's in the file first, then adds what this device doesn't have or replaces what it has.
 
@@ -50,7 +50,9 @@ node scripts/recommend.mjs --city "New York" --journal almanac-journal-2026-10-1
 node scripts/recommend.mjs --city "New York" --journal scj1.eyJ0Ijoi…   # the same from Worn's Copy for Claude
 node scripts/recommend.mjs --pack --city London --from 2026-12-10 --to 2026-12-19 --events "2026-12-15 night formal"
 node scripts/recommend.mjs --spray "Liquid Brun" --occasion date             # how many sprays, and where
-node scripts/recommend.mjs --layer "Liquid Brun"   # or --layer all
+node scripts/recommend.mjs --layer "Liquid Brun"   # what layers with it, what each blend smells like and what it's for; or --layer all
+node scripts/recommend.mjs --layer all --occasion date   # the pairs whose blend suits a date
+node scripts/recommend.mjs --layer "Liquid Brun" --with "Rifaaqat"   # would these two layer?
 node scripts/recommend.mjs --ideal "Amber Empire"  # the temperatures it wears best in
 node scripts/recommend.mjs --why "Liam" --city "New York"   # where it ranks in today's picks, and why (--slot, --occasion, --date for another window)
 node scripts/recommend.mjs --mix                   # the collection's scent styles

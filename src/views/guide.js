@@ -57,7 +57,7 @@ export const GUIDE = [
       { name: 'For your own bottles', text: 'Rate it with stars and say whether it lasts or projects more or less on your skin: picks and spray counts follow. Add a note in your own words (where you got it, how it smells to you). Your wears show when you actually reach for it, and <b>Got a compliment</b> there counts one for its latest wear.' },
       { name: 'Notes', text: 'Its top, heart and base notes. Tap one to see what it is, how it smells, how much voters smell it in this bottle and which of your other bottles have it.' },
       { name: 'For one you don’t own', text: 'The buy check, what it smells like (and cheaper twins), what voters say, pros and cons, and how it would do in today’s weather.' },
-      { name: 'Layer and compare', text: '<b>Layer it with</b> suggests partners from your wardrobe. <b>Compare</b> sets up to three bottles side by side.' },
+      { name: 'Layer and compare', text: '<b>Layer it with</b> suggests three partners from your wardrobe, each with what the blend smells like, how this bottle changes with it, what it’s for and how much of each to spray. <b>Compare</b> sets up to three bottles side by side.' },
     ],
   },
   {

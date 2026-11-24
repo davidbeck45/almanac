@@ -102,9 +102,7 @@
 .pairing-head small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .pairing-head > svg { width: 16px; height: 16px; color: var(--text-tertiary); }
 @media (hover: hover) { .pairing-head:hover > svg { color: var(--text-primary); } }
-.pairing .reasons.compact { margin: var(--s-2) 0 0 calc(34px + var(--s-3)); }
-.pairing-order { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) 0 0 calc(34px + var(--s-3)); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
-.pairing-order svg { width: 14px; height: 14px; flex: none; color: var(--text-tertiary); }
+.pairing .reasons.compact { margin: var(--s-3) 0 0; }
 
 .pyramid { display: grid; gap: var(--s-3); }
 .layer { display: grid; grid-template-columns: 48px 1fr; align-items: start; gap: var(--s-2); }

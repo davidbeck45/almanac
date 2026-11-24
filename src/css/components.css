@@ -290,6 +290,18 @@
 .reasons.lead li::before { width: 14px; height: 14px; transform: translateY(2px); }
 .reasons.compact { font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 
+/* A layered pair in words (pairBodyHTML): what the blend smells like, how it
+   wears, what it's for and how much of each, a label beside each line where
+   there's room for one (the bottle page, the Layer pane's cards). */
+.pairing-facts { display: grid; gap: var(--s-2); margin: var(--s-2) 0 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.pairing-facts > div { display: grid; gap: 0 var(--s-3); }
+.pairing-facts dt { color: var(--text-tertiary); font-size: var(--fs-caption); line-height: var(--lh-footnote); font-weight: 600; letter-spacing: 0.02em; }
+.pairing-facts dd { margin: 0; color: var(--text-secondary); }
+.pairing-facts > div:first-child dd { color: var(--text-primary); }
+@container (min-width: 340px) {
+  .pairing-facts > div { grid-template-columns: 52px 1fr; }
+}
+
 /* The match: a ring in the sky's color and the number. */
 .match {
   --p: 50;

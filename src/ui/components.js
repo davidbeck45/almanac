@@ -162,6 +162,39 @@ export function reasonsList(reasons, cls = '') {
   return `<ul class="reasons ${cls}">${reasons.map(r => `<li class="${r.tone}">${esc(cap(r.text))}</li>`).join('')}</ul>`;
 }
 
+// ---------- Layered pairs ----------
+
+// How much of each, as the page of one of the two says it: "2 sprays of this
+// first, then 1 of Rifaaqat on top."
+function pairSprays({ first, second }, f) {
+  const name = part => (part.fragrance.id === f.id ? 'this' : part.fragrance.name);
+  const said = ({ count, unit }) => `${count} ${unit}${count === 1 ? '' : 's'}`;
+  return `${said(first)} of ${name(first)} first, then ${second.unit === first.unit ? second.count : said(second)} of ${name(second)} on top.`;
+}
+
+/**
+ * A layered pair's facts, label by label, from its description (`p.blend`,
+ * src/blend.js): what the blend smells like (and what the partner changes in
+ * this bottle), how it opens and dries down, what it's for and how much of
+ * each to spray. `f`: the bottle whose page it is, which the spray line calls
+ * "this" (null where neither is: the Layer pane).
+ */
+export function pairFacts(p, f = null) {
+  const b = p.blend;
+  return [
+    ['Smells', [b.smell, b.change.text].filter(Boolean).join(' ')],
+    ['Wears', [b.wear.text, b.loud && `${b.loud}.`].filter(Boolean).join(' ')],
+    ['For', b.for.text],
+    ['Spray', f ? pairSprays(b.sprays, f) : b.sprays.text],
+  ].filter(([, text]) => text);
+}
+
+/** The facts as a description list, and under it why the two go together (what one does to the other is the Smells line's to say). */
+export function pairBodyHTML(p, f = null) {
+  const facts = pairFacts(p, f).map(([label, text]) => `<div><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('');
+  return `<dl class="pairing-facts">${facts}</dl>${reasonsList(p.reasons.filter(r => r.kind !== 'complement'), 'compact')}`;
+}
+
 export function chips(accords, n = 3) {
   return `<div class="chips">${Object.keys(accords).slice(0, n)
     .map(a => `<span class="chip" style="--c:${accordColor(a)}">${esc(accordLabel(a))}</span>`).join('')}</div>`;

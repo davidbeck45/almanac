@@ -8,7 +8,8 @@
 // ask the suggestion pool keep their answers with pooled(), and draw again
 // on their own when an answer lands (redrawSection).
 import { rank, comfortRange, restReason, SEASONS, performanceRating, isDisliked } from '../engine.js';
-import { layerPicks, pairingKept, warmPairing } from '../layering.js';
+import { pairingKept, warmPairing } from '../layering.js';
+import { blendPicks } from '../blend.js';
 import { setHidden } from '../hidden.js';
 import { loadWants, saveWants, hasWant, setWant } from '../wishlist.js';
 import { loadSkin, applySkin } from '../skin.js';
@@ -16,7 +17,7 @@ import { isCustomId, shareToken } from '../custom.js';
 import { styleById } from '../scent-styles.js';
 import { pickGapLine, whyParts, whyNotes } from '../contrast.js';
 import { esc, deg, temp, matchPct, relativeDay, toastName } from '../ui.js';
-import { icon, img, bar, reasonsList, accordColor, wearButton, magDot, messageHTML, shelfHTML } from '../ui/components.js';
+import { icon, img, bar, reasonsList, accordColor, wearButton, magDot, messageHTML, shelfHTML, pairBodyHTML } from '../ui/components.js';
 import { askPool } from '../app/pool.js';
 import {
   state, findRecord, inSource, isActive, activeFragrances, sourceRecords, viewingDemo, nowSlot, canWear, wornId,
@@ -300,7 +301,9 @@ export function bottleModel(route) {
     // its Week cell names (the context's `ties`), which may rank lower.
     alts: ctx && !solo ? shelfOf(ctx, id) : [],
     // undefined while a long list's pairings are worked out after the page draws (layeringAfter).
-    partners: !others.length ? null : others.length <= LAYER_NOW || pairingKept(others) ? layerPicks(f, others, 3, win ?? undefined) : undefined,
+    // Each with what the blend smells like and is for (src/blend.js); from a
+    // list ranked for an occasion, the partners whose blend suits it.
+    partners: !others.length ? null : others.length <= LAYER_NOW || pairingKept(others) ? blendPicks(f, others, 3, win ?? null, { occasion: ctx?.occasion ?? null }) : undefined,
     comfort: comfortRange(f),
     about: state.about.get(id),
     wanted: hasWant(loadWants(), f.id),
@@ -514,26 +517,25 @@ function layeringAfter(model, app) {
   }, () => {});
 }
 
-function layeringSection({ f, partners, ctx }) {
+function layeringSection({ f, partners, ctx, occasion }) {
+  const title = `Layer it with${occasion ? ` <span class="h3-aside">for ${esc(occasion.phrase)}</span>` : ''}`;
   if (partners === undefined) {
     const row = '<li class="row"><span class="row-main"><span class="sk bp-sk-thumb"></span><span class="sk-lines"><span class="sk sk-line w70"></span><span class="sk sk-line w40"></span></span></span></li>';
-    return `<section class="bp-section" aria-busy="true"><h3>Layer it with</h3><span class="visually-hidden">Finding what layers with it</span><ul class="rows">${row.repeat(3)}</ul></section>`;
+    return `<section class="bp-section" aria-busy="true"><h3>${title}</h3><span class="visually-hidden">Finding what layers with it</span><ul class="rows">${row.repeat(3)}</ul></section>`;
   }
   if (!partners) return '';
   const rows = partners.map(p => {
     const o = p.fragrance;
-    const order = p.first.id === f.id ? `Spray this first, then ${o.name} on top.` : `Spray ${o.name} first, then this on top.`;
     return `<li class="pairing">
         <button class="pairing-head" data-action="open" data-ctx="${esc(ctx ?? '')}" data-id="${esc(o.id)}">
           ${img(o)}<span><b>${esc(o.name)}</b><small>${esc(o.brand)}</small></span>${icon.chevron}
         </button>
-        ${reasonsList(p.reasons, 'compact')}
-        <p class="pairing-order">${icon.spray}${esc(order)}</p>
+        ${pairBodyHTML(p, f)}
       </li>`;
   }).join('');
-  return `<section class="bp-section"><h3>Layer it with</h3>${rows
+  return `<section class="bp-section"><h3>${title}</h3>${rows
     ? `<ul class="pairings">${rows}</ul>`
-    : '<p class="muted small">Nothing else in this collection layers well with it.</p>'}</section>`;
+    : `<p class="muted small">Nothing else in this collection layers well with it${occasion ? ` for ${esc(occasion.phrase)}` : ''}.</p>`}</section>`;
 }
 
 function accordsSection({ f }) {

@@ -126,7 +126,8 @@ test('a flag its mode doesn\'t read stops with what to do instead, not a quiet a
     [{ style: 'skin', city: 'Paris' }, /^--city doesn't apply to --style; suggestions don't read the weather/],
     [{ style: 'skin', 'no-value': true }, /--min-value 3\.8$/],
     [{ dupes: 'Aventus', mists: true }, /^--mists doesn't apply to --dupes/],
-    [{ layer: 'Liam', occasion: 'date' }, /^--occasion doesn't apply to --layer/],
+    [{ layer: 'Liam', uses: 'office=often' }, /^--uses doesn't apply to --layer; it goes with --gaps, --check and --roles$/],
+    [{ spray: 'Liam', with: 'Terra' }, /^--with doesn't apply to --spray; it names the second bottle of a pair for --layer NAME$/],
     [{ layer: 'Liam', ideal: 'Terra' }, /^--ideal doesn't apply to --layer; ask one at a time$/],
     [{ spray: 'Liam', occasion: 'office', slot: 'night' }, /^--slot needs a place with --spray: --city NAME or --loc LAT,LON$/],
     [{ layer: 'all', date: '2026-11-05' }, /^--date needs a place with --layer/],
@@ -160,6 +161,50 @@ test('--layer --date scores partners for that date\'s night, or its day, at the 
   assert.deepEqual(JSON.parse(night.stdout).map(p => [p.window.label, p.window.date])[0], [`${weekday} night`, dayISO(2)]);
   assert.match(day.stdout, new RegExp(`^${weekday} ${dayISO(2)}: `));
   assert.ok(JSON.parse(far.stdout).every(p => p.window.typical), 'typical weather past the forecast');
+});
+
+test('--layer says what each blend smells like, what it\'s for and how much of each to spray', async () => {
+  const [text, json, office, poor, itself, every] = await Promise.all([
+    run('--layer', 'Liquid Brun'),
+    run('--layer', 'Liquid Brun', '--json'),
+    run('--layer', 'all', '--occasion', 'office', '--top', '4', '--json'),
+    run('--layer', 'Cream Velvet', '--with', 'Atlantis'),
+    run('--layer', 'Liam', '--with', 'Liam'),
+    run('--layer', 'all', '--with', 'Liam'),
+  ]);
+  for (const r of [text, json, office, poor]) assert.equal(r.status, 0, r.stderr);
+  // Five partners, each a block: the two and their score, then the blend label by label.
+  const blocks = text.stdout.trim().split('\n\n');
+  assert.equal(blocks.length, 5);
+  for (const block of blocks) {
+    const lines = block.split('\n');
+    assert.match(lines[0], /^Liquid Brun \+ .+ \(\d+%\)$/);
+    assert.deepEqual(lines.slice(1).map(l => l.trim().split(':')[0]), ['Smells', 'Wears', 'For', 'Why', 'Spray'], block);
+    assert.match(block, /Smells: .+\. (Both bring|.+ leads with) /);
+    assert.match(block, /For: +(Made for|Good for|An everyday blend)/);
+    assert.match(block, /Spray: +\d sprays? of .+ first, then \d of .+ on top\.$/);
+    assert.doesNotMatch(block, /°|undefined|NaN/);
+  }
+  assert.match(blocks[0], /^Liquid Brun \+ Rifaaqat \(100%\)\n {2}Smells: Warm, sweet and spicy\. Both bring vanilla and warm spice;/);
+  assert.match(blocks[0], /Why: +Parfumo voters layer these two; /);
+  // The same as data: the old fields, and the description's.
+  const rows = JSON.parse(json.stdout);
+  assert.deepEqual(rows.map(r => r.partner), blocks.map(b => b.match(/^Liquid Brun \+ (.+) \(/)[1]));
+  for (const r of rows) {
+    assert.deepEqual(Object.keys(r).filter(k => !['parfumo', 'inspiredBy', 'change', 'projection'].includes(k)), ['bottle', 'partner', 'brand', 'score', 'sprayFirst', 'reasons', 'feel', 'smell', 'wear', 'for', 'sprays']);
+    assert.ok([r.sprays.first.name, r.sprays.second.name].includes('Liquid Brun') && r.sprays.first.name === r.sprayFirst);
+    assert.equal(r.for.occasions.length, 7);
+  }
+  // For an occasion: the pairs whose blend suits it, saying so.
+  const dressed = JSON.parse(office.stdout);
+  assert.equal(dressed.length, 4);
+  for (const r of dressed) assert.ok(r.occasion === 'office' && r.occasionFit >= 0.6 && /^(Made|Good) for the office/.test(r.for.text), JSON.stringify([r.bottle, r.partner, r.for.text]));
+  // Two bottles asked about by name get their verdict, however low it ranks.
+  assert.match(poor.stdout, /^Cream Velvet \+ Atlantis Extrait \(\d{1,2}%\)\n/);
+  assert.match(poor.stdout, /Why: +They peak in different seasons; Airy notes fight the caramel\.\n/);
+  assert.equal(poor.stdout.trim().split('\n\n').length, 1);
+  assert.deepEqual([itself.status, itself.stderr], [1, '--with "Liam" names Liam itself; give the bottle to layer it with\n']);
+  assert.deepEqual([every.status, every.stderr], [1, '--with names the second bottle of a pair; give the first with --layer NAME\n']);
 });
 
 test('--loc takes an optional name after the coordinates, like the app\'s ?loc=', () => {

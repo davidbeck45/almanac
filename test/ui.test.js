@@ -12,7 +12,7 @@ import * as wearPickers from '../src/views/wear/pickers.js';
 import { SECTIONS, addSection, bottlePageHTML } from '../src/views/bottle.js';
 import { OCCASIONS } from '../src/occasions.js';
 import { rank, comfortRange } from '../src/engine.js';
-import { layerPicks } from '../src/layering.js';
+import { blendPicks } from '../src/blend.js';
 import { summarize, week } from '../src/weather.js';
 import { syntheticForecast } from './fixtures.js';
 
@@ -50,7 +50,7 @@ const model = {
   wears: { count: 2, last: '2026-09-27' },
   todayISO: '2026-09-28',
   alts: ranked.slice(1, 5),
-  partners: layerPicks(evil, bottles.slice(1), 3, wx.day),
+  partners: blendPicks(evil, bottles.slice(1), 3, wx.day),
   comfort: comfortRange(evil),
   about: null,
   occasion: null,

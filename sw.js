@@ -115,6 +115,7 @@ const SHELL = [
   'src/history.js',
   'src/backup.js',
   'src/layering.js',
+  'src/blend.js',
   'src/notes.js',
   'src/location.js',
   'src/occasions.js',
