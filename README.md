@@ -72,6 +72,7 @@ npm test
 node scripts/backtest.mjs   # three years of real weather through the engine, for tuning (CLAUDE.md has the figures)
 npm run test:dates          # the suite as of other days, hours and time zones
 node scripts/bench-pool.mjs # how long each suggestion-pool question takes, and whether its answers stayed put
+node scripts/fit-layering.mjs --parts   # how the layering model ranks what Parfumo's members layer
 MOCK=1 node worker/dev.mjs   # the old Fragella lookup on :8787, from saved responses
 ```
 
@@ -83,7 +84,7 @@ Pushing to `main` publishes the site.
 
 - **Fragrance data**: [Fragrantica](https://www.fragrantica.com), through [Le Decanteur's Kaggle dataset](https://www.kaggle.com/datasets/ledecanteur/fragrantica-perfumes), licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). `data/fragrantica/`, `data/extras.jsonl` and the values derived from it carry the same license: credit Le Decanteur, no commercial use, share alike (see `data/fragrantica/README.md`). The pros and cons are Fragrantica's AI summary of its members' reviews.
 - **Longevity and sillage**: [Parfumo](https://www.parfumo.com)'s ratings and Fragrantica's votes (the dataset's), each counted by how many there are.
-- **Occasion and layering votes**: [Parfumo](https://www.parfumo.com).
+- **Occasion and layering votes**: [Parfumo](https://www.parfumo.com). The layering model's weights are fitted on its members' "Good to layer" lists (`data/layering.jsonl`, `node scripts/fit-layering.mjs`).
 - **Weather**: [Open-Meteo](https://open-meteo.com) (forecast, historical weather and city search), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Fonts**: Fraunces and Inter, self-hosted under the SIL Open Font License (`fonts/`).
 

@@ -1,6 +1,6 @@
 {
   "source": "fragrantica.com, bottles added for other people's collections",
-  "fetched": "2026-10-14",
+  "fetched": "2026-11-23",
   "fragrances": [
     {
       "id": 88207,
@@ -641,11 +641,23 @@
       "layeredWith": [
         {
           "id": 95181,
-          "consensus": 68.6,
+          "consensus": 71,
           "via": [
             "Bois Impérial",
             "Imagination"
           ]
+        },
+        {
+          "id": 98348,
+          "consensus": 43.9,
+          "via": [
+            "Bois Impérial",
+            "Musk Therapy"
+          ]
+        },
+        {
+          "id": 94713,
+          "consensus": 34.2
         }
       ],
       "like": {

@@ -87,6 +87,7 @@ export const GUIDE = [
       { name: 'What is “Not worn in 34 days”?', text: 'A bottle that hasn’t had a turn in a month, and suits the weather nearly as well as the pick, gets one. Nothing gathers dust.' },
       { name: 'Does it work offline?', text: 'Yes. It opens on the last forecast it saved, for up to five days, and everything you’ve logged is on the device already.' },
       { name: 'Can I put it on my home screen?', text: 'Yes, and it then opens full screen like an app. On an iPhone, open it in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. On Android, open the browser’s menu and tap <b>Install app</b> or <b>Add to Home screen</b>.' },
+      { name: 'Why does it layer bottles that smell alike?', text: 'Because that’s what people who layer do. Pairs are ranked the way Parfumo’s members vote: bottles that share families and are worn at the same time of day and year go together far more often than opposites. A pair that’s nearly one scent twice is marked down, and one that clashes says which notes fight.' },
       { name: 'Where do the numbers come from?', text: 'Seasons, day and night, accords, notes and ratings are Fragrantica members’ votes. How long a bottle lasts and projects, what it’s worn for and what it layers with also draw on Parfumo’s. The forecast is Open-Meteo’s.' },
     ],
   },

@@ -4,11 +4,26 @@
 // (strength-weighted votes) and its notes (mapped to families by name, heart
 // and base weighted over top since they last on skin, and each by how
 // strongly voters smell it when the page has note votes). A pair scores on
-// - complement: families that are known to work together (vanilla + woody,
-//   rose + oud, citrus + amber), or clash (aquatic + caramel);
-// - bridge: some overlap ties them together, but near-duplicates add little;
-// - contrast: one heavier bottle to anchor, one lighter to lift.
-// Reasons name the actual notes behind the best complement and bridge.
+// what the two have in common before what sets them apart (PART):
+// - alike: the families both carry, the bridge that makes two bottles one
+//   scent (near-duplicates add little and are marked down);
+// - time and season: whether they're worn at the same time of day and of
+//   year, since a blend is worn in one moment;
+// - complement: families known to work together (vanilla + woody, rose +
+//   oud, citrus + amber), less any that clash (aquatic + caramel);
+// - base: a skin scent (musks, Iso E Super, ambroxan) sits under anything.
+// The weights are fitted on what Parfumo's members layer (data/layering.jsonl,
+// 85 bottles' "Good to layer" lists, 1,437 entries of which the dataset has
+// 1,394; scripts/fit-layering.mjs): a listed partner against the other
+// lists' partners, and among the listed, the members' consensus. The model
+// before it (half complement, a quarter bridge and a quarter one heavy
+// bottle with one light) ranked a listed partner over an unlisted one 41% of
+// the time, worse than a coin: members layer bottles that are alike in
+// families, weight and season far more than opposites, and rate two sweet
+// bottles together no lower. This one ranks them right 69% of the time, and
+// agrees with the consensus (rho 0.13, from -0.01). Molecule 01 is in 51 of
+// the 85 lists, which is what `base` is for. CLAUDE.md's Layering has the rest.
+// Reasons name the actual notes behind the bridge and the best complement.
 // Pairs Parfumo voters layer (`layeredWith`, from data/parfumo.jsonl, a dupe
 // standing in for its original) score higher by the voters' consensus, less
 // so the less the pair suits the weather (voters vouch for the pair, not for
@@ -21,10 +36,13 @@
 // Given the weather, a blend that doesn't suit it is marked down: both
 // bottles' season votes, and their average heaviness against what the weather
 // calls for, so one heavy and one light bottle meet in the middle. A pair off
-// for the weather lists after every pair that isn't.
+// for the weather lists after every pair that isn't; whether two bottles go
+// together at all is asked of any weather (`fair`), so in the wrong weather
+// a bottle still lists its own partners, each saying so.
 // A note most of the collection shares (bergamot) doesn't count as a tie.
-import { heaviness } from './accords.js';
-import { targetSeasonWeights, seasonFit, targetHeaviness, isSticky } from './engine.js';
+import { heaviness, accordNoun } from './accords.js';
+import { targetSeasonWeights, seasonFit, targetHeaviness, isSticky, steadyShares, performanceLevel, SEASONS } from './engine.js';
+import { styleScores } from './scent-styles.js';
 
 // First match wins, so specific names come before the words they contain
 // ("orange blossom" before "orange", "bourbon vanilla" before "bourbon").
@@ -371,7 +389,6 @@ const EFFECT = {
   animalic: 'adds skin to', savory: 'adds salt to', paper: 'dries out', tea: 'adds a dry edge to',
 };
 const SWEET = ['vanilla', 'sweet', 'caramel', 'honey', 'cacao', 'almond', 'nutty'];
-const MARINE = ['aquatic', 'ozonic'];
 // A bottle leans toward its strongest few families: "Both lean citrus" of
 // Liquid Brun and Vintage Radio named a trace, 6% and 7%, seventh in each.
 const LEANS = 3;
@@ -384,6 +401,32 @@ const NOTE_VOTE_CAP = 2;
 const NOTES_SHARE = 0.4; // of a profile, the rest from accords
 const COMPLEMENT_FLOOR = 0.33;
 const COMPLEMENT_SPAN = 0.18;
+// What each part of a pair's score counts (they add up to 1), fitted on
+// Parfumo's lists (scripts/fit-layering.mjs prints each part's own figures):
+// alike and the two "when" parts each rank a listed partner over an unlisted
+// one about two times in three on their own; complement doesn't (50%) but
+// goes with the members' consensus among listed pairs, as base does.
+export const PART = Object.freeze({ alike: 0.4, time: 0.2, season: 0.1, complement: 0.2, base: 0.1 });
+// The shared share of two profiles (the sum of each family's smaller share)
+// that reads as fully alike. Listed pairs share 0.40 on average, the rest 0.31.
+const ALIKE_FULL = 0.6;
+// How far apart two bottles' night shares, and their season shares (half the
+// summed differences), sit before they read as worn at different times.
+const TIME_APART = 0.35;
+const SEASON_APART = 0.35;
+// A skin scent by its style score (src/scent-styles.js: shown from 0.55,
+// Molecule 01 0.94): counts from BASE_FROM, in full by BASE_FROM + BASE_SPAN.
+const BASE_FROM = 0.4;
+const BASE_SPAN = 0.5;
+// The score a card shows the style from (STYLE_MIN there), which a reason names it from.
+const SKIN_SHOWN = 0.55;
+// Two bottles this alike by their profiles' cosine are one scent twice: the
+// lists name such pairs (a bottle and its flanker), with a lower consensus.
+const TOO_ALIKE = 0.85;
+const TOO_ALIKE_COST = 0.15;
+// The longer-lasting of two bottles of about one weight goes on first: a
+// level of longevity counts this much heaviness.
+const LASTS_FIRST = 0.2;
 const MIN_SCORE = 0.4;
 const GENERALIST_DAMPING = 1;
 const GENERIC_NOTE = /notes?$|accord$|^(citruses|white flowers|flowers|spices|woods)$/;
@@ -467,15 +510,22 @@ export function layerProfile(frag) {
   return { profile, notesBy, noteWeight, faint };
 }
 
-// Each bottle's profile, with what every pairing reads off it.
+// Each bottle's profile, with what every pairing reads off it (and
+// src/blend.js, which puts a pair into words): layerProfile's { profile,
+// notesBy, noteWeight, faint }, its `entries`, the few families it `leans`
+// toward, its `sweet` share, its steadied `season` shares and `night` share,
+// and how much of a `skin` scent it is. Kept per record.
 const profiles = new WeakMap();
-const profileOf = frag => {
+export const profileOf = frag => {
   if (!profiles.has(frag)) {
     const p = layerProfile(frag);
     const share = list => list.reduce((s, f) => s + (p.profile[f] ?? 0), 0);
     const entries = Object.entries(p.profile);
     const leans = new Set([...entries].sort((x, y) => y[1] - x[1]).slice(0, LEANS).map(([f]) => f));
-    profiles.set(frag, { ...p, entries, leans, sweet: share(SWEET), marine: share(MARINE) });
+    // A record without shares (none the app makes: a test's) reads as an all-rounder.
+    const steady = steadyShares(frag), finite = (x, or) => (Number.isFinite(x) ? x : or);
+    const season = Object.fromEntries(SEASONS.map(key => [key, finite(steady.season?.[key], 0.25)]));
+    profiles.set(frag, { ...p, entries, leans, sweet: share(SWEET), season, night: finite(steady.dayNight?.night, 0.5), skin: styleScores(frag).skin ?? 0 });
   }
   return profiles.get(frag);
 };
@@ -491,8 +541,8 @@ const cosine = (p, q) => {
   return np && nq ? dot / Math.sqrt(np * nq) : 0;
 };
 
-// A note from the bottle for this family, else the family's own name.
-const nameFor = (side, f) => side.notesBy[f]?.[0]?.note ?? f;
+// A note from the bottle for this family, else the family as a noun ("airy notes").
+const nameFor = (side, f) => side.notesBy[f]?.[0]?.note ?? accordNoun(f);
 const isPlural = noun => /(notes|[^sui]s)$/.test(noun);
 // "grounds" -> "ground", "dries out" -> "dry out", for plural subjects.
 const pluralVerb = phrase => phrase.replace(/^(\w+?)(ies|s)\b/, (m, stem, end) => (end === 'ies' ? `${stem}y` : stem));
@@ -526,7 +576,7 @@ function scorePair(frag, other, conditions) {
   const a = profileOf(frag), b = profileOf(other);
 
   // Complement: every family pair across the two, weighted by both shares.
-  let complement = 0, clash = 0, best = null;
+  let complement = 0, clash = 0, best = null, worst = null;
   for (const [fa, pa] of a.entries) {
     const rules = COMPLEMENT_OF.get(fa);
     if (!rules) continue;
@@ -536,6 +586,7 @@ function scorePair(frag, other, conditions) {
       if (c < 0) clash -= c;
       else complement += c;
       if (c > 0 && (!best || c > best.c)) best = { c, fa, fb };
+      if (c < 0 && (!worst || c < worst.c)) worst = { c, fa, fb };
     }
   }
 
@@ -545,35 +596,84 @@ function scorePair(frag, other, conditions) {
 
   const similarity = cosine(a.profile, b.profile);
   const [ha, hb] = [heaviness(frag.accords), heaviness(other.accords)];
+  let seasonGap = 0;
+  for (const season of SEASONS) seasonGap += Math.abs(a.season[season] - b.season[season]);
+  const timeGap = Math.abs(a.night - b.night);
 
   // Across the demo and catalog, complement runs about 0.33 (10th percentile) to 0.51 (90th).
-  const complementScore = clamp((complement - COMPLEMENT_FLOOR) / COMPLEMENT_SPAN, 0, 1);
-  const bridgeScore = bridge < 0.15 ? bridge / 0.15 : bridge <= 0.45 ? 1 : clamp(1 - (bridge - 0.45) / 0.4, 0, 1);
-  const contrastScore = clamp(Math.abs(ha - hb) / 0.4, 0, 1);
-  const tooAlike = similarity > 0.85;
+  const parts = {
+    alike: clamp(bridge / ALIKE_FULL, 0, 1),
+    time: 1 - clamp(timeGap / TIME_APART, 0, 1),
+    season: 1 - clamp(seasonGap / 2 / SEASON_APART, 0, 1),
+    complement: clamp((complement - COMPLEMENT_FLOOR) / COMPLEMENT_SPAN, 0, 1),
+    base: clamp((Math.max(a.skin, b.skin) - BASE_FROM) / BASE_SPAN, 0, 1),
+  };
+  const tooAlike = similarity > TOO_ALIKE;
   const bothSweet = a.sweet > 0.35 && b.sweet > 0.35;
-  const bothMarine = !tooAlike && a.marine > 0.12 && b.marine > 0.12;
-  // Without the weather, two heavy scents are marked down as a cold-nights-only pair.
-  const bothHeavy = !conditions && ha > 0.55 && hb > 0.55;
   const fit = conditions ? blendFit(frag, other, conditions) : null;
   const offWeather = conditions ? BLEND_DAMPING * Math.max(0, BLEND_OK - fit) : 0;
-  const model = clamp(
-    0.5 * complementScore + 0.25 * bridgeScore + 0.25 * contrastScore
-      - Math.min(0.3, clash * 4) - (tooAlike ? 0.25 : 0) - (bothSweet ? 0.12 : 0) - (bothMarine ? 0.12 : 0)
-      - (bothHeavy ? 0.12 : 0) - offWeather,
-    0, 1);
-  return { a, b, model, best, bridge, clash, ha, hb, fit, contrastScore, tooAlike, bothSweet, bothMarine, bothHeavy };
+  // `fair`: the pair in any weather, which says whether the two go together
+  // at all; `model` takes off what this weather costs it.
+  let fair = -Math.min(0.3, clash * 4) - (tooAlike ? TOO_ALIKE_COST : 0);
+  for (const key in PART) fair += PART[key] * parts[key];
+  return {
+    a, b, model: clamp(fair - offWeather, 0, 1), fair: clamp(fair, 0, 1), parts, best, worst, bridge, clash, ha, hb, fit,
+    timeGap, seasonGap: seasonGap / 2, tooAlike, bothSweet,
+  };
+}
+
+// When a bottle is at home: the seasons that hold SEASON_HOME of its steadied
+// votes or more (two at most; none when they're flat, an all-rounder), and
+// day or night when it leans one way.
+const SEASON_HOME = 0.3;
+const SEASON_FLAT = 0.1;
+const NIGHT_LEAN = [0.42, 0.58];
+function homeOf(side) {
+  const ranked = [...SEASONS].sort((x, y) => side.season[y] - side.season[x]);
+  const flat = side.season[ranked[0]] - side.season[ranked[3]] < SEASON_FLAT;
+  return {
+    seasons: flat ? [] : ranked.slice(0, 2).filter(season => side.season[season] >= SEASON_HOME),
+    time: side.night >= NIGHT_LEAN[1] ? 'night' : side.night <= NIGHT_LEAN[0] ? 'day' : null,
+  };
+}
+// A year runs winter, spring, summer, fall, but a pair of seasons reads
+// "fall and winter", never "winter and fall".
+const seasonWords = seasons => (seasons.includes('fall') && seasons.includes('winter') ? 'fall and winter'
+  : SEASONS.filter(season => seasons.includes(season)).join(' and '));
+
+// What the two share of when they're worn ("Both wear best on fall and
+// winter nights"), or what sets them apart there. With the weather given,
+// the seasons are the weather reasons' to say.
+function whenReason({ a, b, parts, timeGap, seasonGap }, conditions) {
+  const [x, y] = [homeOf(a), homeOf(b)];
+  if (timeGap >= TIME_APART) return { text: 'One is a day scent, the other a night one', tone: 'bad' };
+  if (!conditions && seasonGap >= SEASON_APART) return { text: 'They peak in different seasons', tone: 'bad' };
+  const seasons = conditions ? [] : x.seasons.filter(season => y.seasons.includes(season));
+  const time = x.time && x.time === y.time && parts.time >= 0.5 ? x.time : null;
+  if (seasons.length && parts.season >= 0.5) {
+    return { text: `Both wear best ${time ? `on ${seasonWords(seasons)} ${time}s` : `in ${seasonWords(seasons)}`}`, tone: 'good' };
+  }
+  return time ? { text: time === 'night' ? 'Both night scents' : 'Both daytime scents', tone: 'good' } : null;
 }
 
 /**
  * How well `other` layers with `frag`, for the weather when `conditions` are given.
  * `common`: notes too common in the collection to tie two bottles together.
- * -> { score 0..1, model: the score before Parfumo's votes,
+ * -> { score 0..1, model: the score before Parfumo's votes, fair: the model's
+ *      score in any weather (before what this weather costs the pair), parts:
+ *      what the model made it from (PART's keys, each 0..1),
  *      community: { consensus, via, boost } or null, offWeather: true when the
- *      pair doesn't suit the weather, reasons: [{ text, tone }], first: the one to spray first }
+ *      pair doesn't suit the weather, tooAlike: true for two that are nearly
+ *      one scent twice (marked down, and said), reasons: [{ text, tone, kind }],
+ *      first: the one to spray first }.
+ * A reason's `kind` says what it speaks of: 'votes' (Parfumo's), 'bridge'
+ * (what they share), 'complement' (what one does to the other, which a page
+ * that describes the blend says in its own words: src/blend.js), 'when',
+ * 'base', 'weather' or 'caution'.
  */
 export function layerPair(frag, other, conditions = null, { common = null } = {}) {
-  const { a, b, model, best, bridge, clash, ha, hb, fit, contrastScore, tooAlike, bothSweet, bothMarine, bothHeavy } = scorePair(frag, other, conditions);
+  const scored = scorePair(frag, other, conditions);
+  const { a, b, model, fair, parts, best, worst, bridge, clash, ha, hb, fit, tooAlike, bothSweet } = scored;
   // Shared notes, the ones both bottles carry most strongly first; a note
   // voters barely smell in either one doesn't tie them together.
   const shared = n => Math.min(a.noteWeight[n], b.noteWeight[n]);
@@ -586,47 +686,56 @@ export function layerPair(frag, other, conditions = null, { common = null } = {}
   const community = voted && { ...voted, boost: COMMUNITY_WEIGHT * voted.consensus / 100 * weatherShare };
 
   const reasons = [];
+  const say = (kind, text, tone = 'good') => reasons.push({ text, tone, kind });
+  if (community) say('votes', community.via ? `Parfumo voters layer ${community.via[0]} with ${community.via[1]}` : 'Parfumo voters layer these two');
+  if (sharedNotes.length) {
+    const named = sharedNotes.slice(0, 2).join(' and ');
+    say('bridge', `Shared ${named} ${sharedNotes.length === 1 ? 'ties' : 'tie'} them together`);
+  } else if (bridge >= 0.15 && !tooAlike) {
+    // The family both lean toward most, if they share one.
+    const [f] = [...a.leans].filter(x => b.leans.has(x))
+      .sort((x, y) => Math.min(a.profile[y], b.profile[y]) - Math.min(a.profile[x], b.profile[x]));
+    if (f) say('bridge', `Both lean ${f}`);
+  }
   if (best) {
     const subject = nameFor(b, best.fb), object = nameFor(a, best.fa);
     const effect = EFFECT[best.fb] ?? 'balances';
-    reasons.push({ text: `${subject[0].toUpperCase()}${subject.slice(1)} ${isPlural(subject) ? pluralVerb(effect) : effect} the ${object}`, tone: 'good' });
+    say('complement', `${subject[0].toUpperCase()}${subject.slice(1)} ${isPlural(subject) ? pluralVerb(effect) : effect} the ${object}`);
   }
-  if (sharedNotes.length) {
-    const named = sharedNotes.slice(0, 2).join(' and ');
-    reasons.push({ text: `Shared ${named} ${sharedNotes.length === 1 ? 'ties' : 'tie'} them together`, tone: 'good' });
-  } else if (bridge >= 0.15 && !tooAlike) {
-    // The family both lean toward most, if they share one (two aquatics say so below).
-    const [f] = [...a.leans].filter(x => b.leans.has(x) && !(bothMarine && MARINE.includes(x)))
-      .sort((x, y) => Math.min(a.profile[y], b.profile[y]) - Math.min(a.profile[x], b.profile[x]));
-    if (f) reasons.push({ text: `Both lean ${f}`, tone: 'good' });
+  if (Math.max(a.skin, b.skin) >= SKIN_SHOWN) {
+    const skin = a.skin >= b.skin ? frag : other;
+    say('base', `${skin.name} is a skin scent, an easy base for anything`);
   }
-  if (!reasons.length && contrastScore > 0.5) reasons.push({ text: 'One richer, one lighter', tone: 'good' });
-  if (community) {
-    const text = community.via ? `Parfumo voters layer ${community.via[0]} with ${community.via[1]}` : 'Parfumo voters layer these two';
-    reasons.unshift({ text, tone: 'good' });
-  }
+  const when = whenReason(scored, conditions);
+  if (when?.tone === 'good') say('when', when.text);
   if (conditions) {
     const hot = conditions.feelsF >= 78, cold = conditions.feelsF <= 52;
-    if (fit >= 0.85 && hot) reasons.push({ text: 'Light enough for the heat', tone: 'good' });
-    if (fit >= 0.85 && cold) reasons.push({ text: 'Rich enough for the cold', tone: 'good' });
+    if (fit >= 0.85 && hot) say('weather', 'Light enough for the heat');
+    if (fit >= 0.85 && cold) say('weather', 'Rich enough for the cold');
     if (isOff) {
       const sticky = isSticky(conditions);
       const text = (ha + hb) / 2 > targetHeaviness(conditions)
         ? (hot ? `Too rich for ${sticky ? 'sticky' : 'this'} heat` : 'Too rich for this weather')
         : (cold ? 'Too light for the cold' : 'Too light for this weather');
-      reasons.push({ text, tone: 'bad' });
+      say('weather', text, 'bad');
     }
   }
-  if (tooAlike) reasons.push({ text: 'So alike it adds little', tone: 'bad' });
-  if (bothSweet) reasons.push({ text: 'Both run sweet, so go light on one', tone: 'bad' });
-  if (bothMarine) reasons.push({ text: 'Two aquatics just double up', tone: 'bad' });
-  if (bothHeavy) reasons.push({ text: 'Two heavy scents, better for cold nights', tone: 'bad' });
-  if (clash > 0.02) reasons.push({ text: 'Some notes fight each other', tone: 'bad' });
+  if (when?.tone === 'bad') say('when', when.text, 'bad');
+  if (tooAlike) say('caution', 'So alike it adds little', 'bad');
+  if (bothSweet) say('caution', 'Both run sweet, so go light on one', 'bad');
+  if (clash > 0.02) {
+    // The two that fight most, by their own notes ("Sea notes fight the caramel").
+    const subject = nameFor(b, worst.fb), object = nameFor(a, worst.fa);
+    say('caution', `${subject[0].toUpperCase()}${subject.slice(1)} ${isPlural(subject) ? 'fight' : 'fights'} the ${object}`, 'bad');
+  }
 
-  // Heavier and longer-lasting goes on first; the lighter one sits on top.
-  const first = ha >= hb ? frag : other;
+  // The heavier one goes on first and the lighter sits on top; of two of
+  // about one weight, the one that lasts longer.
+  const weight = (f, h) => h + LASTS_FIRST * performanceLevel(f, 'longevity');
+  const [wa, wb] = [weight(frag, ha), weight(other, hb)];
+  const first = wa === wb ? (String(frag.id) <= String(other.id) ? frag : other) : wa > wb ? frag : other;
   const score = Math.min(1, model + (community?.boost ?? 0));
-  return { fragrance: other, score, model, community, offWeather: isOff, reasons, first };
+  return { fragrance: other, score, model, fair, parts, community, offWeather: isOff, tooAlike, reasons, first };
 }
 
 // Notes listed in so many of the collection's bottles that sharing one says
@@ -736,7 +845,7 @@ export function pairingMeans(collection, frag = null) {
 export const byPick = (x, y) => x.offWeather - y.offWeather || y.rank - x.rank;
 
 // The last answer: a page drawn twice asks twice.
-let lastPicks = { frag: null, collection: [], limit: 0, conditions: null, picks: [] };
+let lastPicks = { frag: null, collection: [], limit: 0, conditions: null, all: false, picks: [] };
 
 /**
  * The best partners for `frag` among `collection` (with or without `frag`
@@ -744,10 +853,11 @@ let lastPicks = { frag: null, collection: [], limit: 0, conditions: null, picks:
  * the weather when `conditions` are given. Each pick's `rank` orders them
  * and can pass 1 where Parfumo's votes lift a pair the model already rates
  * perfect; a pair off for the weather comes after every pair that isn't.
+ * `all` keeps the partners under the bar too (a pair asked about by name).
  */
-export function layerPicks(frag, collection, limit = 3, conditions = null) {
+export function layerPicks(frag, collection, limit = 3, conditions = null, { all = false } = {}) {
   const last = lastPicks;
-  if (last.frag === frag && last.limit === limit && last.conditions === conditions
+  if (last.frag === frag && last.limit === limit && last.conditions === conditions && last.all === all
     && last.collection.length === collection.length && last.collection.every((f, i) => f === collection[i])) return [...last.picks];
   const others = collection.filter(f => f.id !== frag.id);
   const { means, overall, common } = pairingMeans(others, frag);
@@ -755,12 +865,18 @@ export function layerPicks(frag, collection, limit = 3, conditions = null) {
     .map(f => {
       const pair = layerPair(frag, f, conditions, { common });
       const generalist = (means.get(f.id) ?? overall) - overall;
-      const rank = clamp(pair.model - GENERALIST_DAMPING * generalist, 0, 1) + (pair.community?.boost ?? 0);
-      return { ...pair, rank, score: Math.min(1, rank) };
+      const boost = pair.community?.boost ?? 0;
+      const rank = clamp(pair.model - GENERALIST_DAMPING * generalist, 0, 1) + boost;
+      // Whether the two go together at all is asked of any weather: on a
+      // freezing night a citrus still lists its own partners, each saying
+      // it's too light for the cold, after any pair the cold suits.
+      const voted = pair.community ? COMMUNITY_WEIGHT * pair.community.consensus / 100 : 0;
+      const pairs = clamp(pair.fair - GENERALIST_DAMPING * generalist, 0, 1) + voted >= MIN_SCORE;
+      return { ...pair, rank, score: Math.min(1, rank), pairs };
     })
-    .filter(p => p.rank >= MIN_SCORE)
+    .filter(p => all || p.pairs)
     .sort(byPick)
     .slice(0, limit);
-  lastPicks = { frag, collection: [...collection], limit, conditions, picks };
+  lastPicks = { frag, collection: [...collection], limit, conditions, all, picks };
   return [...picks];
 }

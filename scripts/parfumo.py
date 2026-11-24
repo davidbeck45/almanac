@@ -16,7 +16,22 @@ the endpoints the page's Layer tab and classification chart call.
   python3 scripts/parfumo.py --search "Layton Parfums de Marly"
 
 Then `npm run build:data`.
+
+The layering model is fitted on those lists too, with the names of the
+bottles in them, which the lines above don't keep (scripts/fit-layering.mjs):
+
+  python3 scripts/parfumo.py --layers                     every base, and any line above not yet among them
+  python3 scripts/parfumo.py --layers 9828 /Perfumes/Creed/Aventus   add a base for the fit alone
+  python3 scripts/parfumo.py --layers 9828 39314          refresh these bases
+
+data/layering.jsonl gets one line per base by Fragrantica id (`path`, `pid`
+and `layer`, as above; a base with a line above gets the same list there, so
+the two never disagree), and data/layering-partners.jsonl one per bottle a
+list names: its Parfumo id `pid`, `name` and `brand` as Parfumo writes them,
+and `id`, its Fragrantica id once `node scripts/fit-layering.mjs --match`
+has found it in the dataset (null when it has none). Nothing the app loads.
 """
+import html as entities
 import http.cookiejar
 import json
 import re
@@ -29,6 +44,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "data/parfumo.jsonl"
+LAYERS = ROOT / "data/layering.jsonl"
+PARTNERS = ROOT / "data/layering-partners.jsonl"
 SITE = "https://www.parfumo.com"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 RATINGS = {"scent": "scent", "durability": "longevity", "sillage": "sillage"}
@@ -49,21 +66,40 @@ def get(path: str, form: dict | None = None) -> str:
     return opener.open(req, timeout=30).read().decode("utf-8", "replace")
 
 
-def fetch(fid: int, path: str) -> dict:
+def page_of(path: str) -> tuple[str, str, str]:
+    """A perfume page's HTML, its Parfumo id and the hash its Layer tab posts with it."""
     html = get(path)
-    # The Layer tab posts the perfume's id and a page hash.
     pid, h = re.search(r"p_id:'(\d+)'", html), re.search(r"\bh:'([0-9a-f]{32})'", html)
     if not (pid and h):
         raise SystemExit(f"{path}: no perfume id on the page (wrong path?)")
-    row = {"id": fid, "path": path, "pid": int(pid.group(1))}
+    return html, pid.group(1), h.group(1)
+
+
+def layer_list(pid: str, h: str) -> list[tuple[int, float | int, str, str]]:
+    """The page's "Good to layer" list, best first: (Parfumo id, consensus %, name, brand)."""
+    listing = get("/action/perfume/get_similar.php", {"p_id": pid, "similar_type": "layer", "type": "all", "h": h})
+    out = []
+    for item in re.split(r'(?=<div class="sim_item)', listing)[1:]:
+        s_id, pct = re.search(r'data-s_id="(\d+)"', item), re.search(r'data-percentage="([\d.]+)"', item)
+        if not (s_id and pct):
+            continue
+        # The picture's alt is "Name by Brand" ("Grand Soir (Eau de Parfum) by Maison Francis Kurkdjian").
+        alt = re.search(r'alt="([^"]*)"', item)
+        name, _, brand = entities.unescape(alt.group(1)).rpartition(" by ") if alt else ("", "", "")
+        out.append((int(s_id.group(1)), number(pct.group(1)), name.strip(), brand.strip()))
+    return out
+
+
+def fetch(fid: int, path: str) -> dict:
+    html, pid, h = page_of(path)
+    row = {"id": fid, "path": path, "pid": int(pid)}
     for item in re.finditer(r'class="rating-item[^"]*" data-type="(\w+)"(.*?)Ratings?</span>', html, re.S):
         key = RATINGS.get(item.group(1))
         score = re.search(r'rating-score[^>]*>([\d.]+)<', item.group(2))
         count = re.search(r'rating-count[^>]*>([\d,]+)', item.group(2))
         if key and score and count:
             row[key] = [number(score.group(1)), number(count.group(1))]
-    listing = get("/action/perfume/get_similar.php", {"p_id": pid.group(1), "similar_type": "layer", "type": "all", "h": h.group(1)})
-    row["layer"] = [[int(s), number(p)] for s, p in re.findall(r'data-s_id="(\d+)".*?data-percentage="([\d.]+)"', listing, re.S)]
+    row["layer"] = [[s_id, pct] for s_id, pct, _, _ in layer_list(pid, h)]
     if chart := re.search(r"get_classification_chart\.php\",\{type:type,p:(\d+),h:'([0-9a-f]+)',csrf_key:'(\w+)'", html):
         p, hc, csrf = chart.groups()
         charts = get("/action/perfume/get_classification_chart.php", {"type": "pie", "p": p, "h": hc, "csrf_key": csrf})
@@ -82,9 +118,65 @@ def search(query: str) -> None:
     print("\n".join(paths) or "No perfumes found.")
 
 
+def dump(rows: list[dict]) -> str:
+    return "".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n" for r in rows)
+
+
+def read(file: Path) -> list[dict]:
+    return [json.loads(line) for line in file.read_text().splitlines() if line.strip()] if file.exists() else []
+
+
+def layers(args: list[str]) -> None:
+    """data/layering.jsonl and data/layering-partners.jsonl: the lists the layering model is fitted on."""
+    bases = {r["id"]: r for r in read(LAYERS)}
+    partners = {r["pid"]: r for r in read(PARTNERS)}
+    lines = {r["id"]: r for r in read(FILE)}
+    if args and all(a.isdigit() for a in args):
+        unknown = [a for a in args if int(a) not in bases]
+        if unknown:
+            raise SystemExit(f"Not in data/layering.jsonl: {', '.join(unknown)} (use --layers ID PATH)")
+        targets = {int(a): bases[int(a)]["path"] for a in args}
+    elif args:
+        if len(args) % 2 or not all(a.isdigit() for a in args[::2]):
+            raise SystemExit("--layers takes ids to refresh, or ID PATH pairs to add")
+        targets = {int(fid): path for fid, path in zip(args[::2], args[1::2])}
+    else:
+        # Every base, and the bottles with a line of their own that aren't one yet.
+        targets = {r["id"]: r["path"] for r in [*read(FILE), *bases.values()]}
+    done = 0
+    for fid, path in targets.items():
+        try:
+            html, pid, h = page_of(path)
+            listed = layer_list(pid, h)
+        except urllib.error.HTTPError as err:
+            if err.code != 403:
+                raise
+            left = " ".join(f"{i} {p}" for i, p in list(targets.items())[done:])
+            raise SystemExit(f"Parfumo answered 403 (a Cloudflare challenge) after {done} of {len(targets)}; "
+                             f"try later: python3 scripts/parfumo.py --layers {left}")
+        bases[fid] = {"id": fid, "path": path, "pid": int(pid), "layer": [[s_id, pct] for s_id, pct, _, _ in listed]}
+        # The bottle's own line keeps the same list, so the app's "Parfumo voters layer" follows.
+        if fid in lines and lines[fid].get("pid") == int(pid):
+            lines[fid]["layer"] = bases[fid]["layer"]
+            FILE.write_text(dump(list(lines.values())))
+        for s_id, _, name, brand in listed:
+            known = partners.get(s_id, {})
+            # A bottle Parfumo has renamed is looked up in the dataset again.
+            same = known.get("name") == name and known.get("brand") == brand
+            partners[s_id] = {"pid": s_id, "name": name, "brand": brand, "id": known.get("id") if same else None}
+        LAYERS.write_text(dump(sorted(bases.values(), key=lambda r: r["id"])))
+        PARTNERS.write_text(dump(sorted(partners.values(), key=lambda r: r["pid"])))
+        title = re.search(r"<title>(.*?) »", html)
+        print(f"{fid}: {entities.unescape(title.group(1)) if title else path}, {len(listed)} to layer with", file=sys.stderr)
+        done += 1
+    print(f"{done} fetched -> data/layering.jsonl, {len(partners)} bottles named in data/layering-partners.jsonl", file=sys.stderr)
+
+
 def main(args: list[str]) -> None:
     if args[:1] == ["--search"]:
         return search(" ".join(args[1:]))
+    if args[:1] == ["--layers"]:
+        return layers(args[1:])
     rows = [json.loads(line) for line in FILE.read_text().splitlines() if line.strip()]
     by_id = {r["id"]: r for r in rows}
     if args[:1] == ["--add"]:

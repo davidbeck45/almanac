@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { noteFamily, noteFamilies, layerPair, layerPicks, layerProfile, complementOf, commonNotes, pairingMeans, pairingKept, warmPairing } from '../src/layering.js';
+import { noteFamily, noteFamilies, layerPair, layerPicks, layerProfile, complementOf, commonNotes, pairingMeans, pairingKept, warmPairing, PART } from '../src/layering.js';
+import { fromFragrantica } from '../src/fragrantica.js';
 import { applySkin } from '../src/skin.js';
 import { heaviness } from '../src/accords.js';
 import { DEFAULT_HIDDEN } from '../src/hidden.js';
@@ -21,6 +22,9 @@ const MARINE = bottle('marine', { aquatic: 100, fresh: 80, ozonic: 60 }, { top: 
 
 const hotHumidDay = { feelsF: 92, humidity: 75, category: 'clear', date: new Date('2026-08-05T12:00:00'), lat: 40 };
 const coldNight = { feelsF: 28, humidity: 60, category: 'clear', date: new Date('2027-01-15T12:00:00'), lat: 40 };
+const coolNight = { feelsF: 50, humidity: 60, category: 'clear', date: new Date('2026-11-15T12:00:00'), lat: 40 };
+// A dataset bottle by id (data/fragrantica/r/).
+const dataset = id => fromFragrantica(String(id), JSON.parse(readFileSync(new URL(`../data/fragrantica/r/${id % 512}.json`, import.meta.url)))[id]);
 const named = name => demo.find(f => f.name === name);
 
 test('notes map to accord families, specific names first', () => {
@@ -135,20 +139,79 @@ test('pairing rules cover most of how real bottles meet', () => {
   assert.ok(ruled / all >= 0.8, `rules cover ${(100 * ruled / all).toFixed(0)}%; most common gaps: ${top.join(', ')}`);
 });
 
-test('a contrasting partner beats a near-duplicate, and a clash scores lowest', () => {
-  const woody = layerPair(GOURMAND, WOODY), twin = layerPair(GOURMAND, GOURMAND_TWIN), marine = layerPair(GOURMAND, MARINE);
-  assert.ok(woody.score > twin.score + 0.2, `${woody.score} vs ${twin.score}`);
-  assert.ok(twin.score > marine.score || marine.score < 0.2);
-  assert.ok(twin.reasons.some(r => r.tone === 'bad'), 'the twin gets a warning');
-  assert.ok(marine.reasons.some(r => /fight/.test(r.text)));
+test('a kindred partner beats a stranger and a clash, and a near-duplicate is marked down', () => {
+  // What Parfumo's members layer: bottles that share families, not opposites (scripts/fit-layering.mjs).
+  const kin = bottle('kin', { vanilla: 90, woody: 80, 'warm spicy': 60 }, { top: ['Cardamom'], base: ['Vanilla', 'Sandalwood'] });
+  const [near, woody, twin, marine] = [kin, WOODY, GOURMAND_TWIN, MARINE].map(b => layerPair(GOURMAND, b));
+  assert.ok(near.score > woody.score + 0.1, `${near.score} vs ${woody.score}`);
+  assert.ok(near.score > twin.score, `${near.score} vs ${twin.score}`);
+  assert.ok(woody.score > marine.score + 0.1, `${woody.score} vs ${marine.score}`);
+  assert.deepEqual(twin.reasons.filter(r => r.tone === 'bad').map(r => r.text), ['So alike it adds little', 'Both run sweet, so go light on one']);
+  // The clash names the two that fight, by the bottles' own notes.
+  assert.deepEqual(marine.reasons.filter(r => r.tone === 'bad').map(r => r.text), ['Sea notes fight the caramel']);
+});
+
+test('a pair\'s score is its parts by their weights, less a clash and a near-duplicate\'s cost', () => {
+  assert.ok(Math.abs(Object.values(PART).reduce((a, b) => a + b, 0) - 1) < 1e-9, 'the weights add up to 1');
+  for (const other of [WOODY, GOURMAND_TWIN, MARINE]) {
+    const pair = layerPair(GOURMAND, other);
+    assert.deepEqual(Object.keys(pair.parts).sort(), Object.keys(PART).sort());
+    for (const part of Object.values(pair.parts)) assert.ok(part >= 0 && part <= 1, JSON.stringify(pair.parts));
+    const whole = Object.keys(PART).reduce((sum, key) => sum + PART[key] * pair.parts[key], 0);
+    assert.ok(pair.model <= whole + 1e-9 && pair.model === pair.fair, 'costs only take off; no weather, no weather cost');
+  }
+  assert.ok(Math.abs(layerPair(GOURMAND, WOODY).model - Object.keys(PART).reduce((sum, key) => sum + PART[key] * layerPair(GOURMAND, WOODY).parts[key], 0)) < 1e-9);
+  // Every reason says what it speaks of, so a page that describes the blend can leave out what it says itself.
+  const kinds = new Set(['votes', 'bridge', 'complement', 'when', 'base', 'weather', 'caution']);
+  for (const f of demo) for (const p of layerPicks(f, demo, 5, coldNight)) for (const r of p.reasons) assert.ok(kinds.has(r.kind), `${r.text}: ${r.kind}`);
+});
+
+test('two bottles worn at the same time of day and year pair better, and say when', () => {
+  const at = (id, season, night) => ({ ...bottle(id, { woody: 100, citrus: 60, musky: 50 }, { top: ['Bergamot'], base: ['Cedar', 'Musk'] }), season, dayNight: { day: 1 - night, night } });
+  const winter = { winter: 0.45, spring: 0.1, summer: 0.05, fall: 0.4 }, summer = { winter: 0.05, spring: 0.3, summer: 0.55, fall: 0.1 };
+  const [night, night2, day, sunny] = [at('n', winter, 0.75), at('n2', winter, 0.7), at('d', winter, 0.25), at('s', summer, 0.7)];
+  const same = layerPair(night, night2), split = layerPair(night, day), seasons = layerPair(night, sunny);
+  assert.ok(same.score > split.score + 0.15 && same.score > seasons.score + 0.05, `${same.score} ${split.score} ${seasons.score}`);
+  assert.ok(same.reasons.some(r => r.kind === 'when' && r.text === 'Both wear best on fall and winter nights'), JSON.stringify(same.reasons));
+  assert.deepEqual(split.reasons.filter(r => r.kind === 'when'), [{ text: 'One is a day scent, the other a night one', tone: 'bad', kind: 'when' }]);
+  assert.deepEqual(seasons.reasons.filter(r => r.kind === 'when'), [{ text: 'They peak in different seasons', tone: 'bad', kind: 'when' }]);
+  // With the weather given, the seasons are the weather reasons' to say.
+  assert.ok(layerPair(night, night2, coldNight).reasons.some(r => r.text === 'Both night scents'));
+  assert.ok(!layerPair(night, sunny, coldNight).reasons.some(r => /seasons/.test(r.text)));
+  // Over the wardrobe, nothing says "winter and fall", and no reason holds a temperature.
+  for (const f of wardrobe) {
+    for (const p of layerPicks(f, wardrobe, 5)) {
+      for (const r of p.reasons) assert.doesNotMatch(r.text, /winter and fall|summer and spring|\d°|\bundefined\b|NaN/, `${f.name} + ${p.fragrance.name}`);
+    }
+  }
+});
+
+test('a skin scent is an easy base for anything', () => {
+  // Molecule 01 is in 51 of the 85 lists the model was fitted on.
+  const molecule = dataset(845);
+  assert.equal(molecule.name, 'Molecule 01');
+  for (const f of [named('Liquid Brun'), named('Essence de Blanc'), named('Sticky Fingers')]) {
+    const pair = layerPair(f, molecule);
+    assert.ok(pair.parts.base > 0.9, `${f.name}: ${pair.parts.base}`);
+    assert.ok(pair.reasons.some(r => r.kind === 'base' && r.text === 'Molecule 01 is a skin scent, an easy base for anything'), JSON.stringify(pair.reasons));
+  }
+  assert.equal(layerPair(named('Liquid Brun'), named('Terra')).parts.base, 0);
 });
 
 test('reasons name the notes behind the pairing, with the heavier bottle first', () => {
   const pair = layerPair(GOURMAND, WOODY);
-  assert.match(pair.reasons[0].text, /^(Cedar|Vetiver|Black pepper) \w+/);
+  const does = p => p.reasons.find(r => r.kind === 'complement').text;
+  assert.match(does(pair), /^(Cedar|Vetiver|Black pepper) \w+/);
   assert.equal(pair.first, GOURMAND);
-  const plural = layerPair(GOURMAND, bottle('citrus', { citrus: 100 }, { top: ['Citruses'] }));
-  assert.match(plural.reasons[0].text, /^Citruses brighten /);
+  assert.match(does(layerPair(GOURMAND, bottle('citrus', { citrus: 100 }, { top: ['Citruses'] }))), /^Citruses brighten /);
+  // A family with no note of the bottle's reads as a noun, never as the family's raw name.
+  assert.equal(does(layerPair(bottle('plain', { vanilla: 100 }, {}), bottle('spice', { 'warm spicy': 100 }, {}))), 'Warm spice spices up the vanilla');
+  // Of two of about one weight, the longer-lasting goes on first, whichever page asks.
+  const lasting = { ...WOODY, id: 'lasting', parfumo: { longevity: 9, sillage: 7.4, votes: 200 } }, fleeting = { ...WOODY, id: 'fleeting', parfumo: { longevity: 6.5, sillage: 7.4, votes: 200 } };
+  assert.equal(layerPair(lasting, fleeting).first, lasting);
+  assert.equal(layerPair(fleeting, lasting).first, lasting);
+  const [a, b] = [{ ...WOODY, id: 'a' }, { ...WOODY, id: 'b' }];
+  assert.equal(layerPair(a, b).first, layerPair(b, a).first, 'a tie breaks one way from either page');
 });
 
 test('picks come from the rest of the collection, capped and above the bar', () => {
@@ -188,17 +251,17 @@ test('no single partner takes over every list', () => {
   }
 });
 
-test('tea dries out vanilla, iris takes oud, and two aquatics only double up', () => {
+test('tea dries out vanilla, iris takes oud, and two aquatics are no worse for it', () => {
   const withNote = note => bottle(note, { green: 100, citrus: 60, woody: 40 }, { top: ['Bergamot'], mid: [note], base: ['Cedar'] });
   assert.ok(layerPair(GOURMAND, withNote('Black Tea')).score > layerPair(GOURMAND, withNote('Basil')).score);
   const iris = bottle('iris', { iris: 100, powdery: 70, musky: 50 }, { mid: ['Orris Root'], base: ['Musk'] });
   const oud = bottle('oud', { oud: 100, woody: 70, amber: 50 }, { base: ['Agarwood (Oud)', 'Amber'] });
-  assert.match(layerPair(iris, oud).reasons[0].text, /oud\) deepens the orris root/);
-  const marine2 = bottle('marine2', { aquatic: 90, citrus: 80, woody: 60 }, { top: ['Calone', 'Grapefruit'], base: ['Cedar'] });
-  const twoMarine = layerPair(MARINE, marine2).reasons;
-  assert.ok(twoMarine.some(r => r.tone === 'bad' && /aquatics/.test(r.text)));
-  assert.ok(!twoMarine.some(r => r.text === 'Both lean aquatic'));
-  assert.ok(!layerPair(WOODY, marine2).reasons.some(r => /aquatics/.test(r.text)));
+  assert.match(layerPair(iris, oud).reasons.find(r => r.kind === 'complement').text, /oud\) deepens the orris root/);
+  // Members layer one aquatic with another (Acqua di Gio's list is mostly marine); the model no longer marks them down.
+  const marine2 = bottle('marine2', { aquatic: 90, fresh: 80, woody: 60 }, { top: ['Calone', 'Sea Notes'], base: ['Cedar'] });
+  const twoMarine = layerPair(MARINE, marine2);
+  assert.deepEqual(twoMarine.reasons.filter(r => r.tone === 'bad'), []);
+  assert.ok(twoMarine.score > layerPair(GOURMAND, marine2).score + 0.2);
 });
 
 test('"Both lean" names a family each bottle leans toward, not a trace of one', () => {
@@ -218,13 +281,15 @@ test('"Both lean" names a family each bottle leans toward, not a trace of one', 
   assert.ok(said >= 10, `said ${said} times`);
 });
 
-test('without the weather, two heavy scents take a flat penalty that a cold night lifts', () => {
+test('two heavy scents pair as well as any without the weather, and the heat marks them down', () => {
+  // Members layer rich with rich (Layton with Althaïr, at 84%): no flat penalty, the weather decides.
   const winter = { winter: 0.5, spring: 0.1, summer: 0.05, fall: 0.35 };
   const heavy = (id, accords) => ({ ...bottle(id, accords, { base: ['Vanilla'] }), season: winter, dayNight: { day: 0.3, night: 0.7 } });
   const a = heavy('a', { vanilla: 100, tobacco: 80, 'warm spicy': 70 }), b = heavy('b', { leather: 100, oud: 80, amber: 70 });
-  const flat = layerPair(a, b);
-  assert.ok(flat.reasons.some(r => /Two heavy scents/.test(r.text)), JSON.stringify(flat.reasons));
-  assert.ok(layerPair(a, b, coldNight).score > flat.score);
+  const flat = layerPair(a, b), cold = layerPair(a, b, coldNight), hot = layerPair(a, b, hotHumidDay);
+  assert.ok(!flat.reasons.some(r => /heavy/.test(r.text)), JSON.stringify(flat.reasons));
+  assert.equal(cold.score, flat.score);
+  assert.ok(hot.score < flat.score - 0.2 && hot.offWeather && hot.fair === flat.model, `${hot.score} vs ${flat.score}`);
 });
 
 test('the weather lifts rich pairs on cold nights and fresh ones on hot days', () => {
@@ -235,14 +300,21 @@ test('the weather lifts rich pairs on cold nights and fresh ones on hot days', (
   assert.ok(hot.reasons.some(r => r.tone === 'bad' && /heat/.test(r.text)));
   assert.ok(!cold.reasons.some(r => r.tone === 'bad'), JSON.stringify(cold.reasons));
 
-  // A light bottle's partners lean richer in the cold than in the heat.
+  // A light bottle's partners lean richer on a cool night than in the heat: the two meet in the middle.
   const light = named('Essence de Blanc');
   const partnerHeaviness = c => {
     const picks = layerPicks(light, demo, 3, c);
     return picks.reduce((s, p) => s + heaviness(p.fragrance.accords), 0) / picks.length;
   };
-  assert.ok(partnerHeaviness(coldNight) > partnerHeaviness(hotHumidDay) + 0.2);
+  assert.ok(partnerHeaviness(coolNight) > partnerHeaviness(hotHumidDay) + 0.1, `${partnerHeaviness(coolNight)} vs ${partnerHeaviness(hotHumidDay)}`);
   for (const p of layerPicks(light, demo, 3, hotHumidDay)) assert.ok(!p.reasons.some(r => r.tone === 'bad' && /heat/.test(r.text)));
+  // On a freezing night nothing makes it wearable: it still lists its own partners, each saying so.
+  const frozen = layerPicks(light, demo, 3, coldNight), anyDay = layerPicks(light, demo, 3);
+  assert.equal(frozen.length, 3);
+  for (const p of frozen) {
+    assert.ok(p.offWeather && p.reasons.some(r => r.text === 'Too light for the cold'), `${p.fragrance.name}: ${JSON.stringify(p.reasons)}`);
+    assert.ok(p.score < anyDay[0].score - 0.3);
+  }
 });
 
 test('a pair that suits the weather comes before any that doesn\'t, Parfumo votes or not', () => {
