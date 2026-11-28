@@ -165,7 +165,7 @@ test('the headline reads plainly, and the thin spots name what fills them', () =
   const strong = insights.strongHTML(report);
   assert.equal((strong.match(/class="strong-row"/g) ?? []).length, report.strengths.length);
   for (const s of report.strengths) assert.ok(strong.includes(`Plenty for ${esc(s.title)}`), s.title);
-  assert.match(strong, /Plenty for Date Night on cold to mild nights<\/b><span>Amber Empire and \d+ more/);
+  assert.match(strong, /Plenty for Date Night on cold to mild nights<\/b><span>Animal Cafe and \d+ more/);
 });
 
 test('a suggestion card shows its fills against your best, its facts and its actions', () => {
@@ -308,7 +308,7 @@ test('David starts on the styles he says he loves; liking some replaces them, an
   // Style names in lower case mid-sentence, as the groups' titles have them.
   assert.match(insights.storyOf({ ids: discover.DEMO_LIKED, stated: true }, mix, owned.length, label),
     new RegExp(`^You like skin scent, clean and intimate, but only \\d+ of your ${owned.length} bottles are\\.$`));
-  assert.equal(insights.storyOf({ ids: ['oud'], stated: true }, mix, 3, label), 'You like oud, but none of your 3 bottles are.');
+  assert.equal(insights.storyOf({ ids: ['tobacco'], stated: true }, mix, 3, label), 'You like tobacco, but none of your 3 bottles are.');
   assert.equal(insights.storyOf({ ids: ['amber', 'woody'], stated: false }, mix, 3, label), 'Most of your bottles lean toward amber and woody.');
   // One bottle is one bottle, not "most of" or "1 of your one".
   const one = { ids: { vanilla: ['x'] }, intimateIds: [] };

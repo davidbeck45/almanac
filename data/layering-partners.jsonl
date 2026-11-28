@@ -124,6 +124,7 @@
 {"pid":7189,"name":"Verveine (Eau de Toilette)","brand":"L'Occitane en Provence","id":2789}
 {"pid":7557,"name":"Catalyst for Men (Eau de Toilette)","brand":"Halston","id":3691}
 {"pid":7615,"name":"CH Men (Eau de Toilette)","brand":"Carolina Herrera","id":6759}
+{"pid":7665,"name":"Nio","brand":"Xerjoff","id":10244}
 {"pid":7668,"name":"Mefisto","brand":"Casamorati","id":6310}
 {"pid":8557,"name":"Acqua e Zucchero","brand":"Profumum Roma","id":3887}
 {"pid":8793,"name":"Fiero","brand":"Casamorati","id":11802}
@@ -163,6 +164,7 @@
 {"pid":16306,"name":"Barony Brazil - Maracuja","brand":"Village Cosmetics","id":null}
 {"pid":16347,"name":"Accento","brand":"Xerjoff","id":55156}
 {"pid":16426,"name":"Spicebomb","brand":"Viktor & Rolf","id":13857}
+{"pid":17855,"name":"Oud (Eau de Parfum)","brand":"Maison Francis Kurkdjian","id":14610}
 {"pid":17861,"name":"Allure Homme Sport Eau Extrême","brand":"Chanel","id":14669}
 {"pid":17868,"name":"La Petite Robe Noire (2012) (Eau de Parfum)","brand":"Guerlain","id":14681}
 {"pid":18641,"name":"Eau Rose (Eau de Toilette)","brand":"Diptyque","id":14214}
@@ -234,6 +236,7 @@
 {"pid":49354,"name":"Ôud Bouquet","brand":"Lancôme","id":26776}
 {"pid":49599,"name":"Dior Homme Parfum (2014)","brand":"Dior","id":27417}
 {"pid":51932,"name":"Sunshine Woman","brand":"Amouage","id":28182}
+{"pid":52186,"name":"Santal Royal (Eau de Parfum)","brand":"Guerlain","id":96470}
 {"pid":55381,"name":"Alexandria II (Parfum)","brand":"Xerjoff","id":17786}
 {"pid":55402,"name":"Club de Nuit Intense Man (Eau de Toilette)","brand":"Armaf","id":34696}
 {"pid":55429,"name":"Quatre (Eau de Parfum)","brand":"Boucheron","id":29443}
@@ -293,6 +296,7 @@
 {"pid":68675,"name":"Armani Code Profumo","brand":"Giorgio Armani","id":34761}
 {"pid":68751,"name":"Soleil Blanc (Eau de Parfum)","brand":"Tom Ford","id":34893}
 {"pid":69092,"name":"Valentina Poudre","brand":"Valentino","id":34936}
+{"pid":70080,"name":"A Rose for...","brand":"Floris","id":35625}
 {"pid":70324,"name":"Shalimar (Extrait)","brand":"Guerlain","id":34339}
 {"pid":70755,"name":"Moonlight in Heaven","brand":"Kilian","id":35973}
 {"pid":71233,"name":"Light Blue Love in Capri","brand":"Dolce & Gabbana","id":36601}
@@ -309,6 +313,7 @@
 {"pid":73419,"name":"Khaltat Night (Eau de Parfum)","brand":"Attar Collection","id":38133}
 {"pid":73478,"name":"Sauvage (Lotion Après-Rasage)","brand":"Dior","id":31861}
 {"pid":73759,"name":"Valentino Uomo Intense (2016)","brand":"Valentino","id":38254}
+{"pid":74336,"name":"Sahara","brand":"Widian","id":83984}
 {"pid":74694,"name":"Orchid Soleil (Eau de Parfum)","brand":"Tom Ford","id":38650}
 {"pid":74925,"name":"Butterfly / Hanae Mori (1995) (Eau de Parfum)","brand":"Hanae Mori","id":1577}
 {"pid":75097,"name":"L'Air du Temps (Eau de Parfum)","brand":"Nina Ricci","id":67111}
@@ -339,6 +344,7 @@
 {"pid":81297,"name":"Rouat Al Musk (Eau de Parfum)","brand":"Lattafa","id":70584}
 {"pid":81632,"name":"Pacific Rock Moss","brand":"Goldfield & Banks","id":44120}
 {"pid":81750,"name":"Aqua Celestia","brand":"Maison Francis Kurkdjian","id":42268}
+{"pid":81824,"name":"Shuhrah pour Homme","brand":"Rasasi","id":53578}
 {"pid":81846,"name":"Side Effect (Eau de Parfum)","brand":"Initio","id":42260}
 {"pid":82157,"name":"Verbena","brand":"Granado","id":42452}
 {"pid":82769,"name":"Erba Gold","brand":"Xerjoff","id":76683}
@@ -356,6 +362,7 @@
 {"pid":87084,"name":"II-II Mandala","brand":"Masque","id":null}
 {"pid":88302,"name":"Bois Doré","brand":"Van Cleef & Arpels","id":44864}
 {"pid":88619,"name":"Vespero","brand":"Jeroboam","id":44220}
+{"pid":88776,"name":"Bloom (Eau de Parfum)","brand":"Gucci","id":44894}
 {"pid":89097,"name":"Rives","brand":"Ellis Brooklyn","id":46026}
 {"pid":89184,"name":"Fiori di Capri (Eau de Parfum)","brand":"Carthusia","id":4025}
 {"pid":89518,"name":"Oud Satin Mood (Extrait de Parfum)","brand":"Maison Francis Kurkdjian","id":48463}
@@ -380,6 +387,7 @@
 {"pid":94428,"name":"Fucking Fabulous / Fabulous (Eau de Parfum)","brand":"Tom Ford","id":46513}
 {"pid":94933,"name":"Artisan Pure","brand":"John Varvatos","id":46623}
 {"pid":95419,"name":"Club Black (Eau de Toilette)","brand":"Mercedes-Benz","id":46797}
+{"pid":95663,"name":"Vanhera","brand":"Laboratorio Olfattivo","id":46658}
 {"pid":95770,"name":"Water | Bamboo | Freesia","brand":"Korres","id":46807}
 {"pid":97112,"name":"Jump Up and Kiss Me Hedonistic","brand":"Clive Christian","id":70767}
 {"pid":97793,"name":"Red Tobacco","brand":"Mancera","id":46663}
@@ -432,6 +440,7 @@
 {"pid":116859,"name":"Vanilla & Chestnut","brand":"4711","id":null}
 {"pid":117130,"name":"Eros Flame","brand":"Versace","id":52180}
 {"pid":117307,"name":"Allende","brand":"Xerjoff","id":51726}
+{"pid":117552,"name":"Lafayette Street","brand":"Bond No. 9","id":51742}
 {"pid":117611,"name":"Moustache (Eau de Parfum)","brand":"Rochas","id":52350}
 {"pid":118088,"name":"Vanilla | 28 (Eau de Parfum)","brand":"Kayali","id":52616}
 {"pid":118089,"name":"Musk | 12","brand":"Kayali","id":52615}
@@ -447,6 +456,7 @@
 {"pid":120781,"name":"Blue Hole","brand":"Zara","id":53287}
 {"pid":121486,"name":"Armani Code Absolu pour Homme","brand":"Giorgio Armani","id":53106}
 {"pid":121487,"name":"Gentle Fluidity (Silver)","brand":"Maison Francis Kurkdjian","id":53400}
+{"pid":121488,"name":"Gentle Fluidity (Gold) (Eau de Parfum)","brand":"Maison Francis Kurkdjian","id":53401}
 {"pid":121824,"name":"Aqua Allegoria Coconut Fizz","brand":"Guerlain","id":53806}
 {"pid":121856,"name":"Halloween Man X","brand":"Halloween","id":53215}
 {"pid":121882,"name":"La Vie est Belle en Rose","brand":"Lancôme","id":53345}
@@ -494,6 +504,7 @@
 {"pid":132791,"name":"Divine Vanille","brand":"Essential Parfums","id":57088}
 {"pid":132833,"name":"Arabians Tonka","brand":"Montale","id":57384}
 {"pid":132883,"name":"Oceania (Eau de Parfum)","brand":"Roja Parfums","id":57385}
+{"pid":133033,"name":"Atomic Rose (Eau de Parfum)","brand":"Initio","id":57587}
 {"pid":133334,"name":"Gris Charnel (Eau de Parfum)","brand":"bdk Parfums","id":57038}
 {"pid":133546,"name":"Fakhar Lattafa Men / فخار لطافة رجال","brand":"Lattafa","id":85092}
 {"pid":134072,"name":"Green Wood","brand":"Dsquared²","id":58068}
@@ -590,6 +601,7 @@
 {"pid":151923,"name":"Sauvage Elixir","brand":"Dior","id":68415}
 {"pid":152788,"name":"Le Parfum Lumière","brand":"Elie Saab","id":69136}
 {"pid":152852,"name":"Valentino Uomo Intense","brand":"Valentino","id":38254}
+{"pid":153224,"name":"Hibiscus Mahajád","brand":"Maison Crivelli","id":69069}
 {"pid":153234,"name":"Turathi (Blue)","brand":"Afnan Perfumes","id":70839}
 {"pid":153348,"name":"Fairytale (Fragrance Mist)","brand":"Bath & Body Works","id":77501}
 {"pid":153610,"name":"The Hedonist (Eau de Parfum)","brand":"Ex Nihilo","id":69225}

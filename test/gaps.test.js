@@ -223,22 +223,23 @@ test('David’s gaps name real situations, gaps before room to grow, and his str
   assert.ok(office.every(g => g.slot === 'day' && g.bands.join() === 'cold' && g.status === 'room'), office.map(g => g.title).join('; '));
   assert.ok(report.strengths.some(s => s.use === 'office' && s.bands.includes('cool') && s.bands.includes('hot')), 'the office is a strength');
   assert.match(report.overview.text, /^Your wardrobe covers every situation well; here’s where it could go further\./);
-  // Cold days: Cream Velvet leads, CH Men Prive and Rifaaqat close behind (the cold forgives their night lean),
-  // and with Guidance 46 a fifth strong bottle it's plenty, not thin.
+  // Cold days: Cream Velvet leads, CH Men Prive and Animal Cafe close behind (the cold forgives their night
+  // lean; Animal Cafe took Rifaaqat's place), and with Guidance 46 a fifth strong bottle it's plenty, not thin.
   const cold = ctx.cov.find(c => c.cell.id === 'daily:day:cold');
   assert.equal(cold.status, 'plenty');
-  assert.deepEqual(cold.top.map(t => t.bottle.name), ['Cream Velvet', 'CH Men Prive', 'Rifaaqat']);
+  assert.deepEqual(cold.top.map(t => t.bottle.name), ['Cream Velvet', 'CH Men Prive', 'Animal Cafe']);
   // A runner-up just under the strong line is depth too: thin needs the next best under the 85th percentile.
   const q = ctx.ref[ctx.cc.cells.indexOf(cold.cell)];
   const statusWith = second => coverage([{ name: 'a' }, { name: 'b' }], Float32Array.of(q[99], second), [cold.cell], [q])[0].status;
   assert.notEqual(statusWith(q[88]), 'thin');
   assert.equal(statusWith(q[60]), 'thin');
   // The report names four strengths, most strong bottles first: Date Night's run reaches mild nights with
-  // Guidance 46 (6 or more through it), and Night Out's (5 or more) takes the fourth place from Formal's.
+  // Guidance 46, and with Animal Cafe leading its cold nights and Barakkat Satin Oud third on cool ones it
+  // leads the list (8 or more, from 6), and Night Out's (6 or more) takes the fourth place from Formal's.
   const date = strengths(ctx.cov, { limit: 8 }).find(s => s.use === 'date');
   assert.ok(date?.bands.includes('cold'), 'date nights in the cold are a strength');
-  assert.match(date.text, /^Date Night on cold to mild nights: \d+ or more strong bottles, led by Amber Empire on cold nights and Guidance 46 on mild ones\.$/);
-  assert.deepEqual(report.strengths.map(s => s.use), ['office', 'daily', 'date', 'nightout']);
+  assert.match(date.text, /^Date Night on cold to mild nights: \d+ or more strong bottles, led by Animal Cafe on cold nights and Guidance 46 on mild ones\.$/);
+  assert.deepEqual(report.strengths.map(s => s.use), ['date', 'daily', 'office', 'nightout']);
   // A run whose leader changes names both ends.
   const nights = report.strengths.find(s => s.use === 'daily' && s.slot === 'night');
   assert.match(nights.text, /led by CH Men Prive on cold nights and .+ on warm ones\.$/);

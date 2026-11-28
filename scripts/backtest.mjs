@@ -547,6 +547,8 @@ export const CONSENSUS = {
   'Terra': { range: [25, 58], kind: 'warm' }, // amber-spice, fall and winter
   'Jean Lowe Summer Vibes': { range: [65, 100], kind: 'fresh' }, // Sun Song clone: citrus-neroli, summer
   'Guidance 46': { range: [25, 65], kind: 'warm' }, // the extrait: rose, pear and hazelnut over amber woods, loud; fall to spring evenings
+  'Animal Cafe': { range: [20, 55], kind: 'warm' }, // coffee and civet over clove, cinnamon and oud: fall and winter evenings
+  'Barakkat Satin Oud': { range: [20, 58], kind: 'warm' }, // Oud Satin Mood clone: rose, oud, violet and vanilla, dense; fall and winter
 };
 
 /** How far (°F) feelsF sits outside the bottle's consensus range: 0 inside, null without one. */

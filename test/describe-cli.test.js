@@ -50,22 +50,22 @@ test('--describe says what a bottle smells like, how it wears and what it\'s for
   assert.match(cli('--loc', '40.7,-74', '--slot', 'night').stdout, /\n {2}→ [^\n]+\n {4}Smells: [A-Z][^\n]+\.\n {4}Spray: /);
   // The whole wardrobe at once, a block a bottle.
   const all = cli('--describe', 'all', '--exclude', 'sauvage');
-  assert.equal(all.stdout.split('\n\n').length, 26);
+  assert.equal(all.stdout.split('\n\n').length, 28);
   assert.doesNotMatch(all.stdout, /^Sauvage/m);
-  assert.equal(JSON.parse(cli('--describe', 'all', '--json').stdout).bottles.length, 27);
+  assert.equal(JSON.parse(cli('--describe', 'all', '--json').stdout).bottles.length, 29);
   assert.match(cli('--describe', 'no such bottle anywhere').stderr, /No bottle matches/);
 });
 
 test('--find lists the bottles owned that are everything asked, each with what it was found by', () => {
   const run = cli('--find', 'vanilla winter');
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /^\d+ of 27 bottles match "vanilla winter":\n/);
+  assert.match(run.stdout, /^\d+ of 29 bottles match "vanilla winter":\n/);
   assert.match(run.stdout, /\n {2}Cream Velvet \(Khadlaj Perfumes\): vanilla, winter\n/);
   assert.doesNotMatch(run.stdout, /Aristo|Essence de Blanc/);
-  assert.equal(cli('--find', 'lattafa').stdout, '2 of 27 bottles match "lattafa":\n  Liam (Lattafa Perfumes)\n  Vintage Radio (Lattafa Perfumes)\n');
-  assert.equal(cli('--find', 'zzz').stdout, 'None of the 27 bottles match "zzz".\n');
+  assert.equal(cli('--find', 'lattafa').stdout, '2 of 29 bottles match "lattafa":\n  Liam (Lattafa Perfumes)\n  Vintage Radio (Lattafa Perfumes)\n');
+  assert.equal(cli('--find', 'zzz').stdout, 'None of the 29 bottles match "zzz".\n');
   // A bottle switched off is still owned, and says so.
   assert.match(cli('--find', 'close', '--exclude', 'jake').stdout, /Jake \(Hollister\): wears close · switched off\n/);
   const json = JSON.parse(cli('--find', 'skin scent', '--json').stdout);
-  assert.deepEqual(json, { query: 'skin scent', count: 1, of: 27, matches: [{ name: 'Sandalwood & Musk', brand: 'Banana Republic', why: ['skin scent'] }] });
+  assert.deepEqual(json, { query: 'skin scent', count: 1, of: 29, matches: [{ name: 'Sandalwood & Musk', brand: 'Banana Republic', why: ['skin scent'] }] });
 });

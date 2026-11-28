@@ -46,7 +46,7 @@ test('names match as the app searches them: any apostrophe, whole words for a sh
   assert.deepEqual(matchBottles(fragrances, 'a'), []);
   assert.deepEqual(matchBottles(fragrances, 'e'), []);
   assert.deepEqual(matchBottles(fragrances, 'ch').map(f => f.name), ['CH Men Prive']);
-  assert.deepEqual(matchBottles(fragrances, 'oud').map(f => f.name), ['Glorious Oud Royal Blanc']);
+  assert.deepEqual(matchBottles(fragrances, 'oud').map(f => f.name), ['Barakkat Satin Oud', 'Glorious Oud Royal Blanc']);
 });
 
 test('--exclude refuses a term that takes out most of the wardrobe, and an empty one stops plainly', () => {
@@ -575,9 +575,17 @@ test('--date nudges only today: a later date ranks its best, as the app’s Occa
   // Dates at the mock's place (UTC-4), which late evening here is already tomorrow.
   const placeISO = days => new Date(Date.now() - 4 * 3600e3 + days * 86_400_000).toISOString().slice(0, 10);
   const day = placeISO(2);
-  const plain = JSON.parse(cli('--loc', '40.7,-74', '--date', day, '--occasion', 'formal', '--json').stdout).slots[0];
-  const [best, second] = plain.ranked;
-  assert.equal(second.tier, best.tier, 'the second shares the best’s tier, so a month idle would nudge it');
+  const [later, tonight] = await Promise.all([
+    run('--loc', '40.7,-74', '--date', day, '--occasion', 'formal', '--json'),
+    run('--loc', '40.7,-74', '--date', placeISO(0), '--slot', 'night', '--occasion', 'formal', '--json'),
+  ]);
+  const plain = JSON.parse(later.stdout).slots[0], tonightTop = JSON.parse(tonight.stdout).slots[0].ranked[0].name;
+  // The bottle left idle shares the best's tier, so a month idle would nudge it, and isn't tonight's top
+  // already: a top that's idle moves nothing. Formal's best two can tie (0.855 apiece on one January
+  // night), and the second of them is then tonight's top.
+  const [best] = plain.ranked;
+  const second = plain.ranked.slice(1).find(r => r.tier === best.tier && r.name !== tonightTop);
+  assert.ok(second, `a bottle in ${best.name}'s tier that isn't tonight's top (${tonightTop})`);
   // A two-month journal: every bottle worn a fortnight ago (past rotation's
   // reach) but the second, never worn, so a month neglected.
   const id = name => String(fragrances.find(f => f.name === name).id);

@@ -1,6 +1,6 @@
 {
   "source": "fragrantica.com/@doeszen wardrobe (Have)",
-  "fetched": "2026-11-23",
+  "fetched": "2026-11-28",
   "fragrances": [
     {
       "id": 98689,
@@ -1873,6 +1873,477 @@
           50327,
           53752
         ]
+      }
+    },
+    {
+      "id": 76363,
+      "name": "Animal Cafe",
+      "brand": "Extra Virgo",
+      "year": 2022,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Extra-Virgo/Animal-Cafe-76363.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.76363.2x.webp",
+      "rating": 4.3378,
+      "ratingVotes": 74,
+      "accords": {
+        "warm spicy": 100,
+        "coffee": 73,
+        "musky": 60,
+        "animalic": 57,
+        "oud": 54,
+        "cinnamon": 53,
+        "powdery": 43,
+        "amber": 37
+      },
+      "seasonVotes": {
+        "winter": 45,
+        "spring": 17,
+        "summer": 7,
+        "fall": 46
+      },
+      "timeVotes": {
+        "day": 19,
+        "night": 44
+      },
+      "season": {
+        "winter": 0.391,
+        "spring": 0.148,
+        "summer": 0.061,
+        "fall": 0.4
+      },
+      "dayNight": {
+        "day": 0.302,
+        "night": 0.698
+      },
+      "notes": {
+        "all": [
+          "Coffee",
+          "Civet",
+          "Clove",
+          "Agarwood (Oud)",
+          "Cinnamon"
+        ]
+      },
+      "noteVotes": {
+        "Coffee": 1000,
+        "Civet": 674,
+        "Clove": 409,
+        "Agarwood (Oud)": 341,
+        "Cinnamon": 320
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/extra-virgo/animal-cafe",
+        "longevity": 8.2,
+        "sillage": 7.5,
+        "votes": 92,
+        "occasion": {
+          "Evening": 0.32,
+          "Leisure": 0.28,
+          "Night Out": 0.24,
+          "Daily": 0.08,
+          "Business": 0.08
+        },
+        "occasionVotes": 97
+      },
+      "like": {
+        "season": {
+          "winter": 0.431,
+          "spring": 0.084,
+          "summer": 0.039,
+          "fall": 0.445
+        },
+        "night": 0.671
+      },
+      "performance": {
+        "longevity": 4.0,
+        "sillage": 2.7907,
+        "votes": 43
+      },
+      "sentiment": {
+        "hate": 2,
+        "dislike": 4,
+        "ok": 7,
+        "like": 15,
+        "love": 46
+      },
+      "about": {
+        "value": {
+          "avg": 2.35,
+          "votes": 46
+        },
+        "owners": {
+          "have": 83,
+          "had": 18,
+          "want": 396
+        },
+        "crowdGender": {
+          "lean": 0.38,
+          "votes": 49
+        },
+        "popularity": {
+          "all": 893,
+          "recent": 366
+        },
+        "perfumers": [
+          "Michele Marin"
+        ],
+        "line": null,
+        "pros": [],
+        "cons": [],
+        "smellsLike": [
+          {
+            "id": 76357,
+            "up": 8,
+            "down": 4
+          },
+          {
+            "id": 76360,
+            "up": 4,
+            "down": 1
+          },
+          {
+            "id": 74312,
+            "up": 3,
+            "down": 0
+          },
+          {
+            "id": 11740,
+            "up": 2,
+            "down": 0
+          },
+          {
+            "id": 22876,
+            "up": 1,
+            "down": 0
+          }
+        ],
+        "alsoLiked": [
+          1801,
+          76357,
+          76360,
+          10464,
+          61631,
+          54484,
+          26681,
+          15294,
+          58140,
+          63395
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 2.58,
+        "safe": 49,
+        "keep": 0.005,
+        "lean": 0.38,
+        "now": 19,
+        "like": [],
+        "family": [],
+        "alt": [],
+        "flags": [],
+        "owners": 83,
+        "reach": 0.44,
+        "clones": []
+      }
+    },
+    {
+      "id": 107711,
+      "name": "Barakkat Satin Oud",
+      "brand": "Fragrance World",
+      "year": 2024,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Fragrance-World/Barakkat-Satin-Oud-107711.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.107711.2x.webp",
+      "rating": 4.2026,
+      "ratingVotes": 390,
+      "accords": {
+        "rose": 100,
+        "oud": 95,
+        "amber": 83,
+        "vanilla": 74,
+        "powdery": 72,
+        "violet": 69,
+        "floral": 63,
+        "woody": 50
+      },
+      "seasonVotes": {
+        "winter": 259,
+        "spring": 116,
+        "summer": 32,
+        "fall": 227
+      },
+      "timeVotes": {
+        "day": 95,
+        "night": 225
+      },
+      "season": {
+        "winter": 0.409,
+        "spring": 0.183,
+        "summer": 0.05,
+        "fall": 0.358
+      },
+      "dayNight": {
+        "day": 0.297,
+        "night": 0.703
+      },
+      "notes": {
+        "top": [
+          "Violet"
+        ],
+        "mid": [
+          "Bulgarian Rose",
+          "Turkish Rose",
+          "Laotian Oud"
+        ],
+        "base": [
+          "Agarwood",
+          "Vanilla",
+          "Amber",
+          "Benzoin"
+        ]
+      },
+      "noteVotes": {
+        "Violet": 461,
+        "Bulgarian Rose": 1000,
+        "Turkish Rose": 1000,
+        "Laotian Oud": 274,
+        "Agarwood": 414,
+        "Vanilla": 391,
+        "Amber": 266,
+        "Benzoin": 219
+      },
+      "original": {
+        "id": 30352,
+        "name": "Oud Satin Mood",
+        "brand": "Maison Francis Kurkdjian",
+        "url": "https://www.fragrantica.com/perfume/Maison-Francis-Kurkdjian/Oud-Satin-Mood-30352.html",
+        "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.30352.2x.webp",
+        "rating": 4.1995,
+        "ratingVotes": 10318,
+        "seasonVotes": {
+          "winter": 4748,
+          "spring": 1608,
+          "summer": 655,
+          "fall": 4190
+        },
+        "timeVotes": {
+          "day": 1720,
+          "night": 4390
+        },
+        "season": {
+          "winter": 0.424,
+          "spring": 0.144,
+          "summer": 0.058,
+          "fall": 0.374
+        },
+        "dayNight": {
+          "day": 0.282,
+          "night": 0.718
+        },
+        "extras": {
+          "value": 2.32,
+          "safe": 37,
+          "keep": 0.127,
+          "lean": -0.19,
+          "now": 99,
+          "like": [
+            48463,
+            74588,
+            43084
+          ],
+          "family": [
+            48463,
+            74588,
+            92184,
+            107711
+          ],
+          "alt": [
+            74588,
+            43084,
+            92184
+          ],
+          "flags": [],
+          "owners": 16543,
+          "reach": 1.0
+        },
+        "siblings": [
+          74588,
+          92184,
+          92580,
+          98906
+        ],
+        "parfumo": {
+          "url": "https://www.parfumo.com/Perfumes/Maison_Francis_Kurkdjian/Oud_Satin_Mood_Eau_de_Parfum",
+          "longevity": 9.1,
+          "sillage": 8.9,
+          "votes": 3992,
+          "occasion": {
+            "Evening": 0.37,
+            "Night Out": 0.37,
+            "Leisure": 0.14,
+            "Daily": 0.06,
+            "Business": 0.06
+          },
+          "occasionVotes": 2552
+        },
+        "performance": {
+          "longevity": 4.2579,
+          "sillage": 3.0195,
+          "votes": 5738
+        }
+      },
+      "layeredWith": [
+        {
+          "id": 83513,
+          "consensus": 70.1,
+          "via": [
+            "Oud Satin Mood",
+            "Atomic Rose"
+          ]
+        },
+        {
+          "id": 89454,
+          "consensus": 35.4,
+          "via": [
+            "Oud Satin Mood",
+            "Paragon"
+          ]
+        }
+      ],
+      "like": {
+        "season": {
+          "winter": 0.417,
+          "spring": 0.154,
+          "summer": 0.058,
+          "fall": 0.371
+        },
+        "night": 0.707
+      },
+      "performance": {
+        "longevity": 3.8524,
+        "sillage": 2.8427,
+        "votes": 267
+      },
+      "sentiment": {
+        "hate": 24,
+        "dislike": 19,
+        "ok": 37,
+        "like": 84,
+        "love": 226
+      },
+      "about": {
+        "value": {
+          "avg": 4.64,
+          "votes": 257
+        },
+        "owners": {
+          "have": 1041,
+          "had": 135,
+          "want": 665
+        },
+        "crowdGender": {
+          "lean": -0.09,
+          "votes": 278
+        },
+        "popularity": {
+          "all": 2228,
+          "recent": 2228
+        },
+        "perfumers": [],
+        "line": null,
+        "pros": [
+          {
+            "text": "Beast mode performance on clothing",
+            "up": 52,
+            "down": 2
+          },
+          {
+            "text": "Nuclear longevity exceeding 10 hours",
+            "up": 50,
+            "down": 3
+          },
+          {
+            "text": "Strong projection and sillage",
+            "up": 48,
+            "down": 2
+          }
+        ],
+        "cons": [
+          {
+            "text": "Subtle to non-existent oud note",
+            "up": 37,
+            "down": 7
+          },
+          {
+            "text": "Too cloying for hot weather",
+            "up": 33,
+            "down": 9
+          }
+        ],
+        "smellsLike": [
+          {
+            "id": 30352,
+            "up": 111,
+            "down": 9
+          },
+          {
+            "id": 98906,
+            "up": 18,
+            "down": 2
+          },
+          {
+            "id": 92184,
+            "up": 17,
+            "down": 4
+          },
+          {
+            "id": 74588,
+            "up": 13,
+            "down": 4
+          },
+          {
+            "id": 48463,
+            "up": 10,
+            "down": 3
+          }
+        ],
+        "alsoLiked": [
+          30352,
+          95840,
+          64947,
+          72821,
+          65414,
+          99060,
+          75805,
+          85097,
+          78560,
+          96768
+        ],
+        "flags": [
+          "polarizing"
+        ]
+      },
+      "extras": {
+        "value": 4.53,
+        "safe": 16,
+        "keep": 0.008,
+        "lean": -0.09,
+        "now": 74,
+        "like": [
+          30352,
+          98906,
+          92184
+        ],
+        "family": [
+          30352
+        ],
+        "alt": [],
+        "flags": [
+          "polarizing"
+        ],
+        "owners": 1041,
+        "reach": 0.9,
+        "clones": []
       }
     },
     {
@@ -5026,6 +5497,14 @@
         {
           "id": 94713,
           "consensus": 43.9
+        },
+        {
+          "id": 107711,
+          "consensus": 35.4,
+          "via": [
+            "Paragon",
+            "Oud Satin Mood"
+          ]
         }
       ],
       "like": {
@@ -5321,6 +5800,16 @@
         },
         "occasionVotes": 34
       },
+      "layeredWith": [
+        {
+          "id": 107711,
+          "consensus": 70.1,
+          "via": [
+            "Atomic Rose",
+            "Oud Satin Mood"
+          ]
+        }
+      ],
       "like": {
         "season": {
           "winter": 0.274,

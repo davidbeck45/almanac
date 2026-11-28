@@ -1,6 +1,6 @@
 {
   "source": "fragrantica.com, the originals that dupes in data/ are inspired by",
-  "fetched": "2026-10-30",
+  "fetched": "2026-11-28",
   "fragrances": [
     {
       "id": 97924,
@@ -3597,6 +3597,237 @@
         "owners": 539,
         "reach": 0.2,
         "clones": []
+      }
+    },
+    {
+      "id": 30352,
+      "name": "Oud Satin Mood",
+      "brand": "Maison Francis Kurkdjian",
+      "year": 2015,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Maison-Francis-Kurkdjian/Oud-Satin-Mood-30352.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.30352.2x.webp",
+      "rating": 4.1995,
+      "ratingVotes": 10318,
+      "accords": {
+        "rose": 100,
+        "floral": 54,
+        "oud": 51,
+        "amber": 50,
+        "vanilla": 48,
+        "powdery": 45,
+        "violet": 41,
+        "sweet": 40
+      },
+      "seasonVotes": {
+        "winter": 4748,
+        "spring": 1608,
+        "summer": 655,
+        "fall": 4190
+      },
+      "timeVotes": {
+        "day": 1720,
+        "night": 4390
+      },
+      "season": {
+        "winter": 0.424,
+        "spring": 0.144,
+        "summer": 0.058,
+        "fall": 0.374
+      },
+      "dayNight": {
+        "day": 0.282,
+        "night": 0.718
+      },
+      "notes": {
+        "top": [
+          "Bulgarian Rose",
+          "Violet",
+          "Strawberry"
+        ],
+        "mid": [
+          "Turkish Rose"
+        ],
+        "base": [
+          "Agarwood (Oud)",
+          "Vanilla",
+          "Amber",
+          "Benzoin",
+          "Caramel",
+          "Cedar"
+        ]
+      },
+      "noteVotes": {
+        "Bulgarian Rose": 1000,
+        "Violet": 256,
+        "Strawberry": 183,
+        "Turkish Rose": 1000,
+        "Agarwood (Oud)": 379,
+        "Vanilla": 314,
+        "Amber": 256,
+        "Benzoin": 224,
+        "Caramel": 199,
+        "Cedar": 183
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/Maison_Francis_Kurkdjian/Oud_Satin_Mood_Eau_de_Parfum",
+        "longevity": 9.1,
+        "sillage": 8.9,
+        "votes": 3992,
+        "occasion": {
+          "Evening": 0.37,
+          "Night Out": 0.37,
+          "Leisure": 0.14,
+          "Daily": 0.06,
+          "Business": 0.06
+        },
+        "occasionVotes": 2552
+      },
+      "like": {
+        "season": {
+          "winter": 0.402,
+          "spring": 0.168,
+          "summer": 0.067,
+          "fall": 0.363
+        },
+        "night": 0.681
+      },
+      "performance": {
+        "longevity": 4.2579,
+        "sillage": 3.0195,
+        "votes": 5738
+      },
+      "sentiment": {
+        "hate": 333,
+        "dislike": 902,
+        "ok": 887,
+        "like": 2448,
+        "love": 5748
+      },
+      "about": {
+        "value": {
+          "avg": 2.32,
+          "votes": 4563
+        },
+        "owners": {
+          "have": 16543,
+          "had": 3371,
+          "want": 18186
+        },
+        "crowdGender": {
+          "lean": -0.19,
+          "votes": 5340
+        },
+        "popularity": {
+          "all": 59305,
+          "recent": 16342
+        },
+        "perfumers": [
+          "Francis Kurkdjian"
+        ],
+        "line": "Oud Mood Collection",
+        "pros": [
+          {
+            "text": "Long-lasting and radiates from clothing",
+            "up": 717,
+            "down": 7
+          },
+          {
+            "text": "Sophisticated, elegant, and classy scent profile",
+            "up": 670,
+            "down": 22
+          },
+          {
+            "text": "Opulent scent with rich notes of rose, oud, and vanilla",
+            "up": 620,
+            "down": 12
+          }
+        ],
+        "cons": [
+          {
+            "text": "Expensive price point",
+            "up": 620,
+            "down": 44
+          },
+          {
+            "text": "Too opulent for casual or everyday wear",
+            "up": 518,
+            "down": 102
+          }
+        ],
+        "smellsLike": [
+          {
+            "id": 48463,
+            "up": 562,
+            "down": 39
+          },
+          {
+            "id": 74588,
+            "up": 248,
+            "down": 51
+          },
+          {
+            "id": 43084,
+            "up": 361,
+            "down": 180
+          },
+          {
+            "id": 92184,
+            "up": 173,
+            "down": 23
+          },
+          {
+            "id": 15286,
+            "up": 359,
+            "down": 220
+          }
+        ],
+        "alsoLiked": [
+          43871,
+          10464,
+          54785,
+          40816,
+          1826,
+          53401,
+          31623,
+          39314,
+          1801,
+          1018
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 2.32,
+        "safe": 37,
+        "keep": 0.127,
+        "lean": -0.19,
+        "now": 99,
+        "like": [
+          48463,
+          74588,
+          43084
+        ],
+        "family": [
+          48463,
+          74588,
+          92184,
+          107711
+        ],
+        "alt": [
+          74588,
+          43084,
+          92184
+        ],
+        "flags": [],
+        "owners": 16543,
+        "reach": 1.0,
+        "clones": [
+          74588,
+          92184,
+          107711,
+          92580,
+          98906
+        ]
       }
     },
     {

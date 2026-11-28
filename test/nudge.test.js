@@ -127,9 +127,12 @@ test('a plan nudges at most once every three days, and keeps logged wears', () =
 
 test('a bottle saved for an event is never the one nudged before it', () => {
   const formal = occasionById('formal');
-  const dates = Array.from({ length: 7 }, (_, i) => shiftISO(TODAY, i));
+  const dates = Array.from({ length: 8 }, (_, i) => shiftISO(TODAY, i));
   const windows = dates.flatMap(d => [mildDay(d, 'day'), mildDay(d, 'night')]);
-  const at = 13; // the seventh night: left alone, the plan's nights reach the event's best on the sixth
+  // The eighth night: left alone, the plan's nights reach the event's best on
+  // the seventh (the sixth until Animal Cafe took an S slot that night, leaving
+  // Sticky Fingers an A the nudge won't trade for).
+  const at = 15;
   const event = { ...windows[at], occasion: formal };
   const best = rank(fragrances, event, 'night', { occasion: formal })[0].fragrance;
   // Everything worn lately but the event's best, which has sat since August.

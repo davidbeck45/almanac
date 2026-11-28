@@ -1189,9 +1189,20 @@ function nowOnToday(history = []) {
 test('Now says which bottles suit the window just as well, and how each differs, until he’s wearing one', () => {
   const { state, draw } = nowOnToday();
   let html = draw();
-  const slots = app.todaySlots(), now = app.nowSlot();
+  let slots = app.todaySlots(), now = app.nowSlot();
+  // Whether a window is a toss-up turns with its weather and the season, so
+  // when the one Now opens on isn't (Infini Rose leads a cool late-February
+  // night by a point and a half since rose read heavier), Now is switched to
+  // the other of today's windows, as its Day/Night toggle would.
+  if (!planTies(slots)[slots.indexOf(now)].length) {
+    const other = slots.find((s, i) => planTies(slots)[i].length);
+    assert.ok(other, 'one of the fixture’s windows is a toss-up');
+    state.slot = { slot: other.win.slot, dateISO: other.win.dateISO };
+    html = draw();
+    [slots, now] = [app.todaySlots(), app.nowSlot()];
+  }
   const ties = planTies(slots)[slots.indexOf(now)];
-  assert.ok(ties.length, 'the fixture’s window is a toss-up');
+  assert.ok(ties.length, 'the window Now shows is a toss-up');
   assert.match(html, /<p class="ties">/);
   for (const t of ties) {
     assert.ok(html.includes(`data-action="open" data-ctx="${now.win.slot}" data-id="${t.entry.fragrance.id}">${esc(t.entry.fragrance.name)}</button>`), `${t.entry.fragrance.name} opens its page`);
