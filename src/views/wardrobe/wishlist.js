@@ -6,6 +6,7 @@
 // its card. Also the Want button every screen shares (wish-toggle, drawn by
 // parts.js wantButton). Styles: src/css/wardrobe.css.
 import { rank } from '../../engine.js';
+import { smellOf } from '../../blend.js';
 import { esc, plural, shortDate, toastName } from '../../ui.js';
 import { icon, img, messageHTML, sectionHead, matchBadge } from '../../ui/components.js';
 import { askPool, warmPool } from '../../app/pool.js';
@@ -72,6 +73,8 @@ export function wantCardHTML({ want, record, check, today, owned = null }, { fai
       : failed ? '' : '<span class="sk sk-pill" aria-hidden="true"></span><span class="visually-hidden">Checking</span>';
   const meta = [record?.brand ?? check?.brand, `added ${shortDate(want.added)}`].filter(Boolean).join(' · ');
   const fills = check?.fills?.filter(x => x.matters) ?? [];
+  // What it smells like, to tell one want from another at a glance (smellOf).
+  const smell = record && Object.keys(record.accords ?? {}).length && record.season && record.dayNight ? smellOf(record).smell : '';
   const body = owned ? '<p class="muted small">You own it, so there’s nothing to check.</p>'
     : !check ? ''
       : check.missing ? '<p class="muted small">This bottle isn’t in the fragrance library, so there’s nothing to check it against.</p>'
@@ -93,6 +96,7 @@ export function wantCardHTML({ want, record, check, today, owned = null }, { fai
         ${verdict}
       </div>
       <p class="wish-meta">${esc(meta)}</p>
+      ${smell ? `<p class="wish-smell">${esc(smell)}</p>` : ''}
       ${body}
       ${today && !owned ? `<p class="wish-today">${matchBadge(today.entry)}<span>${today.slot === 'day' ? 'today' : 'tonight'}</span></p>` : ''}
       ${noting && !owned ? noteFormHTML(want.id, f.name, noting.draft) : `${noteHTML(want.note)}

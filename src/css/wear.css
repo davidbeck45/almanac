@@ -489,6 +489,16 @@
 .wkp-row .trip-select select.on { border-color: var(--accent); }
 .wkp-over { padding-left: var(--s-3); color: var(--text-tertiary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .wkp-said { min-height: var(--lh-footnote); margin: var(--s-3) 0 var(--s-2); color: var(--ambient); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+/* Under an occasion's picks, the way to the pairs that suit it. */
+.occ-layer { margin: var(--s-4) 0 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.occ-layer .link-btn { display: inline-flex; align-items: center; gap: var(--s-1); }
+.occ-layer svg { width: 12px; height: 12px; }
+/* Plans further out than the Week shows: the date, what it's for, and Clear. */
+.wkp-later { display: grid; gap: var(--s-1); margin: 0 0 var(--s-3); padding: 0; list-style: none; }
+.wkp-later li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 44px; }
+.wkp-when { display: grid; min-width: 0; }
+.wkp-when b { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.wkp-when small { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 /* A 320px phone: the two choices a row get 106px each, where "No plan" and
    "Date Night" were cut short at the body size. */
 @media (max-width: 359px) {
@@ -786,7 +796,7 @@
 .trip-bag-text { min-width: 0; }
 .trip-bag-name { font-family: var(--display); font-size: var(--fs-headline); line-height: var(--lh-headline); font-style: italic; font-weight: 600; }
 .trip-bag-name .clamp { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.trip-bag .brand { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.trip-bag .brand { overflow: hidden; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); white-space: nowrap; text-overflow: ellipsis; }
 .trip-role { margin-top: var(--s-1); color: var(--text-primary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
 .trip-bag .reasons { margin: var(--s-0) 0 0; color: var(--text-secondary); }
 /* How much to decant for the windows it's worn: always there (empty for a

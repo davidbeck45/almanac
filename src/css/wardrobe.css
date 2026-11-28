@@ -78,6 +78,13 @@
 .own-fact.none { color: inherit; font-weight: 400; }
 .own-fact.stars { color: var(--accent); font-weight: 600; }
 .row.off .own-fact { color: inherit; }
+/* What the filter found a row by ("vanilla, summer") takes the fact's place
+   on the brand's line, and the brand gives way to it first. */
+.owned-list .has-why .row-text small { display: flex; gap: var(--s-1); }
+.has-why .own-fact { display: none; }
+.has-why .own-brand { flex-shrink: 4; }
+.own-why { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); font-weight: 500; }
+.own-why::before { content: '·'; margin-right: var(--s-1); color: var(--text-tertiary); font-weight: 400; }
 .owned-list { margin: 0 calc(-1 * var(--s-2)); }
 /* Two columns of rows once there's room, switches close to their names. */
 @container page (min-width: 700px) {
@@ -93,6 +100,8 @@
 .journal h3 { margin-bottom: var(--s-3); font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 600; }
 .journal .journal-scope { margin: calc(-1 * var(--s-2)) 0 var(--s-3); }
 .stat-tiles { display: grid; grid-template-columns: 1fr 1fr 2.2fr; gap: var(--s-2); }
+/* Share this summary sits under the tiles it puts into words. */
+.journal-share { display: flex; justify-content: flex-end; margin: var(--s-1) 0 0; }
 .stat {
   display: grid;
   align-content: center;
@@ -669,6 +678,8 @@ button.cal-cell:active { transform: scale(0.95); }
 .wish-meta { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 /* A want's own note, under the card's facts: a pen, then his words (a long
    word or a link wraps, and never widens the card). */
+/* What a want smells like, under its brand: a line to tell it from the others by. */
+.wish-smell { margin-top: var(--s-1); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .wish-note { display: flex; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-3); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-style: italic; }
 .wish-note svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--text-tertiary); }
 .wish-note > span { min-width: 0; overflow-wrap: anywhere; }

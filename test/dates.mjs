@@ -36,7 +36,7 @@ const FULL = [
 // 5–19 s: the compact matrix runs them in its first cell only, --full in
 // every cell. With them in, the compact matrix's 16 moments failed only their
 // stopwatches, under its own load (November 2026).
-const HEAVY = ['discover', 'discover-screens', 'gaps', 'pool', 'pool-tasks', 'reasons', 'scent-styles', 'shell', 'skin', 'wardrobe-screens'].map(n => `test/${n}.test.js`);
+const HEAVY = ['describe-cli', 'discover', 'discover-screens', 'gaps', 'pool', 'pool-tasks', 'reasons', 'scent-styles', 'shell', 'skin', 'wardrobe-screens'].map(n => `test/${n}.test.js`);
 // One of each kind, the zones taking turns: the days ahead, the year's turn
 // late and early (this machine's date a day off the place's, in midwinter),
 // a leap day, and the hours the clocks change.

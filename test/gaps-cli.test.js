@@ -41,6 +41,12 @@ test('--gaps and --check answer in the terminal', async () => {
   assert.match(byNumber.stdout, /^Shalimar Millésime Tonka by Guerlain \(2022\).*\nCovered\n  It would barely beat your Cream Velvet for Cozy on mild nights, and nowhere by more\.\n/);
   assert.match(byNumber.stdout, /CC BY-NC-SA 4\.0/);
   assert.equal(byNumber.stderr, '', 'a number no bottle is named is an id, said nothing about');
+  // A verdict comes with what the bottle smells like, and so does every bottle suggested.
+  assert.match(byNumber.stdout, /\nSmells: [A-Z][^\n]+ Leads with [^\n]+\.\n/);
+  assert.match(JSON.parse(check.stdout).smells, /^[A-Z].* Leads with .*\.$/);
+  for (const p of out.picks) assert.match(p.smells, /^[A-Z].*\.$/, p.name);
+  assert.match(text.stdout.split('To fill them')[1], /\n {2}1\. [^\n]+\n {5}[A-Z][^\n]*Leads with [^\n]+\.\n/, 'under the pick\'s line');
+  for (const answer of [byNumber.stdout, text.stdout, gaps.stdout]) assert.doesNotMatch(answer, /\d\s?°/);
   // His styles by default, others when named.
   assert.deepEqual([JSON.parse(you.stdout).verdict, JSON.parse(you.stdout).liked], ['Good', DEMO_LIKED]);
   assert.equal(JSON.parse(vanilla.stdout).verdict, 'Covered');

@@ -105,12 +105,40 @@ test('a share link that can’t go to the clipboard shows whole, to copy by hand
   assert.match(wardrobe.shareSheetHTML({ url, copied: true }), /<span>Copied<\/span>/);
   assert.match(wardrobe.shareSheetHTML({ url, copied: 'Couldn’t copy' }), /<p class="muted small">Couldn’t copy<\/p>/);
   // The journal's Copy for Claude falls back on the same sheet, in its own words.
+  // One bottle's link says what it opens, and never lets its name through unescaped.
+  const one = wardrobe.shareSheetHTML({ url, bottle: 'Rose & <b>Oud</b>' });
+  assert.match(one, /it opens Rose &amp; &lt;b&gt;Oud&lt;\/b&gt; in Almanac, with what it smells like and how it would suit their own bottles\./);
+  assert.doesNotMatch(one, /ranked for their weather/);
   const claude = wardrobe.shareSheetHTML({ url: 'scj1.eyJ0Ijoi', claude: true });
   assert.match(claude, /<h2 id="share-title" class="sheet-title">Copy for Claude<\/h2>/);
   assert.match(claude, /Paste it to Claude so its picks know what you’ve worn/);
   assert.match(claude, /value="scj1\.eyJ0Ijoi" readonly/);
   assert.match(claude, /<span>Copy<\/span>/);
   assert.doesNotMatch(claude, /link/i);
+});
+
+test('Worn’s summary puts the span’s wears into a few sentences to send someone', () => {
+  const resolve = id => [mango, aventus, nish].find(f => f.id === id);
+  const stats = { wears: 14, bottles: 3, top: [[mango.id, 8], [aventus.id, 5], ['gone', 3], [nish.id, 1]], lastWorn: new Map() };
+  assert.equal(wardrobe.wornSummary({ stats, span: 30 }, resolve, '2026-11-23'),
+    `My last 30 days in scent: 14 wears of 3 bottles. Most worn: ${mango.name} (8×), ${aventus.name} (5×) and ${nish.name} (1×).`, 'a bottle no list holds any more is passed over');
+  const year = wardrobe.wornSummary({
+    stats, span: 365,
+    months: [{ month: '2025-12', wears: 9, bottles: 3 }, { month: '2026-10', wears: 4, bottles: 2 }, { month: '2026-11', wears: 1, bottles: 1 }],
+    praise: [{ id: 'gone', praise: 9, wears: 2 }, { id: aventus.id, praise: 1, wears: 5 }],
+    pairs: [{ ids: [mango.id, aventus.id], wears: 2, latest: '2026-11-01' }],
+  }, resolve, '2026-11-23');
+  assert.equal(year, `My last 12 months in scent: 14 wears of 3 bottles. Most worn: ${mango.name} (8×), ${aventus.name} (5×) and ${nish.name} (1×). Busiest month: December 2025, with 9 wears of 3 bottles. Most complimented: ${aventus.name} (1 compliment). Worn together most: ${mango.name} + ${aventus.name} (2×).`);
+  assert.match(wardrobe.wornSummary({ stats, span: 90, months: [{ month: '2026-10', wears: 4, bottles: 2 }, { month: '2026-11', wears: 10, bottles: 3 }] }, resolve, '2026-11-23'), /Busiest month: November, with 10 wears of 3 bottles\./);
+  assert.equal(wardrobe.wornSummary({ stats: { wears: 0, bottles: 0, top: [], lastWorn: new Map() } }, resolve, '2026-11-23'), '', 'nothing logged, nothing to say');
+  assert.doesNotMatch(year, /\d\s?°|New York/);
+  // The button sits under the tiles once the span has a wear, and its sheet says what it is.
+  const data = { stats: { ...stats, lastWorn: new Map([[mango.id, '2026-11-20']]) }, calendar: [], dusty: [], todayISO: '2026-11-23' };
+  assert.match(wardrobe.wornHTML(data, resolve), /<p class="journal-share"><button class="btn tertiary compact" data-action="journal-summary">/);
+  assert.doesNotMatch(wardrobe.wornHTML({ ...data, stats: { wears: 0, bottles: 0, top: [], lastWorn: new Map([[mango.id, '2026-09-01']]) } }, resolve), /journal-summary/);
+  const sheet = wardrobe.shareSheetHTML({ url: year, summary: true });
+  assert.match(sheet, /<h2 id="share-title" class="sheet-title">Share your summary<\/h2>/);
+  assert.match(sheet, /Summary\s*<input type="text" id="share-url"/);
 });
 
 test('the journal says it covers every list when the ranked one isn’t all it holds', () => {
@@ -183,7 +211,7 @@ test('Owned asks for a share name only once Mine has something to share, and say
   assert.match(owned({ name: 'Alex', records: [mango] }), /data-field="mine-name" value="Alex"/);
   // Over eight bottles there's a filter, and a status line it reports to.
   const long = owned({ name: '', records: many });
-  assert.match(long, /data-field="collection-filter"/);
+  assert.match(long, /data-field="collection-filter" placeholder="Name, note, style or season" value="" autocomplete="off" aria-label="Filter \d+ bottles by name, note, style or season"/);
   assert.match(long, /role="status" id="owned-live"/);
   assert.match(long, /aria-label="Share Mine"/);
 });

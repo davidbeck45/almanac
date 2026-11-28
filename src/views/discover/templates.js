@@ -5,6 +5,7 @@
 // screens.test.js renders them in Node); src/views/discover.js feeds them.
 // Styles: src/css/discover.css, the cards' src/css/components.css (.bcard).
 import { esc, plural, valueWord, riskWord, ratingMark } from '../../ui.js';
+import { smellOf } from '../../blend.js';
 import {
   icon, img, messageHTML, segHTML, switchHTML, rowHTML, sectionHead, bottleCardHTML, bottleCardSkeletonHTML, accordColor,
 } from '../../ui/components.js';
@@ -86,6 +87,12 @@ function marksOf(pick) {
   ].filter(Boolean);
 }
 
+/** What a bottle smells like, as a card's first line (smellOf): '' for a record with nothing to read. */
+export const smellLine = r => {
+  const smell = Object.keys(r.accords ?? {}).length && r.season && r.dayNight ? smellOf(r).smell : '';
+  return smell ? `<span class="bcard-smell">${esc(smell)}</span>` : '';
+};
+
 /**
  * Why a pick is here, as sentences (HTML, bottles named in them open their
  * pages), most telling first, at most `max`: what it shares with the seed
@@ -154,7 +161,7 @@ export function pickCardHTML(pick, { owned = null, wanted = false, selected = []
     meta: metaOf(r),
     marks: marksOf(pick),
     tags,
-    lines: whyLines(pick),
+    lines: [smellLine(r), ...whyLines(pick)].filter(Boolean),
     corner: wantButton(r, wanted),
     actions: own + dupes,
   });

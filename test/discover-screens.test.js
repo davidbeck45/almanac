@@ -188,6 +188,12 @@ test('a notes pick leads with what it matched; a more-like pick with what it sha
   assert.equal(like.at(-1), 'Fans of these bottles like it too.');
   // Bare picks still render.
   clean(T.pickCardHTML({ id: 'b', record: record('b', 'Bare', { rating: 0, year: null }), styles: [], close: false, nearest: null, risk: { level: 'low', reasons: [] } }), 'bare card');
+  // A card leads its lines with what the bottle smells like, when its record has anything to read.
+  const liam = JSON.parse(readFileSync(new URL('../data/collection.json', import.meta.url))).fragrances.find(f => f.name === 'Liam');
+  const smelled = T.pickCardHTML({ id: String(liam.id), record: liam, styles: [], close: false, nearest: { name: 'Sauvage', traits: ['woods'] }, risk: { level: 'low', reasons: [] } });
+  assert.match(smelled, /<div class="bcard-why"><p><span class="bcard-smell">Sweet, woody and powdery\. Leads with cardamom and black tea, backed by sandalwood and vanilla\.<\/span><\/p><p>Nearest you own: /);
+  assert.equal(T.smellLine({ id: 'x', name: 'Blank', accords: {} }), '');
+  assert.equal(T.smellLine({ id: 'x', name: 'No votes', accords: { woody: 100 } }), '', 'a record the engine can\'t read says nothing');
 });
 
 test('a pick with nothing voters link it to leaves out Smells like; a mist or an oil says so', () => {

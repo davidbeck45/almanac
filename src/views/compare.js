@@ -21,9 +21,12 @@ import { icon, img, accordColor, messageHTML, sheetFrame } from '../ui/component
 import { compareIds, routeHash } from '../app/router.js';
 import { askPool } from '../app/pool.js';
 import {
-  state, findRecord, inSource, activeFragrances, library, keepBottles, nowSlot, findBottles, poolInputs,
+  state, findRecord, inSource, activeFragrances, library, keepBottles, nowSlot, findBottles, poolInputs, rankedFragrances,
 } from '../app/state.js';
 import { familyOf } from './bottle-dupes.js';
+import { checkPair, describeBottle } from '../blend.js';
+import { pairingKept } from '../layering.js';
+import { verdictWord, layerHash } from './wear/layer.js';
 import { riskLine } from './bottle-crowd.js';
 import { linkId, inSentence } from './bottle.js';
 import { liveHTML, speak } from './wardrobe/parts.js';
@@ -101,10 +104,24 @@ function entriesFor(win, ready, { occasion = null, ctxKey = null } = {}) {
  * [{ id, f, status: 'ready' | 'loading' | 'missing' | 'failed', owned }],
  * now and occ: { win, occasion?, entries: Map id -> ranked entry } (null
  * without a forecast), tonight: { win, ranked, entries } (or null), waiting: the
- * forecast is on its way, pairs: [{ a, b, text, sim, kind }], family: a lone
+ * forecast is on its way, pairs: [{ a, b, text, sim, kind, layered: two of
+ * the ranked list as a layered pair ({ word, score, smell, hash }) or null }], family: a lone
  * bottle's smells-like family (or null), back: the bottle page it came from
  * (a route, or null), about(f) }.
  */
+// Two bottles of the ranked list, layered: the verdict Wear › Layer's Try any
+// two gives them for the window Now shows ("Worth trying"), what the blend
+// smells like, and the pane's link with the two chosen. Null for a bottle
+// that isn't in rotation, and on a list past LAYER_INLINE whose pairs haven't
+// been worked out (a verdict reads each bottle's pairing across the list).
+const LAYER_INLINE = 40;
+function layeredOf(a, b, list, win) {
+  const [x, y] = [a, b].map(f => list.find(r => String(r.id) === String(f.id)));
+  if (!x || !y || !(list.length <= LAYER_INLINE || pairingKept(list))) return null;
+  const pair = checkPair(x, y, win, { collection: list });
+  return { word: verdictWord(pair), score: pair.score, smell: pair.blend.smell, hash: layerHash({ pair: [x.id, y.id] }) };
+}
+
 export function compareModel(route) {
   const ids = compareIds(route.arg);
   const bottles = ids.map(id => {
@@ -118,9 +135,9 @@ export function compareModel(route) {
   const occasion = occasionById(state.occasion) ?? occasionById('casual');
   const occWin = state.wx ? state.wx[occasion.slot] ?? state.wx.day ?? state.wx.night : null;
   const nightWin = state.today?.night?.win ?? state.wx?.night ?? null;
-  const pairs = [];
+  const pairs = [], list = ready.length > 1 ? rankedFragrances() : [];
   for (let i = 0; i < ready.length; i++) {
-    for (let j = i + 1; j < ready.length; j++) pairs.push({ a: ready[i], b: ready[j], ...relation(ready[i], ready[j], aboutFor(ready[i]), aboutFor(ready[j])) });
+    for (let j = i + 1; j < ready.length; j++) pairs.push({ a: ready[i], b: ready[j], ...relation(ready[i], ready[j], aboutFor(ready[i]), aboutFor(ready[j])), layered: layeredOf(ready[i], ready[j], list, nowWin) });
   }
   const has = ready.length > 0;
   return {
@@ -199,6 +216,21 @@ function stylesCell(f) {
   const styles = topStyles(f).map(s => s.label);
   if (wearsClose(f)) styles.push('Intimate');
   return styles.length ? `<ul class="cmp-tags">${styles.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '<span class="muted">No clear style</span>';
+}
+
+// What it smells like in words (describeBottle): its feel, then the notes it leads with.
+function wordsCell(f) {
+  const smell = Object.keys(f.accords ?? {}).length ? describeBottle(f).smell : '';
+  if (!smell) return '<span class="muted">Nothing to go on</span>';
+  const cut = smell.indexOf('. ');
+  const [feel, rest] = cut > 0 ? [smell.slice(0, cut), smell.slice(cut + 2)] : [smell.replace(/\.$/, ''), ''];
+  return `<span>${esc(feel)}</span>${rest ? `<span class="cmp-why">${esc(rest)}</span>` : ''}`;
+}
+
+// What it's for, in its page's words (describeBottle's For line): its occasions, seasons and day or night.
+function forCell(f) {
+  const text = Object.keys(f.accords ?? {}).length && f.season && f.dayNight ? describeBottle(f).for.text : '';
+  return text ? `<span class="cmp-why">${esc(text)}</span>` : '<span class="muted">Nothing to go on</span>';
 }
 
 // The crowd block's words (bottle-crowd.js riskLine); a bottle you own isn't a blind buy.
@@ -357,7 +389,7 @@ export function compareHTML(m) {
   if (alone || !ready.length) {
     return `<div class="cmp alone" style="--n:${columns.length}">${bar}${heads}</div>`;
   }
-  const pairs = m.pairs.filter(p => p.text);
+  const pairs = m.pairs.filter(p => p.text || p.layered);
   const scoreIn = ctx => shownAs(2, f => (ctx.entries.get(f.id) ? matchPct(ctx.entries.get(f.id)) / 100 : null));
   // The verdict quotes tonight's matches: by day they get a row of their own.
   const tonight = m.tonight && m.tonight.win !== m.now?.win ? m.tonight : null;
@@ -371,6 +403,8 @@ export function compareHTML(m) {
     ...match,
     cmpRow('Rating', bottles, ratingCell, { best: leader(bottles, shownAs(2, f => f.rating || null)), id: 'cmp-rating' }),
     cmpRow('Main accords', bottles, accordsCell, { id: 'cmp-accords', stack: true }),
+    cmpRow('In words', bottles, wordsCell, { id: 'cmp-words', stack: true }),
+    cmpRow('Made for', bottles, forCell, { id: 'cmp-for', stack: true }),
     cmpRow('Seasons', bottles, seasonsCell, { id: 'cmp-seasons', stack: true }),
     cmpRow('Lasts', bottles, f => performanceCell(f, 'longevity'), { best: leader(bottles, performanceShown(bottles, 'longevity')), tag: 'Longest', neutral: true, id: 'cmp-lasts' }),
     cmpRow('Projects', bottles, f => performanceCell(f, 'sillage'), { best: leader(bottles, performanceShown(bottles, 'sillage')), tag: 'Loudest', neutral: true, id: 'cmp-projects' }),
@@ -380,7 +414,9 @@ export function compareHTML(m) {
   ].filter(Boolean).join('');
   // Each line says what backs it: a dupe link, voters, or likeness by accords and notes (with its number).
   const tag = p => (p.kind === 'alike' ? `${pct(p.sim)} alike` : p.kind === 'dupe' ? 'Dupe' : 'Voted');
-  const relations = pairs.length ? `<section class="cmp-relations" aria-labelledby="cmp-rel-title"><h2 id="cmp-rel-title" class="cmp-label">How they relate</h2><ul>${pairs.map(p => `<li><span class="cmp-sim">${tag(p)}</span><span>${esc(p.text)}</span></li>`).join('')}</ul></section>` : '';
+  // Two you own also say how they'd layer, with the way into Wear › Layer.
+  const layeredLine = (p, i) => `<li><span class="cmp-sim">Layered</span><span>${esc(`${p.layered.word}, ${pct(p.layered.score)}${m.pairs.length > 1 ? `: ${p.a.name} + ${p.b.name}` : ''}. ${p.layered.smell}`)} <a class="link-btn" href="${esc(p.layered.hash)}" data-focus="cmp-layer-${i}">See the pair</a></span></li>`;
+  const relations = pairs.length ? `<section class="cmp-relations" aria-labelledby="cmp-rel-title"><h2 id="cmp-rel-title" class="cmp-label">How they relate</h2><ul>${pairs.map((p, i) => `${p.text ? `<li><span class="cmp-sim">${tag(p)}</span><span>${esc(p.text)}</span></li>` : ''}${p.layered ? layeredLine(p, i) : ''}`).join('')}</ul></section>` : '';
   const verdict = m.waiting && !m.tonight ? verdictSkeleton : verdictHTML(m.tonight, new Set(bottles.filter(b => b.owned && b.f).map(b => b.f.id)), m.pairs);
   return `<div class="cmp" style="--n:${bottles.length}">
     ${bar}

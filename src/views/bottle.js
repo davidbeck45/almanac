@@ -9,7 +9,7 @@
 // on their own when an answer lands (redrawSection).
 import { rank, comfortRange, restReason, SEASONS, performanceRating, isDisliked } from '../engine.js';
 import { pairingKept, warmPairing } from '../layering.js';
-import { blendPicks } from '../blend.js';
+import { blendPicks, describeBottle } from '../blend.js';
 import { routeHash } from '../app/router.js';
 import { setHidden } from '../hidden.js';
 import { loadWants, saveWants, hasWant, setWant } from '../wishlist.js';
@@ -228,6 +228,24 @@ export const likedStatedNow = () => liked.stated;
 // whole (its share token), so its page opens after a reload too.
 const inLists = id => [...sourceRecords(), ...state.mine.records].some(f => f.id === id);
 export const linkId = f => (isCustomId(f.id) && !String(f.id).includes('~') && !inLists(f.id) && f.accords ? shareToken(f) : f.id);
+
+/**
+ * A bottle to send someone: { title, text, url }. The link opens its page in
+ * Almanac (a hand-entered bottle travels whole in it, as in a list's share
+ * link), and the text says what it is in the page's own words (describeBottle:
+ * what it smells like and what it's for), for the message it's pasted into.
+ * `base`: the app's address up to its hash.
+ */
+export function bottleShare(f, base) {
+  const id = isCustomId(f.id) && !String(f.id).includes('~') && f.accords ? shareToken(f) : f.id;
+  const said = Object.keys(f.accords ?? {}).length ? describeBottle(f) : null;
+  const name = `${f.name}${f.brand ? ` by ${f.brand}` : ''}`;
+  return {
+    title: f.name,
+    text: said ? `${name}. ${[said.smell, said.for.text].filter(Boolean).join(' ')}` : `${name}.`,
+    url: `${base}${routeHash({ dest: 'bottle', arg: id })}`,
+  };
+}
 
 /**
  * What every section gets:
@@ -470,6 +488,7 @@ function actionsSection({ f, entry, ctx, worn, canWear: wearable, owned, inMine,
     ${owned ? (wearable && entry ? wearButton(entry, ctx, worn) : '') : own}
     ${owned || inMine ? '' : wantButton(f, wanted)}
     <button class="btn secondary" data-action="bp-compare" data-id="${esc(linkId(f))}" data-ctx="${esc(ctx ?? '')}">${icon.compare}<span>Compare</span></button>
+    <button class="btn secondary" data-action="bp-share" data-id="${esc(f.id)}">${icon.share}<span>Share</span><span class="visually-hidden">: ${esc(f.name)}</span></button>
     ${httpsURL(f.url) ? `<a class="btn secondary" href="${esc(f.url)}" target="_blank" rel="noopener" data-focus="bp-fragrantica">Fragrantica ${icon.external}</a>` : ''}
     ${owned ? rotation : ''}
   </div>`;
@@ -613,6 +632,26 @@ export const actions = {
   },
   'bottle-retry'(el, app) {
     app.retryBottle();
+  },
+  // Send the bottle to someone: its page's link with what it smells like and
+  // is for (bottleShare), through the share sheet, else the clipboard, else
+  // a sheet with the link to copy by hand, as a list's Share does.
+  async 'bp-share'(el, app) {
+    const f = findRecord(el.dataset.id);
+    if (!f) return;
+    const { title, text, url } = bottleShare(f, `${location.origin}${location.pathname}`);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      app.showToast('<span>Link copied, with what it smells like</span>');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      app.openSheet({ kind: 'share-link', url, bottle: f.name });
+      document.getElementById('share-url')?.select();
+    }
   },
   // On the want list or off it (src/wishlist.js), as the Wishlist's own Want
   // does (wish-toggle): the page beside it draws too, and taking a bottle off

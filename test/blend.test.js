@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { blendRecord, blendFor, blendSprays, describeBlend, blendPicks, bestPairs, checkPair, blendJSON, occasionFits, mixShare, bagLayers, pairLine, WORTH_TRYING } from '../src/blend.js';
-import { layerPicks } from '../src/layering.js';
+import { blendRecord, blendFor, blendSprays, describeBlend, blendPicks, bestPairs, checkPair, blendJSON, occasionFits, mixShare, bagLayers, pairLine, WORTH_TRYING, describeBottle, bottleFacts, wordsJSON, smellOf, scentWords } from '../src/blend.js';
+import { layerPicks, layerPair, sayNote } from '../src/layering.js';
+import { loadPool, fromPool, fromFragrantica } from '../src/fragrantica.js';
 import { heaviness } from '../src/accords.js';
 import { steadyShares, performanceLevel, comfortRange } from '../src/engine.js';
 import { OCCASIONS } from '../src/occasions.js';
@@ -255,4 +256,124 @@ test('a trip\'s bag says which two of its bottles are worth layering, and only t
   for (const { base, pair } of fresh) assert.ok(Math.abs(pair.score - checkPair(base, pair.fragrance, null, { collection: wardrobe }).score) < 1e-9);
   assert.equal(bagLayers([essence, gorb, named('Jake'), named('Legacy')], wardrobe, { limit: 1 }).length, 1);
   assert.deepEqual(bagLayers([cream], wardrobe), []);
+});
+
+// ---------- One bottle, in the same words ----------
+
+const BAD_WORDS = /undefined|NaN|\d\s?°|\s{2,}|\bwith and\b|\band and\b|, \.|\.\.| ,|;\s*\.|\b(warm spicy|fresh spicy|soft spicy|white floral|ozonic|lactonic)\b/;
+
+test('one bottle reads in the words a pair does: what it smells like, how it wears, what it\'s for', () => {
+  const said = describeBottle(cream);
+  assert.equal(said.smell, 'Sweet and warm. Leads with vanilla and caramel, backed by butter and honey.');
+  assert.equal(said.wear.text, 'Opens on caramel and butter, then dries down to vanilla, musk and amber.');
+  assert.equal(said.for.text, 'Made for a night in or a date, at its best in fall and winter.');
+  assert.equal(said.text, [said.smell, said.wear.text, said.for.text].join(' '));
+  assert.deepEqual(bottleFacts(said).map(([label]) => label), ['Smells', 'Wears', 'For']);
+  // Dressed for an occasion, the For line leads with how it does there.
+  assert.equal(describeBottle(cream, { occasion: 'office' }).for.text, 'Not one for the office. Better for a night in or a date, at its best in fall and winter.');
+  assert.match(describeBottle(cream, { occasion: 'cozy' }).for.text, /^Made for a night in/);
+  // An all-rounder is a scent, never "a blend".
+  for (const f of [...wardrobe, ...catalog]) assert.doesNotMatch(describeBottle(f).text, /\bblend\b/, f.name);
+  // How far it carries and how long it lasts, only where the votes are clear.
+  assert.match(describeBottle(brun).text, /Carries a long way and lasts for hours\./);
+  assert.match(describeBottle(named('Jake')).text, /Stays close to the skin and fades early\./);
+  assert.doesNotMatch(describeBottle(named('Liam')).text, /Carries|Stays close|Fades|Lasts/);
+  // His own skin's word wins over the crowd's.
+  const onHim = describeBottle({ ...brun, personal: { rating: null, longevity: -1, sillage: 0 } });
+  assert.match(onHim.text, /Carries a long way, though it fades faster on you\./);
+  assert.equal(describeBottle({ ...named('Liam'), personal: { rating: 4, longevity: 1, sillage: 1 } }).carries, 'Projects more on you and lasts longer on you.');
+});
+
+test('a bottle with few notes, or none, still reads', () => {
+  // Notes too generic to name ("Woods", "Citrus"): its families as nouns.
+  assert.match(describeBottle(named('Jake')).smell, /^Fresh and woody\. Leads with woods and citrus/);
+  // Entered by hand: accords only, so no opening or drydown.
+  const plain = { id: 'my:1', name: 'Plain', brand: '', accords: { woody: 100, citrus: 60, vanilla: 40 }, notes: {}, season: { winter: 0.25, spring: 0.25, summer: 0.25, fall: 0.25 }, dayNight: { day: 0.5, night: 0.5 } };
+  const said = describeBottle(plain);
+  assert.match(said.smell, /^Woody.*\. Leads with woods and citrus/);
+  assert.equal(said.wear.text, '');
+  assert.deepEqual(bottleFacts(said).map(([label]) => label), ['Smells', 'For']);
+  assert.match(said.for.text, /\.$/);
+  // No accords and no notes: nothing to smell, and it says so by saying nothing.
+  assert.equal(describeBottle({ ...plain, id: 'my:2', name: 'Blank', accords: {} }).smell, '');
+});
+
+test('a note keeps the places and names in it when a sentence says it', () => {
+  assert.equal(sayNote('Calabrian Bergamot'), 'Calabrian bergamot');
+  assert.equal(sayNote('MADAGASCAR VANILLA'), 'Madagascar vanilla');
+  assert.equal(sayNote('Earl Grey Tea'), 'Earl Grey tea');
+  assert.equal(sayNote('Iso E Super'), 'Iso E Super');
+  assert.equal(sayNote('Tonka  Bean'), 'tonka bean');
+  assert.match(describeBottle(named('Sauvage')).smell, /Calabrian bergamot/);
+  assert.match(describeBottle(named('Infini Rose')).text, /Turkish rose.*Madagascar vanilla/);
+  // A pair's reasons say them the same way.
+  const rose = { ...named('Infini Rose') }, twin = { ...named('Infini Rose'), id: 'twin', name: 'Twin' };
+  const shared = layerPair(rose, twin).reasons.map(r => r.text).join(' | ');
+  assert.doesNotMatch(shared, /turkish|madagascar/);
+});
+
+test('every bottle in the wardrobe, the catalog and the pool reads clean, and the pool isn\'t all faders', async () => {
+  const file = async path => readFileSync(new URL(`../data/fragrantica/${path}`, import.meta.url), 'utf8');
+  const pool = await loadPool(file);
+  const sample = Array.from({ length: pool.count }, (_, i) => i).filter(i => i % 3 === 0).map(i => fromPool(pool, i));
+  const said = { 'Fades early': 0, 'Lasts for hours': 0, 'Carries a long way': 0, 'Stays close to the skin': 0 };
+  let everyday = 0;
+  for (const f of [...wardrobe, ...catalog, ...load('originals'), ...sample]) {
+    for (const occasion of [null, 'office']) {
+      const d = describeBottle(f, { occasion });
+      for (const text of [d.smell, d.wear.text, d.carries, d.for.text]) {
+        assert.doesNotMatch(text, BAD_WORDS, `${f.name}: ${text}`);
+        if (text) assert.match(text, /^[A-Z0-9#“"'(¡].*\.$/s, `${f.name}: ${text}`);
+      }
+      assert.ok(d.for.text, f.name);
+      assert.doesNotMatch(d.text, /\(|\)/, `${f.name}: ${d.text}`);
+    }
+    const d = describeBottle(f);
+    if (sample.includes(f)) {
+      for (const phrase of [d.loud, d.lasts]) if (phrase) said[phrase]++;
+      if (d.for.strength === 'everyday') everyday++;
+    }
+  }
+  // The pool's Fragrantica votes read low for longevity (half of it under the
+  // middle by a third of a level), so the words keep to its ends.
+  const share = phrase => said[phrase] / sample.length;
+  assert.ok(share('Fades early') > 0.05 && share('Fades early') < 0.15, `fades ${share('Fades early')}`);
+  assert.ok(share('Lasts for hours') > 0.05 && share('Lasts for hours') < 0.15, `lasts ${share('Lasts for hours')}`);
+  assert.ok(share('Stays close to the skin') > 0.08 && share('Stays close to the skin') < 0.2, `close ${share('Stays close to the skin')}`);
+  assert.ok(share('Carries a long way') > 0.1 && share('Carries a long way') < 0.25, `carries ${share('Carries a long way')}`);
+  assert.ok(everyday / sample.length < 0.35, `${everyday} of ${sample.length} are made for nothing`);
+});
+
+test('a suggestion\'s card and its page say the same thing: the pool\'s row and the whole record read alike', async () => {
+  const file = async path => readFileSync(new URL(`../data/fragrantica/${path}`, import.meta.url), 'utf8');
+  const pool = await loadPool(file);
+  const rows = Object.assign({}, ...Array.from({ length: 16 }, (_, n) => JSON.parse(readFileSync(new URL(`../data/fragrantica/r/${n}.json`, import.meta.url), 'utf8'))));
+  let n = 0, same = 0, feel = 0, leads = 0;
+  for (let i = 0; i < pool.count; i++) {
+    const id = pool.cols.id[i];
+    if (id % 512 >= 16) continue;
+    const card = smellOf(fromPool(pool, i)), page = smellOf(fromFragrantica(id, rows[id]));
+    n++;
+    if (card.smell === page.smell) same++;
+    if (card.feel.join() === page.feel.join()) feel++;
+    if (card.leads.join() === page.leads.join()) leads++;
+  }
+  assert.ok(n > 250, `${n} bottles`);
+  // The feel goes by the accords, which both carry whole; the notes by the
+  // eight most voted, which the pool keeps (read off every note of the
+  // pyramid they agreed on 61% of bottles).
+  assert.equal(feel, n);
+  assert.ok(leads / n > 0.98, `leads ${leads} of ${n}`);
+  assert.ok(same / n > 0.97, `${same} of ${n} the same`);
+  assert.equal(scentWords(cream), 'sweet and warm');
+  assert.equal(scentWords({ id: 'x', name: 'Blank', accords: {} }), '');
+});
+
+test('a bottle\'s description travels as plain data', () => {
+  const json = wordsJSON(describeBottle(brun, { occasion: 'date' }));
+  assert.deepEqual(JSON.parse(JSON.stringify(json)), json);
+  assert.deepEqual(Object.keys(json), ['feel', 'smell', 'wear', 'carries', 'for', 'text']);
+  assert.equal(json.for.occasions.length, OCCASIONS.length);
+  assert.ok(json.for.best.every(f => f.id && f.label && f.fit <= 1));
+  assert.match(json.for.text, /^Made for a date/);
 });

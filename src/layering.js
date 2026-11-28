@@ -453,6 +453,11 @@ const COMMON_NOTE_MIN = 4;
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const family = name => FAMILY_ALIAS[name] ?? name;
 const cleanNote = n => String(n).toLowerCase().replace(/\s+/g, ' ').trim();
+// A note goes into a sentence in lower case ("shared vanilla"), all but the
+// places and names in it: "Calabrian bergamot", "Earl Grey tea", "Iso E Super".
+const PROPER = /\b(african|amalfi|atlas|australian|brazilian|bulgarian|calabrian|californian|cambodian|canadian|casablanca|ceylon|chinese|damask|egyptian|french|grasse|guatemalan|haitian|himalayan|indian|indonesian|italian|japanese|java|laotian|madagascar|mexican|moroccan|mysore|nigerian|peru|peruvian|russian|siam|sichuan|sicilian|spanish|tahitian|taif|texas|thailand|tunisian|turkish|tuscan|virginia|virginian|granny smith|earl grey|iso e super)\b/g;
+/** A note's name as a sentence says it: lower case, its places and names kept ("Turkish rose"). */
+export const sayNote = note => cleanNote(note).replace(PROPER, words => words.replace(/\b[a-z]/g, c => c.toUpperCase()));
 
 // [[family, share]] for a note, shares summing to 1; empty when no family fits.
 export function noteFamilies(note) {
@@ -507,12 +512,16 @@ export function layerProfile(frag) {
   // Named notes before generic ones ("sandalwood" over "woody notes"), then heart and base.
   const rank = x => x.w - (GENERIC_NOTE.test(x.note) ? 1 : 0);
   for (const list of Object.values(notesBy)) list.sort((a, b) => rank(b) - rank(a));
-  return { profile, notesBy, noteWeight, faint };
+  // The accords' families alone, as shares: what a bottle reads as whichever
+  // of its notes a record carries (a pool row keeps 8, its page's every one).
+  const byAccord = {};
+  for (const [f, s] of Object.entries(acc)) byAccord[f] = s / accTotal;
+  return { profile, byAccord, notesBy, noteWeight, faint };
 }
 
 // Each bottle's profile, with what every pairing reads off it (and
 // src/blend.js, which puts a pair into words): layerProfile's { profile,
-// notesBy, noteWeight, faint }, its `entries`, the few families it `leans`
+// byAccord, notesBy, noteWeight, faint }, its `entries`, the few families it `leans`
 // toward, its `sweet` share, its steadied `season` shares and `night` share,
 // and how much of a `skin` scent it is. Kept per record.
 const profiles = new WeakMap();
@@ -542,7 +551,7 @@ const cosine = (p, q) => {
 };
 
 // A note from the bottle for this family, else the family as a noun ("airy notes").
-const nameFor = (side, f) => side.notesBy[f]?.[0]?.note ?? accordNoun(f);
+const nameFor = (side, f) => (side.notesBy[f]?.[0] ? sayNote(side.notesBy[f][0].note) : accordNoun(f));
 const isPlural = noun => /(notes|[^sui]s)$/.test(noun);
 // "grounds" -> "ground", "dries out" -> "dry out", for plural subjects.
 const pluralVerb = phrase => phrase.replace(/^(\w+?)(ies|s)\b/, (m, stem, end) => (end === 'ies' ? `${stem}y` : stem));
@@ -689,7 +698,7 @@ export function layerPair(frag, other, conditions = null, { common = null } = {}
   const say = (kind, text, tone = 'good') => reasons.push({ text, tone, kind });
   if (community) say('votes', community.via ? `Parfumo voters layer ${community.via[0]} with ${community.via[1]}` : 'Parfumo voters layer these two');
   if (sharedNotes.length) {
-    const named = sharedNotes.slice(0, 2).join(' and ');
+    const named = sharedNotes.slice(0, 2).map(sayNote).join(' and ');
     say('bridge', `Shared ${named} ${sharedNotes.length === 1 ? 'ties' : 'tie'} them together`);
   } else if (bridge >= 0.15 && !tooAlike) {
     // The family both lean toward most, if they share one.

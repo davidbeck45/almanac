@@ -720,6 +720,8 @@
 .bcard-tags { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
 .bcard-why { display: grid; gap: var(--s-1); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .bcard-why .link-btn { color: var(--text-primary); font-weight: 500; }
+/* What the bottle smells like leads a card's lines, a shade brighter than why it's here. */
+.bcard-smell { color: var(--text-primary); }
 .bcard-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: auto; }
 .bcard-actions .btn.tertiary { margin-left: auto; }
 

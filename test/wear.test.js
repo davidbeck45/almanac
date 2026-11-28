@@ -212,7 +212,9 @@ test('the packing list says what to pack and what to wear each day', () => {
   const text = trip.packingText(packed, saved);
   const lines = text.split('\n');
   assert.equal(lines[0], `Packing for ${EVIL}, ${trip.datesText(saved.fromISO, saved.toISO)}`);
-  for (const b of packed.bottles) assert.ok(text.includes(`${b.record.name} (${b.record.brand}): `), b.record.name);
+  // Each bottle's line says its feel after its brand, to tell the decants apart by.
+  for (const b of packed.bottles) assert.match(text, new RegExp(`^${b.record.name.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&')} \\(${b.record.brand.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&')}(, [a-z ,]+)?\\): `, 'm'), b.record.name);
+  assert.match(text, /\(.*, (sweet|warm|fresh|woody|spicy|bright|floral|fruity|dark|musky|powdery|creamy|green|aromatic)[a-z ,]*\): /, 'a feel is said');
   // …and how much of each to decant: "…: every day; decant 5 ml, about 30 sprays".
   for (const b of packed.bottles) assert.match(lines.find(l => l.startsWith(`${b.record.name} (`)), /; (decant \d+ ml, about \d+ sprays?|take the bottle: about \d+ sprays?)$/, b.record.name);
   assert.equal(lines.filter(l => /^\w{3}, \w{3} \d+: /.test(l)).length, new Set(tripWindows.map(w => w.dateISO)).size, 'a line a day');
@@ -1846,6 +1848,33 @@ test('the Week’s Plan sheet has a choice for every window it shows, and none f
   assert.match(html, /<p class="wkp-said" role="status" id="week-plan-live"><\/p>/, 'the status line is drawn empty, so what a choice did is announced');
   // A day whose windows are both over isn't listed (11:30 pm).
   assert.deepEqual(wear.weekPlanRows([{ dateISO: '2026-11-09', name: 'Monday', isToday: true, day: null, night: null }, days[1]], planned).map(r => r.dateISO), ['2026-11-10']);
+});
+
+test('an occasion’s picks lead to the pairs that suit it', () => {
+  const html = wear.occasionLayerHTML(occasionById('date'));
+  assert.match(html, /^<p class="occ-layer"><a class="link-btn" href="#\/wear\/layer\?for=date" data-focus="occ-layer">Or layer two for a date<svg/);
+  assert.match(wear.occasionLayerHTML(occasionById('office')), /href="#\/wear\/layer\?for=office"[^>]*>Or layer two for the office</);
+});
+
+test('the Plan sheet lists the plans made further out than the Week shows, each with Clear', () => {
+  const rows = [{ dateISO: '2026-11-09', name: 'Monday', isToday: true, day: '', night: '' }, { dateISO: '2026-11-15', name: 'Sunday', day: '', night: 'date' }];
+  const events = [
+    { dateISO: '2026-12-12', slot: 'night', occasion: 'formal' },
+    { dateISO: '2026-11-15', slot: 'night', occasion: 'date' },
+    { dateISO: '2026-11-21', slot: 'night', occasion: 'nightout' },
+    { dateISO: '2026-11-21', slot: 'day', occasion: 'office' },
+    { dateISO: '2026-11-30', slot: 'day', occasion: 'gone' },
+  ];
+  const later = wear.laterPlans(events, rows);
+  assert.deepEqual(later.map(e => `${e.dateISO} ${e.slot} ${e.occasion.id}`), ['2026-11-21 day office', '2026-11-21 night nightout', '2026-12-12 night formal'], 'soonest first, the day before its night; the Week’s own and an occasion it doesn’t know left out');
+  const html = wear.weekPlanSheetHTML(rows, { later });
+  assert.match(html, /<p class="list-title" id="week-later-title">Later<\/p>\s*<ul class="wkp-later" aria-labelledby="week-later-title">/);
+  assert.equal(html.match(/data-action="week-plan-clear"/g).length, 3);
+  assert.match(html, /<b>Sat, Dec 12<\/b><small>Formal · night<\/small><\/span>\s*<button class="btn tertiary compact" data-action="week-plan-clear" data-date="2026-12-12" data-slot="night">Clear<span class="visually-hidden">: formal wear on the night of Dec 12<\/span><\/button>/);
+  assert.match(html, /<b>Sat, Nov 21<\/b><small>Office · day<\/small>/);
+  // With none, the sheet is as it was.
+  assert.doesNotMatch(wear.weekPlanSheetHTML(rows), /Later|week-plan-clear/);
+  assert.deepEqual(wear.laterPlans(events, []).length, 4, 'before the Week has rows, every plan is further out');
 });
 
 test('a choice in the Plan sheet says what it did, in the plan’s own words', () => {

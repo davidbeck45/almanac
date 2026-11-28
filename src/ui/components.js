@@ -327,7 +327,7 @@ export function bottleCardSkeletonHTML(count = 1) {
   const card = `<div class="bcard sk-bcard" aria-hidden="true">
       <div class="bcard-open"><span class="sk bcard-photo"></span><span class="bcard-title"><span class="sk sk-line w70"></span><span class="sk sk-line w40"></span><span class="sk sk-line w30"></span></span></div>
       <div class="bcard-tags"><span class="sk sk-tag"></span><span class="sk sk-tag"></span></div>
-      <div class="bcard-why"><span class="sk sk-line"></span><span class="sk sk-line w70"></span></div>
+      <div class="bcard-why"><span class="sk sk-line"></span><span class="sk sk-line"></span><span class="sk sk-line w70"></span></div>
       <div class="bcard-actions"><span class="sk sk-btn"></span><span class="sk sk-btn"></span></div>
     </div>`;
   return card.repeat(count);

@@ -6,13 +6,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { SECTIONS, bottlePageHTML, bottleModel, pooled, sectionsFor, linkId, likedStyleIds, likedTaste, shelfOf, weekFactHTML } from '../src/views/bottle.js';
+import { SECTIONS, bottlePageHTML, bottleModel, pooled, sectionsFor, linkId, likedStyleIds, likedTaste, shelfOf, weekFactHTML, bottleShare, actions as bottleActions } from '../src/views/bottle.js';
 import { state, computeToday, computeWeek, nowSlot, keepBottles } from '../src/app/state.js';
 import '../src/views/sections.js';
 import { buyCheckHTML, checkable, fillGroups } from '../src/views/bottle-check.js';
 import { sprayHTML, figureSVG, sprayCount } from '../src/views/bottle-spray.js';
 import { skinHTML, moveText, ratedText, listLabel, ordinal, sprayText } from '../src/views/bottle-skin.js';
 import { stylesHTML } from '../src/views/bottle-styles.js';
+import { wordsHTML } from '../src/views/bottle-words.js';
 import { dupesHTML } from '../src/views/bottle-dupes.js';
 import { crowdHTML, riskLine, wholePercents } from '../src/views/bottle-crowd.js';
 import { reviewsHTML } from '../src/views/bottle-reviews.js';
@@ -81,14 +82,15 @@ const stranger = {
 test('the sections take their slots in the page', () => {
   const order = Object.fromEntries(SECTIONS.map(s => [s.id, s.order]));
   assert.deepEqual(
-    { check: order.check, spray: order.spray, skin: order.skin, styles: order.styles, dupes: order.dupes, crowd: order.crowd, reviews: order.reviews },
-    { check: 170, spray: 250, skin: 260, styles: 350, dupes: 450, crowd: 470, reviews: 550 },
+    { check: order.check, spray: order.spray, skin: order.skin, words: order.words, styles: order.styles, dupes: order.dupes, crowd: order.crowd, reviews: order.reviews },
+    { check: 170, spray: 250, skin: 260, words: 340, styles: 350, dupes: 450, crowd: 470, reviews: 550 },
   );
   const orders = SECTIONS.map(s => s.order);
   assert.deepEqual(orders, [...orders].sort((a, b) => a - b));
   // Shopping for a bottle, what it smells like comes before how to wear it.
   const shop = sectionsFor({ owned: false, inMine: false }).map(s => s.id);
   const at = id => shop.indexOf(id);
+  assert.ok(at('check') < at('words') && at('words') < at('why'), 'a bottle to buy says what it is in words right under its check');
   assert.ok(at('check') < at('accords') && at('accords') < at('notes') && at('notes') < at('dupes') && at('dupes') < at('crowd') && at('reviews') < at('spray') && at('spray') < at('layering'), shop.join(' '));
   assert.deepEqual(sectionsFor({ owned: true }).map(s => s.id), SECTIONS.map(s => s.id), 'a bottle you own keeps the slots');
 });
@@ -554,6 +556,49 @@ test('styles link to Discover, and a quiet bottle is Intimate, which wears close
 // From 1100px the page docks beside any other, in one document: an id a
 // section shares with a view names the wrong thing (Insights' "Your styles"
 // named the section "Its style" labels) and sends refocus-by-id astray.
+test('in a few words: what the bottle smells like, how it wears and what it’s for', () => {
+  const cream = wordsHTML(modelOf(byName('Cream Velvet')));
+  assert.match(cream, /aria-labelledby="bp-words-title">\s*<h3 id="bp-words-title">In a few words<\/h3>/);
+  assert.deepEqual([...cream.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]), ['Smells', 'Wears', 'For']);
+  assert.match(cream, /<dd>Sweet and warm\. Leads with vanilla and caramel, backed by butter and honey\.<\/dd>/);
+  assert.match(cream, /<dd>Made for a night in or a date, at its best in fall and winter\.<\/dd>/);
+  // From a list ranked for an occasion, it leads with how it does there.
+  const office = wordsHTML(modelOf(byName('Cream Velvet'), { occasion: occasionById('office') }));
+  assert.match(office, /In a few words <span class="h3-aside">for the office<\/span>/);
+  assert.match(office, /<dd>Not one for the office\. Better for a night in or a date/);
+  // No accords, nothing to say; a name never gets into it unescaped.
+  assert.equal(wordsHTML(modelOf({ ...evil, accords: {} })), '');
+  clean(wordsHTML(modelOf(evil)), 'in a few words');
+  assert.doesNotMatch(cream, /\d\s?°/);
+  // It's on both pages: above the styles on a bottle you own.
+  const page = bottlePageHTML(modelOf(byName('Cream Velvet')));
+  assert.ok(page.indexOf('bp-words-title') > 0 && page.indexOf('bp-words-title') < page.indexOf('bp-styles-title'));
+});
+
+test('a bottle is shared as its page’s link with what it smells like and is for', () => {
+  const base = 'https://example.test/almanac/';
+  const cream = bottleShare(byName('Cream Velvet'), base);
+  assert.deepEqual(cream, {
+    title: 'Cream Velvet',
+    text: 'Cream Velvet by Khadlaj Perfumes. Sweet and warm. Leads with vanilla and caramel, backed by butter and honey. Made for a night in or a date, at its best in fall and winter.',
+    url: `${base}#/bottle/102358`,
+  });
+  assert.deepEqual(parseRoute(cream.url.slice(base.length), {}), { dest: 'bottle', pane: null, arg: '102358', query: {} }, 'the link is the page’s route');
+  assert.doesNotMatch(cream.text, /\d\s?°/);
+  // A hand-entered bottle travels whole in its link, as in a list's share link.
+  const mine = customRecord({ name: 'Attic Find', brand: '', accords: ['woody', 'amber'] });
+  const sent = bottleShare(mine, base);
+  assert.ok(sent.url.startsWith(`${base}#/bottle/my:`) && sent.url.includes('~'), sent.url);
+  assert.match(sent.text, /^Attic Find\. Woody/);
+  // With nothing to read, the name alone.
+  assert.equal(bottleShare({ id: '7', name: 'Blank', brand: 'Nobody', accords: {} }, base).text, 'Blank by Nobody.');
+  // The page offers it for any bottle, and something handles the tap.
+  const page = bottlePageHTML(modelOf(byName('Cream Velvet')));
+  assert.match(page, /<button class="btn secondary" data-action="bp-share" data-id="102358">.*<span>Share<\/span><span class="visually-hidden">: Cream Velvet<\/span><\/button>/s);
+  assert.equal(typeof bottleActions['bp-share'], 'function');
+  assert.match(bottlePageHTML(modelOf(stranger, { owned: false, active: false, entry: null, solo: true })), /data-action="bp-share" data-id="9828"/);
+});
+
 test('the bottle page’s ids are its own: no view, sheet or shell part uses one', () => {
   const root = new URL('../', import.meta.url);
   const walk = dir => readdirSync(new URL(dir, root), { withFileTypes: true })
@@ -735,10 +780,24 @@ test('the compare page renders clean: heads, rows, the verdict, missing and load
     now: { win: wx.night, entries: new Map(both.map(e => [e.fragrance.id, e])) },
     occ: { win: wx.night, occasion: occ, entries: new Map(both.map(e => [e.fragrance.id, e])) },
     tonight: { win: wx.night, ranked: both },
-    pairs: [{ a: f1, b: f2, text: `${EVIL} and ${EVIL}: close by their accords and notes.`, sim: 0.7, kind: 'alike' }],
+    pairs: [{ a: f1, b: f2, text: `${EVIL} and ${EVIL}: close by their accords and notes.`, sim: 0.7, kind: 'alike', layered: { word: 'Worth trying', score: 0.624, smell: `Sweet and warm. ${EVIL} leads with vanilla.`, hash: '#/wear/layer?pair=1,2' } }],
     about: f => f.about ?? null,
   };
   const html = clean(compareHTML(m), 'compare');
+  // Two of the ranked list say how they'd layer, with the way into the Layer pane.
+  assert.match(html, /<li><span class="cmp-sim">Layered<\/span><span>Worth trying, 62%\. Sweet and warm\. .* leads with vanilla\. <a class="link-btn" href="#\/wear\/layer\?pair=1,2" data-focus="cmp-layer-0">See the pair<\/a><\/span><\/li>/);
+  assert.doesNotMatch(compareHTML({ ...m, pairs: [{ ...m.pairs[0], layered: null }] }), /Layered/);
+  // Each bottle in words: its feel, then the notes it leads with.
+  const words = html.split('id="cmp-words"')[1].split('</section>')[0];
+  assert.match(words, />In words<\/h2>/);
+  assert.equal((words.match(/<span class="cmp-why">Leads with [^<]+\.<\/span>/g) ?? []).length, 2, 'the two bottles that loaded');
+  assert.match(words, /<span>Spicy, aromatic and fresh<\/span><span class="cmp-why">Leads with ambroxan and Calabrian bergamot, backed by pepper and lavender\.<\/span>/);
+  // And what each is for, as its page says it.
+  const madeFor = html.split('id="cmp-for"')[1].split('</section>')[0];
+  assert.match(madeFor, />Made for<\/h2>/);
+  assert.equal((madeFor.match(/<span class="cmp-why">[A-Z][^<]+\.<\/span>/g) ?? []).length, 2);
+  assert.match(madeFor, /<span class="cmp-why">Made for the office or formal wear\.<\/span>/, 'Sauvage');
+  assert.doesNotMatch(madeFor, /\d\s?°/);
   assert.match(html, /style="--n:3"/);
   assert.equal((html.match(/class="cmp-head"/g) ?? []).length, 3);
   assert.match(html, /Not in the library/);
@@ -873,6 +932,14 @@ test('compare ranks with your stars, and reads Now’s entries for bottles in it
     assert.equal(slot, 'day', 'the fixture’s Now is the day window');
     assert.equal(m.tonight.entries.get(a.id), state.contexts.night.entries.get(a.id), 'tonight’s % as Now’s night list has it');
     const page = compareHTML(m);
+    // The two in the ranked list get a layered verdict, as Wear › Layer's Try any two gives it; a bottle not owned gets none.
+    const [owned2, ...withStranger] = m.pairs;
+    assert.deepEqual([owned2.a.id, owned2.b.id], [a.id, b.id]);
+    assert.match(owned2.layered.word, /^(A natural pair|Worth trying|A stretch|Not a natural pair|Too alike to add much|Not for this weather)$/);
+    assert.equal(owned2.layered.hash, `#/wear/layer?pair=${a.id},${b.id}`);
+    assert.ok(owned2.layered.smell.endsWith('.') && owned2.layered.score >= 0 && owned2.layered.score <= 1);
+    assert.ok(withStranger.every(p => p.layered === null), 'no verdict with a bottle outside the list');
+    assert.match(page, new RegExp(`<span class="cmp-sim">Layered</span><span>${owned2.layered.word}, \\d+%: `));
     assert.match(page, /id="cmp-tonight">Match tonight</);
     const tonightPct = `${matchPct(m.tonight.entries.get(a.id))}%`;
     assert.ok(page.split('id="cmp-tonight"')[1].split('</section>')[0].includes(tonightPct), 'the verdict’s numbers show in a row');

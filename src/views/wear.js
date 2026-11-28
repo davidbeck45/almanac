@@ -510,8 +510,22 @@ export function weekPlanRows(days, planned) {
     .map(d => ({ dateISO: d.dateISO, name: d.name, isToday: !!d.isToday, day: at(d, 'day'), night: at(d, 'night') }));
 }
 
-/** "Plan the week": a choice per day and night. `said`: what the last choice did. */
-export function weekPlanSheetHTML(rows, { said = '' } = {}) {
+/**
+ * The plans made for dates past the Week's last day (from Occasion's "When
+ * and where?", or a plan link), soonest first: [{ dateISO, slot, occasion }],
+ * `occasion` the occasion itself. The sheet lists them under Later, each
+ * with Clear: before, a plan further out showed nowhere but on its own date
+ * in the Occasion pane.
+ */
+export function laterPlans(events, rows) {
+  const last = rows.at(-1)?.dateISO ?? '';
+  return events.filter(e => e.dateISO > last && occasionById(e.occasion))
+    .map(e => ({ dateISO: e.dateISO, slot: e.slot, occasion: occasionById(e.occasion) }))
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.slot === 'day' ? -1 : 1) - (b.slot === 'day' ? -1 : 1));
+}
+
+/** "Plan the week": a choice per day and night, then the plans further out (`later`: laterPlans'). `said`: what the last choice did. */
+export function weekPlanSheetHTML(rows, { said = '', later = [] } = {}) {
   const choice = (r, slot) => {
     const now = r[slot];
     if (now === null) return '<span class="wkp-over">Over</span>';
@@ -531,6 +545,11 @@ export function weekPlanSheetHTML(rows, { said = '' } = {}) {
       ${list}
     </div>
     <p class="wkp-said" role="status" id="week-plan-live">${esc(said)}</p>
+    ${later.length ? `<p class="list-title" id="week-later-title">Later</p>
+    <ul class="wkp-later" aria-labelledby="week-later-title">${later.map(e => `<li>
+      <span class="wkp-when"><b>${esc(`${weekdayShort(e.dateISO)}, ${shortDate(e.dateISO)}`)}</b><small>${esc(`${e.occasion.label} · ${e.slot === 'night' ? 'night' : 'day'}`)}</small></span>
+      <button class="btn tertiary compact" data-action="week-plan-clear" data-date="${esc(e.dateISO)}" data-slot="${e.slot}">Clear<span class="visually-hidden">: ${esc(`${e.occasion.phrase} on ${e.slot === 'night' ? 'the night of ' : ''}${shortDate(e.dateISO)}`)}</span></button>
+    </li>`).join('')}</ul>` : ''}
     <p class="muted small">A date further out is planned from Occasion, under “When and where?”.</p>
     <div class="sheet-bar"><button class="btn primary" data-action="close-sheet">Done</button></div>`);
 }
@@ -855,8 +874,12 @@ function occasionPane(app, route) {
       ${slotHeadHTML(win, ev.here ? nowHour() : -1, { id: 'occ-title', thumb: true, title: occasionHeading(route, ev) })}
       ${pickHTML(ranked[0], 'occ', worn, { canWear: canWear(win, when.when.place), full: true, kicker, ties, win, tieWhen: phraseOf(occasion) })}
       ${alsoHTML(ranked, ranked[0], 'occ', worn, `for ${phraseOf(occasion)}`)}
+      ${ev.here && ranked.length > 1 ? occasionLayerHTML(occasion) : ''}
     </section>`;
 }
+
+/** The way from an occasion's picks to the pairs that suit it (Wear › Layer with Dressing for set): today here only, as the pane's pairs are. */
+export const occasionLayerHTML = occasion => `<p class="occ-layer"><a class="link-btn" href="${esc(layer.layerHash({ occasion }))}" data-focus="occ-layer">Or layer two for ${esc(phraseOf(occasion))}${icon.chevron}</a></p>`;
 
 // Keeps the chosen occasion in view in the sideways strip on phones, with a
 // whole tile before it (a tile cut at the edge read as one of its own:
@@ -1045,6 +1068,22 @@ export const actions = {
   'week-plan'(el, app) {
     app.openSheet({ kind: 'week-plan', live: true });
   },
+  // Clear a plan further out than the Week shows, from the sheet's Later
+  // list. Read as stored first, so one another tab cleared or changed since
+  // isn't cleared twice or under another name; the sheet draws again, focus
+  // going to the next plan's Clear, else Done.
+  'week-plan-clear'(el, app) {
+    const { date: dateISO, slot } = el.dataset;
+    state.events = loadEvents();
+    const was = occasionById(eventAt({ dateISO, slot })?.occasion) ?? null;
+    if (was) setEvent(dateISO, slot, null);
+    const said = was ? `No plan for ${eventPhrase({ dateISO, slot, occasion: was }, state.wx?.todayISO ?? todayISO())} any more.` : 'That plan was already cleared.';
+    if (state.sheet?.kind === 'week-plan') state.sheet.said = said;
+    app.render();
+    const sheet = globalThis.document?.getElementById('sheet');
+    (sheet?.querySelector('[data-action="week-plan-clear"]') ?? sheet?.querySelector('.sheet-bar .btn'))?.focus({ preventScroll: true });
+    app.announce(said);
+  },
   'event-clear'(el, app) {
     const { date: dateISO, slot } = el.dataset;
     const win = todaySlots().find(p => p.win.dateISO === dateISO && p.win.slot === slot)?.win;
@@ -1191,7 +1230,11 @@ export const changes = {
 };
 export const sheets = {
   ...pickers.sheets,
-  'week-plan': s => (state.forecast && state.wx ? weekPlanSheetHTML(weekPlanRows(computeWeek(), eventAt), { said: s.said ?? '' }) : null),
+  'week-plan': s => {
+    if (!state.forecast || !state.wx) return null;
+    const rows = weekPlanRows(computeWeek(), eventAt);
+    return weekPlanSheetHTML(rows, { said: s.said ?? '', later: laterPlans(state.events, rows) });
+  },
 };
 
 // Whether a pane holds a form not saved yet (the Trip form): the shell then

@@ -57,6 +57,7 @@ for id in $ids; do node scripts/recommend.mjs --check "id:$id" --json | jq -r '"
 
   Cells are `<use>:<day|night>:<band>`; "cold weather" or winter means the cold and cool bands, "summer" or hot weather the warm and hot ones, by day and by night unless he names one. `plenty` or `covered` means he already has it, and its `text` names the bottle that leads. Say so, then name what is actually short (the `gaps` lines). If he still wants one, `--more-like "<the leader>"` with `--season`/`--slot`, then `--check` each: Covered means it adds nothing he lacks.
 - **Smells like.** `--dupes "X"` lists X's original, cheaper look-alikes and the bottles voters link it with, each with how alike they are and, when X's page has the votes, "N say it smells like it, M not". Find Y there; else run `--dupes "Y"` and look for X. If neither lists the other, voters don't link them: say that, and give the compare page (step 5; ids from `--check "<name>" --json`) for how alike they read.
+- **What it's like to wear.** `--describe "<pick>"` adds how it opens and dries down, how far it carries and the occasions and seasons it's for ("Made for the office or formal wear, at its best in fall"), for any bottle in the dataset; use it when he asks what a pick smells like or what he'd wear it for.
 - **A cheaper one.** For any pick, `--dupes "<pick>"` gives cheaper look-alikes; `--gaps` and `--check` already give a `twin` when voters name one. For a wider net than the votes, `--more-like "<pick>" --min-value 3.8`.
 
 ## 4. Read the output
@@ -77,10 +78,10 @@ Verdicts ignore "Prefer great value". When `value` is under 3.8, say so beside t
 
 Fields worth reading:
 
-- `--gaps`: `gaps[]` (`title`, `status`: gap, then thin, then room to grow; `text`), `strengths[].text`, `coverage[]` per use × day or night × weather band (`status`: plenty, covered, room, thin, gap, off), and `picks[]`: `rating`, `ratingVotes`, `quality.value`, `fills[]` (`title`, `from` → `to`, `beats.name`), `nearest` (closest owned; `via` when it's an owned dupe's original), `twin.text`, `risk`.
+- `--gaps`: `gaps[]` (`title`, `status`: gap, then thin, then room to grow; `text`), `strengths[].text`, `coverage[]` per use × day or night × weather band (`status`: plenty, covered, room, thin, gap, off), and `picks[]`: `rating`, `ratingVotes`, `quality.value`, `fills[]` (`title`, `from` → `to`, `beats.name`), `nearest` (closest owned; `via` when it's an owned dupe's original), `twin.text`, `risk`, `smells`.
 - `--roles`: `bottles[]` grouped by `role` (workhorse, specialist, backup, bench), each with `leadShare` (the share of what he wears it's his best for), `mixShare` (within reach of the best), `leads[]` and `mix[]` (`title`, `weight`, `next.name`), `closest` and `text`; `out[]` lists bottles that cover nothing (rated 2★ or lower, switched off). For "what could I sell", name the bench and the first backups (they're listed least called for first) with each one's `text`, and for "what is X for" its own entry. A role reads fit, not what he enjoys or what a bottle is worth: say so, and never tell him to sell a bottle he loves.
-- `--check`: `verdict`, `reasons[]`, `fills[]`, `overlap` (the owned bottle it's closest to, or with `link` the one voters tie it to; `via` when it's an owned dupe's original), `risk`, `twin`, `value`.
-- `--style`, `--more-like`, `--notes`: `results[]` with `rating`, `votes`, `value`, `styles`, `wearsClose`, `leansOnly` (under `--all`, the chosen styles a pick only leans toward; the text says how many are all of them), `smellsLike` (what a clone copies, with votes), `closestOwned` (`through` an owned dupe's original; `shares`), `risk`, `cheaperTwin`, `why`.
+- `--check`: `verdict`, `reasons[]`, `smells` (what it smells like, a sentence; `Smells:` in the text), `fills[]`, `overlap` (the owned bottle it's closest to, or with `link` the one voters tie it to; `via` when it's an owned dupe's original), `risk`, `twin`, `value`.
+- `--style`, `--more-like`, `--notes`: `results[]` with `rating`, `votes`, `value`, `styles`, `wearsClose`, `leansOnly` (under `--all`, the chosen styles a pick only leans toward; the text says how many are all of them), `smellsLike` (what a clone copies, with votes), `closestOwned` (`through` an owned dupe's original; `shares`), `risk`, `cheaperTwin`, `why`, `smells`.
 - `--dupes`: `original` (`built: true` is the original of a dupe he owns; otherwise "going by the votes"), `cheaper[]` (`why: "notes"`: alike by notes, no votes; `notesDiffer`: voted alike but the notes differ), `siblings[]`, `smellsLikeVotes` [yes, no], `owned`, `mist`.
 - `risk.level`: low, medium (a reason to mention), high (sample first) or unknown (no crowd data yet).
 
@@ -89,7 +90,7 @@ Stderr matters: "matches N bottles (…); using the most voted" (confirm the bra
 ## 5. Reply
 
 - Lead with the answer in one line: the verdict, or the two or three gaps that matter, saying "room to grow" when that's all the report finds ("nothing's missing; the office on cold days has the most room to grow").
-- Then two to four bottles in the tool's order, each with why (what it fills, or the style, from the output) and one caveat: value score, blind-buy risk and its reason, a body mist, "a clone of X" (from `smellsLike`), or few votes.
+- Then two to four bottles in the tool's order, each with what it smells like (the line under it in the text, `smells` in the JSON: "Powdery, floral and woody. Leads with Tuscan iris and sandalwood…"; say it in a few words of your own, from that line only), why (what it fills, or the style, from the output) and one caveat: value score, blind-buy risk and its reason, a body mist, "a clone of X" (from `smellsLike`), or few votes.
 - For a `--check`, relay the verdict and its reasons, then add what the numbers can't know: price, and whether he likes the notes.
 - Name the closest bottle he already owns for each, and when it's Covered or Redundant, say plainly that he has it covered.
 - Lead with value picks and name a cheaper twin when the output has one: David buys clones.

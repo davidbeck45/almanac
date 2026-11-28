@@ -16,7 +16,7 @@
 import { packTrip, withEvents } from '../../pack.js';
 import { rank, daysBetween, isDisliked } from '../../engine.js';
 import { sprayGuide, decantFor } from '../../spray.js';
-import { bagLayers, pairLine } from '../../blend.js';
+import { bagLayers, pairLine, scentWords } from '../../blend.js';
 import { pairingKept, warmPairing } from '../../layering.js';
 import { tripWindows, forecastError, placeClock, placeDate, windowOpen } from '../../weather.js';
 import { OCCASIONS, occasionById } from '../../occasions.js';
@@ -213,7 +213,9 @@ export function packingText(result, trip, { today = '', layers = [] } = {}) {
   const lines = [`Packing for ${trip.place.name}, ${datesText(trip.fromISO, trip.toISO)}`, ''];
   for (const b of result.bottles) {
     const decant = decantOf(b.record, result.plan);
-    lines.push(`${b.record.name} (${b.record.brand}): ${uncap(roleOf(b.record, result.plan))}${decant ? `; ${uncap(decant.text)}` : ''}`);
+    // Its feel in a word or two, to tell the decants apart by ("sweet and warm").
+    const feel = scentWords(b.record);
+    lines.push(`${b.record.name} (${b.record.brand}${feel ? `, ${feel}` : ''}): ${uncap(roleOf(b.record, result.plan))}${decant ? `; ${uncap(decant.text)}` : ''}`);
   }
   // Two of them layered are one more scent from the same bag (bagLayers).
   if (layers.length) lines.push('', 'Layer from the bag:', ...layers.map(pairLine));
@@ -375,7 +377,7 @@ export function tripPackHTML(result, trip, { canShare = false, layers = [] } = {
       ${open('trip-bag-photo', img(f, { lazy: false }), `Details for ${f.name}`)}
       <div class="trip-bag-text">
         <h3 class="trip-bag-name">${open('pick-name-btn', `<span class="clamp">${esc(f.name)}</span>`)}</h3>
-        <p class="brand">${esc(f.brand)}</p>
+        <p class="brand">${esc([f.brand, cap(scentWords(f))].filter(Boolean).join(' · '))}</p>
         <p class="trip-role">${esc(roleOf(f, result.plan))}</p>
         <p class="trip-decant">${decant ? `${icon.spray}<span>${esc(decant.text)}</span>` : ''}</p>
         ${lead ? reasonsList([{ text: lead, tone: 'good' }], 'compact') : ''}

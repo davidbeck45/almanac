@@ -13,6 +13,8 @@
 //   node scripts/recommend.mjs --mix                       (the collection's scent styles, bottle by bottle)
 //   node scripts/recommend.mjs --doubles                   (bottles in the collection that wear as one)
 //   node scripts/recommend.mjs --styles "Prada L'Homme"   (one bottle's style scores; any Fragrantica bottle)
+//   node scripts/recommend.mjs --describe "Liquid Brun" [--occasion office]   (what it smells like, how it wears and what it's for; all for the wardrobe)
+//   node scripts/recommend.mjs --find "vanilla winter"     (the bottles owned that are all of those: an accord, a note, a style, a season, day or night)
 //   node scripts/recommend.mjs --city Miami --date 2026-10-24 [--occasion date]   (any date: forecast, else typical weather)
 //   node scripts/recommend.mjs --pack --city London --from 2026-12-10 --to 2026-12-19 [--max 3] [--events "2026-12-15 night formal"]
 //   node scripts/recommend.mjs --spray "Liquid Brun" [--city X] [--occasion date]   (how many sprays, and where)
@@ -45,8 +47,9 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { rank, planWindows, comfortRange, eventPhrase } from '../src/engine.js';
-import { blendPicks, bestPairs, checkPair, blendJSON, bagLayers, pairLine } from '../src/blend.js';
+import { blendPicks, bestPairs, checkPair, blendJSON, bagLayers, pairLine, describeBottle, bottleFacts, wordsJSON, smellOf } from '../src/blend.js';
 import { OCCASIONS, occasionById, findOccasion } from '../src/occasions.js';
+import { findIn } from '../src/find.js';
 import { parseEventText, planText } from '../src/events.js';
 import { routeHash } from '../src/app/router.js';
 import { DEFAULT_HIDDEN } from '../src/hidden.js';
@@ -91,6 +94,8 @@ const MODES = [
   ['mix', []],
   ['doubles', []],
   ['styles', []],
+  ['describe', ['occasion']],
+  ['find', []],
   ['pack', [...PLACE, 'from', 'to', 'max', 'occasion', 'slot', 'events']],
   ['spray', [...PLACE, 'date', 'slot', 'occasion']],
   ['why', [...PLACE, 'occasion', 'slot', 'date', 'events']],
@@ -339,6 +344,8 @@ async function main() {
         mix: { type: 'boolean', default: false },
         doubles: { type: 'boolean', default: false },
         styles: { type: 'string' },
+        describe: { type: 'string' },
+        find: { type: 'string' },
         date: { type: 'string' },
         pack: { type: 'boolean', default: false },
         from: { type: 'string' },
@@ -718,6 +725,53 @@ async function main() {
     return;
   }
 
+  // The owned bottles that are everything asked ("vanilla winter", "skin
+  // scent", "iris night"): by name, accord, note, style, season or day and
+  // night, as Wardrobe › Owned's filter finds them (findIn). Switched-off
+  // bottles count, and say so.
+  if (args.find) {
+    const found = findIn(wardrobe, args.find);
+    const offNow = f => off.has(f.id);
+    if (args.json) {
+      console.log(JSON.stringify({ query: args.find, count: found.length, of: wardrobe.length, matches: found.map(({ fragrance: f, why }) => ({ name: f.name, brand: f.brand, why, ...(offNow(f) && { switchedOff: true }) })) }, null, 2));
+    } else if (!found.length) {
+      console.log(`None of the ${wardrobe.length} bottles match "${args.find}".`);
+    } else {
+      console.log(`${found.length} of ${wardrobe.length} bottles match "${args.find}":`);
+      for (const { fragrance: f, why } of found) console.log(`  ${f.name} (${f.brand})${why.length ? `: ${why.join(', ')}` : ''}${offNow(f) ? ' · switched off' : ''}`);
+    }
+    return;
+  }
+
+  // A bottle in words: what it smells like, how it wears and what it's for
+  // (describeBottle). The collection first, then the Fragrantica dataset;
+  // `all` for every bottle of the wardrobe.
+  if (args.describe) {
+    const asked = args.occasion ? findOccasion(args.occasion) : null;
+    if (args.occasion && !asked) fail(`Unknown occasion "${args.occasion}". Pick one of: ${OCCASIONS.map(o => `${o.id} (${o.label})`).join(', ')}`);
+    const every = args.describe.trim().toLowerCase() === 'all';
+    let bottles = every ? fragrances : matchBottles(wardrobe, args.describe).slice(0, 1);
+    if (!every && matchBottles(wardrobe, args.describe).length > 1) console.error(`"${args.describe}" matches several bottles; describing ${bottles[0].name}.`);
+    if (!bottles.length && !every) {
+      const { records, byId } = await poolBottles();
+      const f = await datasetBottle(args.describe, records, byId);
+      if (f) bottles = [f];
+    }
+    if (!bottles.length) fail(every ? 'No bottles to describe' : `No bottle matches "${args.describe}"`);
+    const rows = bottles.map(f => ({ f, said: describeBottle(f, { occasion: asked }) }));
+    if (args.json) {
+      const out = rows.map(({ f, said }) => ({ name: f.name, brand: f.brand, source: f.source === 'fragrantica' ? 'dataset' : 'collection', ...(asked && { occasion: asked.id }), ...wordsJSON(said) }));
+      console.log(JSON.stringify(every ? { bottles: out } : out[0], null, 2));
+    } else {
+      rows.forEach(({ f, said }, i) => {
+        if (i) console.log('');
+        console.log(`${f.name} (${f.brand})${f.source === 'fragrantica' ? ', from the Fragrantica dataset' : ''}${asked ? ` · for ${asked.phrase}` : ''}`);
+        for (const [label, text] of bottleFacts(said)) console.log(`  ${label.padEnd(6)}  ${text}`);
+      });
+    }
+    return;
+  }
+
   // One bottle's style scores: the collection first, then the Fragrantica dataset.
   if (args.styles) {
     let [f] = matchBottles(wardrobe, args.styles);
@@ -952,13 +1006,16 @@ async function main() {
       // Its fills as the plain data has them, rounded as --gaps' and the app's
       // are, so one fill reads the same percentage everywhere.
       const plain = checkJSON(record, check);
+      // What it smells like, so the verdict comes with what the bottle is.
+      const smells = Object.keys(record.accords ?? {}).length ? smellOf(record).smell : '';
       if (args.json) {
-        console.log(JSON.stringify({ climate: where, preferValue: ctx.preferValue, liked, ...plain }, null, 2));
+        console.log(JSON.stringify({ climate: where, preferValue: ctx.preferValue, liked, ...plain, smells }, null, 2));
         return;
       }
       console.log([byLine(record), stars(record), check.value != null && `value ${check.value.toFixed(1)}`].filter(Boolean).join(' · '));
       console.log(`${check.verdict}`);
       for (const r of check.reasons) console.log(`  ${r}`);
+      if (smells) console.log(`Smells: ${smells}`);
       if (plain.fills.length) console.log(`Fills:\n${plain.fills.slice(0, 5).map(f => `  ${fillLine(f)}`).join('\n')}`);
       // The owned bottle it's nearest, or the one voters link it to (`link`).
       if (check.overlap) {
@@ -978,7 +1035,7 @@ async function main() {
     if (k < 1) fail('--top takes 1 or more for --gaps');
     const report = gapReport(ctx, { k });
     if (args.json) {
-      const picks = report.picks.map(({ record, ...p }) => ({ ...p, fills: p.fills.filter(f => f.matters) }));
+      const picks = report.picks.map(({ record, ...p }) => ({ ...p, smells: smellOf(record).smell, fills: p.fills.filter(f => f.matters) }));
       // `climate` names the place, as in --check; the report's own is each slot × band's share.
       const { climate: bands, ...rest } = report;
       console.log(JSON.stringify({ climate: where, bands, bottles: fragrances.length, ...rest, picks }, null, 2));
@@ -998,6 +1055,7 @@ async function main() {
     report.picks.forEach((p, i) => {
       const facts = [stars(p), p.quality.value != null && `value ${p.quality.value.toFixed(1)}`, `${p.risk.level} risk`].filter(Boolean);
       console.log(`  ${i + 1}. ${byLine(p)} · ${facts.join(' · ')}`);
+      console.log(`     ${smellOf(p.record).smell}`);
       for (const f of p.fills.filter(f => f.matters).slice(0, 4)) console.log(`     ${fillLine(f)}`);
       const near = p.nearest;
       if (p.dupe) console.log(`     ${p.dupe}.`);
@@ -1035,6 +1093,8 @@ async function main() {
     inspiredBy: inspiredBy(pick.fragrance),
     score: +pick.score.toFixed(3),
     reasons: pick.reasons.map(sign),
+    // What it smells like, for an answer that says so (describeBottle; --describe has the rest).
+    smells: describeBottle(pick.fragrance).smell,
     runnerUp: runnerUpOf(pick, ranked, ties)?.fragrance.name ?? null,
     ties: ties.map(({ entry, tags }) => ({ name: entry.fragrance.name, brand: entry.fragrance.brand, score: +entry.score.toFixed(3), tags })),
     spray: sprayJSON(sprayGuide(pick.fragrance, win, win.occasion ?? occ)),
@@ -1082,6 +1142,7 @@ async function main() {
     const shown = [pick, ...ranked.filter(r => r !== pick)].slice(0, Math.max(1, top));
     for (const [i, r] of shown.entries()) {
       console.log(`  ${i ? ' ' : '→'} ${r.fragrance.name} (${r.fragrance.brand}${r.fragrance.original ? `, inspired by ${inspiredBy(r.fragrance)}` : ''})${i ? '' : orTies(ties)}: ${r.reasons.map(sign).join('; ')}`);
+      if (!i) console.log(`    Smells: ${describeBottle(r.fragrance).smell}`);
       if (!i) console.log(`    Spray: ${sprayGuide(r.fragrance, win, win.occasion ?? occasion).text}`);
     }
   };
@@ -1304,6 +1365,8 @@ async function discover(args, fragrances, { slot, count, history, hidden }) {
     cheaperTwin: p.twin ? `${p.twin.record.name} (${p.twin.record.brand})` : null,
     twins: (p.alike ?? []).map(named),
     why: whyLine(p),
+    // What it smells like, so a reply can say so (smellOf; --describe has the rest).
+    smells: smellOf(p.record).smell,
   });
   const print = async (title, picks, json) => {
     // What each clone pick copies, with the votes saying so.
@@ -1311,7 +1374,7 @@ async function discover(args, fragrances, { slot, count, history, hidden }) {
     if (args.json) return console.log(JSON.stringify({ ...json, results: picks.map(pickJSON) }, null, 2));
     console.log(title);
     if (!picks.length) console.log('  Nothing in the pool passes. Try fewer filters.');
-    picks.forEach((p, i) => console.log(`${String(i + 1).padStart(2)}. ${line(p.record, p)} · ${whyLine(p)}`));
+    picks.forEach((p, i) => console.log(`${String(i + 1).padStart(2)}. ${line(p.record, p)} · ${whyLine(p)}\n    ${smellOf(p.record).smell}`));
     console.log(`\n${CREDIT}, 9,600 well-voted bottles.`);
   };
 
@@ -1478,6 +1541,8 @@ const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,N
        node scripts/recommend.mjs --mix [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --doubles [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --styles NAME [--json]
+       node scripts/recommend.mjs --describe NAME|all [--occasion ID] [--exclude NAME,NAME] [--demo] [--json]
+       node scripts/recommend.mjs --find "WORD WORD" [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) --date YYYY-MM-DD [--occasion ID] [--slot day|night] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--json]
        node scripts/recommend.mjs --pack (--city NAME | --loc LAT,LON[,NAME]) --from YYYY-MM-DD --to YYYY-MM-DD [--max N] [--occasion ID] [--slot day|night] [--events "DATE [day|night] OCCASION; …"] [--json]
        node scripts/recommend.mjs --spray NAME [--city NAME | --loc LAT,LON[,NAME]] [--date YYYY-MM-DD] [--occasion ID] [--slot day|night] [--json]

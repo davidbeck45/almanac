@@ -25,8 +25,8 @@ export const GUIDE = [
     lead: 'What to put on, now and later.',
     items: [
       { name: 'Now', href: '#/wear/now', text: 'The pick for the day or night ahead, why it suits, how much to spray and where, and the bottles that suit it just as well. Below it, the rest of your wardrobe ranked for the window. Switch between Day and Night at the top.' },
-      { name: 'Week', href: '#/wear/week', text: 'A plan for every day and night of the next week, taking turns so your bottles share the wear. Tap <b>Plan</b> to mark a day or night for a date, the office, formal wear and so on: that window gets the best bottle for it, and the days before leave it be.' },
-      { name: 'Occasion', href: '#/wear/occasion', text: 'Rank your wardrobe for one occasion (office, date night, night out, formal, casual, outdoors, a night in). <b>When and where?</b> ranks it for another date or city, and lets you plan it.' },
+      { name: 'Week', href: '#/wear/week', text: 'A plan for every day and night of the next week, taking turns so your bottles share the wear. Tap <b>Plan</b> to mark a day or night for a date, the office, formal wear and so on: that window gets the best bottle for it, and the days before leave it be. Plans you made for later dates are listed there too, under <b>Later</b>, each with Clear.' },
+      { name: 'Occasion', href: '#/wear/occasion', text: 'Rank your wardrobe for one occasion (office, date night, night out, formal, casual, outdoors, a night in). <b>When and where?</b> ranks it for another date or city, and lets you plan it. Under the picks, <b>Or layer two</b> opens the pairs that suit the occasion.' },
       { name: 'Layer', href: '#/wear/layer', text: 'The best pairs in your wardrobe to wear together, for the weather ahead. Each says what the two smell like layered, what the blend opens on and dries down to, what it’s for, and how much of each to spray, which one first. <b>Dressing for</b> finds the pairs that suit an occasion, and <b>Try any two</b> tells you what two bottles of your choosing would make. <b>Wear this pair</b> logs both, so both get a rest afterwards.' },
       { name: 'Trip', href: '#/wear/trip', text: 'Give a place, dates and any events, and it packs the fewest bottles that cover the trip, with a plan for which to wear when, how much of each to decant, which two of them layer into one more scent, and a packing list to share. While you’re away, Now shows the trip’s day.' },
     ],
@@ -35,9 +35,9 @@ export const GUIDE = [
     id: 'wardrobe', glyph: 'wardrobe', title: 'Wardrobe',
     lead: 'Your bottles, what you wear and what you want.',
     items: [
-      { name: 'Owned', href: '#/wardrobe/owned', text: 'Every bottle you own. Switch one off to leave it out of the picks (it still counts as yours). Sort by brand, by how well each fits now, by when you last wore it, or by your stars.' },
-      { name: 'Wishlist', href: '#/wardrobe/wishlist', text: 'Bottles you’ve hearted with <b>Want</b>, each checked against your wardrobe: Strong fit, Good, Covered, Risky or Redundant. Add a note to remember where you smelled it or the price you’re waiting for.' },
-      { name: 'Worn', href: '#/wardrobe/worn', text: 'Your wear journal: a calendar (tap a day to log a wear you forgot, or to note a compliment one got), your most worn and most complimented bottles, the pairs you’ve worn together, and the ones gathering dust, with when this week each would suit. Export it to keep a backup.' },
+      { name: 'Owned', href: '#/wardrobe/owned', text: 'Every bottle you own. Switch one off to leave it out of the picks (it still counts as yours). Sort by brand, by how well each fits now, by when you last wore it, or by your stars. The filter finds bottles by what they are as well as by name: type <b>vanilla</b>, <b>skin scent</b>, <b>summer</b>, <b>night</b> or <b>office</b>, or several at once (<b>vanilla for a date</b>), and each row says what it was found by.' },
+      { name: 'Wishlist', href: '#/wardrobe/wishlist', text: 'Bottles you’ve hearted with <b>Want</b>, each with what it smells like and a check against your wardrobe: Strong fit, Good, Covered, Risky or Redundant. Add a note to remember where you smelled it or the price you’re waiting for.' },
+      { name: 'Worn', href: '#/wardrobe/worn', text: 'Your wear journal: a calendar (tap a day to log a wear you forgot, or to note a compliment one got), your most worn and most complimented bottles, the pairs you’ve worn together, and the ones gathering dust, with when this week each would suit. <b>Share this summary</b> puts the month, quarter or year into a few sentences to send someone. Export it to keep a backup.' },
       { name: 'Insights', href: '#/wardrobe/insights', text: 'What your wardrobe covers and where it’s thin, as a map of occasions against the weather, what each bottle is for, the styles you own, and bottles that would fill the gaps. Set <b>How you wear</b> so it weighs the occasions you actually dress for.' },
     ],
   },
@@ -46,7 +46,7 @@ export const GUIDE = [
     lead: 'Find new bottles worth trying, from nearly ten thousand well-voted ones.',
     items: [
       { name: 'Search', href: '#/discover', text: 'Type a name, or notes and accords (“iris leather”, “smoky vanilla”) to find bottles that have them.' },
-      { name: 'By style', href: '#/discover', text: 'Pick the styles you like (skin scents, clean, vanilla, oud…) and get more of them that you don’t own. Heart the styles you love on Insights and Discover starts there.' },
+      { name: 'By style', href: '#/discover', text: 'Pick the styles you like (skin scents, clean, vanilla, oud…) and get more of them that you don’t own, each card saying what the bottle smells like and which of yours it’s nearest. Heart the styles you love on Insights and Discover starts there.' },
       { name: 'By bottle', href: '#/discover', text: 'More like the bottles you choose, starting from your most worn. Filters narrow any list by season, day or night, lean, longevity, projection, value and blind-buy safety.' },
     ],
   },
@@ -55,10 +55,12 @@ export const GUIDE = [
     lead: 'Tap any bottle, anywhere, to open it.',
     items: [
       { name: 'Why it ranks here', text: 'How it scores for the window, part by part, and where it stands beside the pick.' },
+      { name: 'In a few words', text: 'What the bottle smells like, what it opens on and dries down to, how far it carries, and the occasions and seasons it’s for. Opened from a list ranked for an occasion, it leads with how the bottle does there.' },
       { name: 'For your own bottles', text: 'Rate it with stars and say whether it lasts or projects more or less on your skin: picks and spray counts follow. Add a note in your own words (where you got it, how it smells to you). Your wears show when you actually reach for it, and <b>Got a compliment</b> there counts one for its latest wear.' },
       { name: 'Notes', text: 'Its top, heart and base notes. Tap one to see what it is, how it smells, how much voters smell it in this bottle and which of your other bottles have it.' },
       { name: 'For one you don’t own', text: 'The buy check, what it smells like (and cheaper twins), what voters say, pros and cons, and how it would do in today’s weather.' },
-      { name: 'Layer and compare', text: '<b>Layer it with</b> suggests three partners from your wardrobe, each with what the blend smells like, how this bottle changes with it, what it’s for and how much of each to spray. <b>Compare</b> sets up to three bottles side by side.' },
+      { name: 'Layer and compare', text: '<b>Layer it with</b> suggests three partners from your wardrobe, each with what the blend smells like, how this bottle changes with it, what it’s for and how much of each to spray. <b>Compare</b> sets up to three bottles side by side, each in words with what it’s made for, and says whether two of yours would layer.' },
+      { name: 'Share', text: '<b>Share</b> sends a bottle to someone: a link that opens its page, with what it smells like and what it’s for as the message.' },
     ],
   },
   {
@@ -83,6 +85,7 @@ export const GUIDE = [
     items: [
       { name: 'Why did the pick change?', text: 'Each day and each night has its own pick (days run 10 to 5, nights 7 to 11), and picks follow the forecast as it updates. Logging a wear also moves that bottle down for about ten days, so the others get a turn.' },
       { name: 'Why does it suggest a bottle I don’t like?', text: 'It only knows what you tell it. Rate the bottle on its page: one you give 1★ or 2★ is passed over unless nothing else fits. To leave a bottle out altogether, switch it off in Wardrobe › Owned.' },
+      { name: 'Where do the words about a bottle come from?', text: 'From what Fragrantica’s voters say of it: the accords they tick, the notes they smell most, and when they wear it. Almanac reads those the same way for every bottle, so nothing is written by hand, and a bottle with few votes gets a plainer line. How far it carries and how long it lasts are said only when the votes are clear.' },
       { name: 'What does “+2 as good” mean?', text: 'Those bottles suit the window just as well as the pick, so choose whichever you feel like. A word beside each says how it differs: fresher, richer, quieter or louder.' },
       { name: 'Why does a bottle say “Saved for…”?', text: 'You planned an occasion later in the week and it’s the best bottle for it, so the days before leave it alone.' },
       { name: 'What is “Not worn in 34 days”?', text: 'A bottle that hasn’t had a turn in a month, and suits the weather nearly as well as the pick, gets one. Nothing gathers dust.' },

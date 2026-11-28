@@ -21,8 +21,9 @@
 import { accordNoun, heaviness } from './accords.js';
 import { steadyShares, performanceLevel, performanceRating, ratingAtLevel, occasionRaw, occasionPart, SEASONS } from './engine.js';
 import { OCCASIONS, occasionById } from './occasions.js';
-import { profileOf, noteFamily, layerPicks } from './layering.js';
+import { profileOf, noteFamily, layerPicks, sayNote } from './layering.js';
 import { sprayGuide } from './spray.js';
+import { weakLongevity } from './candidates.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -183,9 +184,10 @@ function whenWords(record) {
  *   suits, strength: 'made' | 'suits' | 'everyday', avoid: an occasion it's
  *   wrong for that's worth saying (the office), seasons, time, text }.
  * `occasion` (object or id): the one being dressed for, which leads `text`
- * with how the blend does there.
+ * with how the blend does there. `noun`: what an all-rounder is called ("An
+ * everyday blend…"; a bottle on its own is a scent).
  */
-export function blendFor(record, { occasion = null } = {}) {
+export function blendFor(record, { occasion = null, noun = 'blend' } = {}) {
   const fits = occasionFits(record);
   const asked = typeof occasion === 'string' ? occasionById(occasion) : occasion;
   const [top] = fits;
@@ -206,7 +208,7 @@ export function blendFor(record, { occasion = null } = {}) {
     const others = best.filter(f => f.occasion.id !== asked.id);
     if (others.length && fit.part < SUITS) sentences.push([`Better for ${or(others)}`, others]);
   } else {
-    sentences.push([strength === 'made' ? `Made for ${or(best)}` : strength === 'suits' ? `Good for ${or(best)}` : 'An everyday blend, not made for one occasion', best]);
+    sentences.push([strength === 'made' ? `Made for ${or(best)}` : strength === 'suits' ? `Good for ${or(best)}` : `An everyday ${noun}, not made for one occasion`, best]);
   }
   // A day or night lean that goes against every occasion its sentence names
   // says nothing useful ("a night in, at its best by day").
@@ -297,7 +299,7 @@ const GENERIC_NOTE = /notes?$|accord$|^(citruses|citrus|white flowers|flowers|sp
 const tidy = note => note.replace(/\s*\([^)]*\)/g, '').trim();
 function noteFor(side, family) {
   const note = side.notesBy[family]?.find(n => !GENERIC_NOTE.test(n.note) && noteFamily(n.note) === family)?.note;
-  return note ? tidy(note) : null;
+  return note ? tidy(sayNote(note)) : null;
 }
 
 // Base notes before heart before top, among notes voted alike.
@@ -309,7 +311,7 @@ const TIER_ORDER = { base: 0, mid: 1, all: 1, top: 2 };
  * gives its strongest families as nouns ("warm spice").
  */
 function signature(frag, side, n = 2, skip = new Set()) {
-  const ranked = notesOf(frag).map(([tier, name, strength]) => ({ name: tidy(name.toLowerCase()), strength, tier, family: noteFamily(name) }))
+  const ranked = notesOf(frag).map(([tier, name, strength]) => ({ name: tidy(sayNote(name)), strength, tier, family: noteFamily(name) }))
     .filter(x => x.family && !GENERIC_NOTE.test(x.name))
     .sort((x, y) => y.strength - x.strength || TIER_ORDER[x.tier] - TIER_ORDER[y.tier]);
   const out = [], used = new Set(skip);
@@ -338,7 +340,7 @@ function wearOf(first, second, share) {
     const seen = new Set(), all = [];
     for (const [frag, w] of [[first, share], [second, 1 - share]]) {
       for (const [t, name, s] of notesOf(frag)) {
-        const id = tidy(name.toLowerCase());
+        const id = tidy(sayNote(name));
         if (t !== tier || GENERIC_NOTE.test(id) || seen.has(id)) continue;
         seen.add(id);
         all.push({ name: id, w: s * w * weigh(frag), from: frag });
@@ -524,6 +526,141 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
     for: purpose,
     sprays,
     text: [smell, change.text, wearText, purpose.text, loud ? `${loud}.` : '', sprays.text].filter(Boolean).join(' '),
+  };
+}
+
+// ---------- One bottle, in the same words ----------
+
+// A bottle carries a long way or lasts for hours from this level
+// (performanceLevel: the pool's top fifth and tenth), and stays close under
+// CLOSE (its quietest sixth, about what the Intimate style marks). The pool's
+// votes read low (half of it sits under -0.35 for longevity), so "fades
+// early" is weakLongevity's, the bottom tenth. His own skin's word wins.
+const CARRIES = 0.35;
+const CLOSE = 0.7;
+// The notes a bottle leads with, and the ones behind them.
+const LEADS = 2;
+const BACKED = 2;
+
+// The suggestion pool keeps a bottle's 8 strongest notes, a top note counting
+// 0.7 of its votes in the choice, with votes in tenths of the most voted
+// (scripts/decant.py top_notes). A bottle on its own is read the same way
+// from any record, so the pool's row and the whole pyramid name the same notes.
+const STRONGEST = 8;
+const TOP_COUNTS = 0.7;
+
+/**
+ * The notes one bottle is known by, `n` at most, one a family: of its
+ * STRONGEST notes, the most voted in tenths, base before heart before top
+ * among equals, then as listed. One with no notes to name (entered by hand,
+ * or all too generic) gives its strongest families as nouns, as `signature` does.
+ */
+function knownBy(frag, side, n) {
+  const all = notesOf(frag).map(([tier, name, strength], i) => ({ tier, name, strength, i }));
+  const kept = new Set([...all].sort((x, y) => y.strength * (y.tier === 'top' ? TOP_COUNTS : 1) - x.strength * (x.tier === 'top' ? TOP_COUNTS : 1) || x.i - y.i).slice(0, STRONGEST));
+  const ranked = all.filter(x => kept.has(x))
+    .map(x => ({ ...x, said: tidy(sayNote(x.name)), family: noteFamily(x.name), tenths: Math.max(Math.round(10 * x.strength), 1) }))
+    .filter(x => x.family && !GENERIC_NOTE.test(x.said))
+    .sort((x, y) => y.tenths - x.tenths || TIER_ORDER[x.tier] - TIER_ORDER[y.tier] || x.i - y.i);
+  const out = [], used = new Set();
+  for (const x of ranked) {
+    if (out.length === n) break;
+    if (used.has(x.family)) continue;
+    used.add(x.family);
+    out.push(x.said);
+  }
+  return ranked.length ? out : signature(frag, side, n);
+}
+
+/**
+ * What a bottle smells like, in a sentence or two (describeBottle's `smell`,
+ * for a card with room for no more): { feel: its feel in up to three words,
+ * leads, backed: the notes it's known by, smell: "Sweet and warm. Leads with
+ * vanilla and caramel, backed by butter and honey." }, '' with nothing to read.
+ */
+export function smellOf(frag) {
+  const side = profileOf(frag);
+  // Its feel goes by its accords alone, and its notes by the eight voters
+  // smell most (knownBy), so a suggestion's card, made from the pool's row,
+  // and its page, made from its whole record, say the same thing.
+  const feels = feelOf(side.byAccord).sort((x, y) => y.score - x.score);
+  const feel = [];
+  for (const f of feels) {
+    if (feel.length < FEEL_WORDS && f.score >= FEEL_MIN && f.score >= FEEL_NEAR * feels[0].score && !feel.some(x => x.group === f.group)) feel.push(f);
+  }
+  const known = knownBy(frag, side, LEADS + BACKED);
+  const leads = known.slice(0, LEADS), backed = known.slice(LEADS);
+  const said = !leads.length ? '' : `Leads with ${listOf(leads)}${backed.length ? `, backed by ${listOf(backed)}` : ''}.`;
+  return { feel: feel.map(f => f.word), leads, backed, smell: [feel.length ? `${cap(listOf(feel.map(f => f.word)))}.` : '', said].filter(Boolean).join(' ') };
+}
+
+/** A bottle's feel as a few words for a tight spot ("sweet and warm"), '' with nothing to read. */
+export const scentWords = frag => (Object.keys(frag.accords ?? {}).length && frag.season && frag.dayNight ? listOf(smellOf(frag).feel) : '');
+
+/**
+ * One bottle in words, as describeBlend puts a pair: what it smells like
+ * (its feel, then the notes voters smell most in it, one a family), what it
+ * opens on and dries down to, how far it carries, and what it's for
+ * (blendFor: its occasions on the engine's scale, its seasons and its day or
+ * night lean; with an `occasion`, how it does there first).
+ * -> { feel: [words], leads, backed: the notes named, smell, wear: { opening,
+ *      drydown, text }, loud, lasts: a few words or null, for: blendFor's,
+ *      text: the lot as one paragraph }.
+ * Never names a temperature. A bottle with no notes listed (entered by hand)
+ * is said by its strongest families, and has no opening or drydown.
+ */
+export function describeBottle(frag, { occasion = null } = {}) {
+  const { feel, leads, backed, smell } = smellOf(frag);
+
+  const { opening, drydown } = wearOf(frag, frag, 1);
+  const wearText = opening.length && drydown.length ? `Opens on ${listOf(opening)}, then dries down to ${listOf(drydown)}.`
+    : drydown.length ? `Dries down to ${listOf(drydown)}.` : opening.length ? `Opens on ${listOf(opening)}.` : '';
+
+  const rated = performanceRating(frag), mine = frag.personal ?? {};
+  const level = key => (rated ? performanceLevel(frag, key) : 0);
+  const loud = mine.sillage > 0 ? 'Projects more on you' : mine.sillage < 0 ? 'Sits closer on you'
+    : level('sillage') >= CARRIES ? 'Carries a long way' : level('sillage') <= -CLOSE ? 'Stays close to the skin' : null;
+  const lasts = mine.longevity > 0 ? 'Lasts longer on you' : mine.longevity < 0 ? 'Fades faster on you'
+    : level('longevity') >= CARRIES ? 'Lasts for hours' : weakLongevity(frag) ? 'Fades early' : null;
+  // "Carries a long way and lasts for hours", "Stays close to the skin, though it lasts for hours".
+  const more = phrase => /^(Projects more|Carries|Lasts)/.test(phrase);
+  const carries = loud && lasts ? `${loud}${more(loud) === more(lasts) ? ' and ' : ', though it '}${lasts.charAt(0).toLowerCase()}${lasts.slice(1)}.` : loud || lasts ? `${loud ?? lasts}.` : '';
+
+  const purpose = blendFor(frag, { occasion, noun: 'scent' });
+  return {
+    feel, leads, backed,
+    smell,
+    wear: { opening, drydown, text: wearText },
+    loud, lasts, carries,
+    for: purpose,
+    text: [smell, wearText, carries, purpose.text].filter(Boolean).join(' '),
+  };
+}
+
+/** A bottle's description as rows for a page or the terminal: [[label, text]], empty ones left out. */
+export const bottleFacts = said => [
+  ['Smells', said.smell],
+  ['Wears', [said.wear.text, said.carries].filter(Boolean).join(' ')],
+  ['For', said.for.text],
+].filter(([, text]) => text);
+
+/** describeBottle's as plain data, for the CLI's --json. */
+export function wordsJSON(said) {
+  const fit = f => ({ id: f.occasion.id, label: f.occasion.label, fit: Math.round(f.part * 100) / 100 });
+  return {
+    feel: said.feel,
+    smell: said.smell,
+    ...(said.wear.text && { wear: said.wear.text }),
+    ...(said.carries && { carries: said.carries }),
+    for: {
+      text: said.for.text,
+      best: said.for.best.map(fit),
+      ...(said.for.avoid && { avoid: said.for.avoid.occasion.id }),
+      ...(said.for.seasons && { seasons: said.for.seasons }),
+      ...(said.for.time && { time: said.for.time }),
+      occasions: said.for.fits.map(fit),
+    },
+    text: said.text,
   };
 }
 

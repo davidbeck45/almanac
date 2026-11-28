@@ -40,6 +40,10 @@ test('the CLI answers Discover questions', async () => {
   assert.match(lavendar.stderr, /Reading "lavendar" as "lavender"/);
   assert.match(rated.stdout, /"rating": 4\.[2-9]/);
   assert.match(like.stdout, /^More like Liquid Brun \+ Amber Empire:\n 1\. .+ · .+ · \d{4} · \d\.\d\d★ · value \d\.\d · Shares /);
+  // Every suggestion says what it smells like: a line under it, and `smells` in the data.
+  assert.equal(like.stdout.match(/^ {4}[A-Z][^\n]*\.$/gm).length, 3, 'a line a pick');
+  assert.match(like.stdout, /\n 1\. [^\n]+\n {4}[A-Z][a-z, ]+\. Leads with [^\n]+\.\n 2\. /);
+  for (const r of styled.results) assert.match(r.smells, /^[A-Z].*\.$/, r.name);
   assert.match(dupes.stdout, /Smells like it for far less:\n {2}Club de Nuit Intense Man · Armaf/);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /No style called "wet dog"/);

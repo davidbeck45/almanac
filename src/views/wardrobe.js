@@ -10,6 +10,7 @@ import { matchPct } from '../ui.js';
 import { nowSlot, savePrefs } from '../app/state.js';
 import { rank } from '../engine.js';
 import { applySkin } from '../skin.js';
+import { foundBy } from '../find.js';
 import { saveMine, shareURL, localMatches, nameMatches, importLines, MAX_IMPORT_LINES } from '../collections.js';
 import { customRecord, MAX_CUSTOM_ACCORDS } from '../custom.js';
 import { clearHistory, journalExport, journalToken, journalStats, praiseStats, pairStats, toggleWear, wornIn, wornIds, partnerOf, shiftISO, loadHistory, MAX_PRAISE } from '../history.js';
@@ -133,7 +134,7 @@ function ownedRow(f, { hidden, removable, fact = null }) {
   const shown = `${esc(main)}${aside.length ? `<span class="own-more"> · ${esc(aside.join(' · '))}</span>` : ''}`;
   const said = fact?.spoken ? `<span aria-hidden="true">${shown}</span><span class="visually-hidden">${esc(fact.spoken)}</span>` : shown;
   const meta = fact ? `<span class="own-brand">${esc(f.brand)}</span><span class="own-fact${fact.tone ? ` ${fact.tone}` : ''}">${said}</span>` : esc(f.brand);
-  return rowHTML(f, { meta, open: { ctx: '' }, trailing, cls: `${on ? '' : 'off'}${fact ? ' has-fact' : ''}`, attrs: ` data-name="${esc(`${f.name} ${f.brand}`.toLowerCase())}"` });
+  return rowHTML(f, { meta, open: { ctx: '' }, trailing, cls: `${on ? '' : 'off'}${fact ? ' has-fact' : ''}`, attrs: ` data-name="${esc(`${f.name} ${f.brand}`.toLowerCase())}" data-bottle="${esc(f.id)}"` });
 }
 
 /**
@@ -173,7 +174,7 @@ export function ownedHTML({ tab, demo, mine, shared, hidden, filter = '', confir
   // The filter and the sort stick under the sub-navigation while the list
   // scrolls. A sort that can't rank yet says why in its own option.
   const search = list.length > 8
-    ? `<label class="filter">${icon.search}<input type="search" data-field="collection-filter" placeholder="Filter ${list.length} bottles" value="${esc(filter)}" autocomplete="off" aria-label="Filter bottles"></label>`
+    ? `<label class="filter">${icon.search}<input type="search" data-field="collection-filter" placeholder="Name, note, style or season" value="${esc(filter)}" autocomplete="off" aria-label="Filter ${list.length} bottles by name, note, style or season"></label>`
     : '';
   const sorter = sorts.length
     ? `<label class="owned-sort"><span class="visually-hidden">Sort bottles</span><select data-field="owned-sort">${sorts.map(s => `<option value="${s.id}"${s.id === shown ? ' selected' : ''}${s.off ? ' disabled' : ''}>${esc(s.off ? `${s.label} (${s.off})` : s.label)}</option>`).join('')}</select>${icon.chevron}</label>`
@@ -223,17 +224,42 @@ function ownedPane() {
   });
 }
 
-// Filters the owned rows in place, so typing keeps focus. Typing (`spoken`)
+// Filters the owned rows in place, so typing keeps focus: by name and brand,
+// and by what a bottle is (foundBy in src/find.js: its accords, notes, styles,
+// seasons and day or night), a row found that way saying by what on its
+// brand's line, where its fact was ("vanilla, summer"). Typing (`spoken`)
 // also tells screen readers how many are left, once it pauses.
 let filterSaid = null;
+function showWhy(li, why) {
+  const small = li.querySelector('.row-text small');
+  if (!small) return;
+  let el = small.querySelector('.own-why');
+  li.classList.toggle('has-why', why.length > 0);
+  if (!why.length) return void el?.remove();
+  if (!small.querySelector('.own-brand')) {
+    const brand = document.createElement('span');
+    brand.className = 'own-brand';
+    brand.append(...small.childNodes);
+    small.append(brand);
+  }
+  if (!el) {
+    el = document.createElement('span');
+    el.className = 'own-why';
+    small.append(el);
+  }
+  el.textContent = why.join(', ');
+}
 function applyFilter({ spoken = false } = {}) {
   const q = (state.ownedFilter ?? '').trim().toLowerCase();
   const rows = document.querySelectorAll('.owned-list li[data-name]');
+  const byId = q ? new Map(sourceRecords().map(f => [String(f.id), f])) : null;
   let shown = 0;
   rows.forEach(li => {
-    const hit = !q || li.dataset.name.includes(q);
-    li.hidden = !hit;
-    if (hit) shown++;
+    const record = byId?.get(li.dataset.bottle);
+    const found = !q ? { hit: true, why: [] } : record ? foundBy(record, q) : { hit: li.dataset.name.includes(q), why: [] };
+    li.hidden = !found.hit;
+    showWhy(li, found.hit ? found.why : []);
+    if (found.hit) shown++;
   });
   const empty = document.querySelector('.owned .filter-empty');
   if (empty) empty.hidden = shown > 0 || !rows.length;
@@ -268,6 +294,33 @@ export const SPANS = [
   { days: 365, label: 'Year', title: 'Last 12 months', rows: 8 },
 ];
 export const spanOf = days => SPANS.find(s => s.days === days) ?? SPANS[0];
+
+const MONTH_NAME = new Intl.DateTimeFormat('en-US', { month: 'long', timeZone: 'UTC' });
+const andList = items => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+/**
+ * The span's wears in a few sentences to send someone, from what Worn shows
+ * (wornHTML's model): how many wears of how many bottles, the three most
+ * worn, a longer span's busiest month, the most complimented bottle and the
+ * pair worn together most. '' with nothing logged in the span. No places, no
+ * dates of single wears.
+ */
+export function wornSummary({ stats, span = 30, months = null, praise = [], pairs = [] }, resolve, todayISO) {
+  if (!stats.wears) return '';
+  const top = stats.top.map(([id, n]) => [resolve(id), n]).filter(([f]) => f).slice(0, 3);
+  const lines = [`My ${spanOf(span).title.toLowerCase()} in scent: ${plural(stats.wears, 'wear')} of ${plural(stats.bottles, 'bottle')}.`];
+  if (top.length) lines.push(`Most worn: ${andList(top.map(([f, n]) => `${f.name} (${n}×)`))}.`);
+  const busiest = (months ?? []).length > 1 ? [...months].sort((a, b) => b.wears - a.wears)[0] : null;
+  if (busiest?.wears) {
+    const year = busiest.month.slice(0, 4);
+    lines.push(`Busiest month: ${MONTH_NAME.format(new Date(`${busiest.month}-01T12:00:00Z`))}${year < todayISO.slice(0, 4) ? ` ${year}` : ''}, with ${plural(busiest.wears, 'wear')} of ${plural(busiest.bottles, 'bottle')}.`);
+  }
+  const praised = praise.map(p => ({ ...p, f: resolve(p.id) })).find(p => p.f);
+  if (praised) lines.push(`Most complimented: ${praised.f.name} (${plural(praised.praise, 'compliment')}).`);
+  const pair = pairs.map(p => ({ ...p, bottles: p.ids.map(resolve) })).find(p => p.bottles.every(Boolean));
+  if (pair) lines.push(`Worn together most: ${pair.bottles[0].name} + ${pair.bottles[1].name} (${pair.wears}×).`);
+  return lines.join(' ');
+}
 
 const CAL_WEEKS = 5;
 const YEAR_DAYS = 365; // what the journal keeps
@@ -507,6 +560,7 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
     ${list ? '<p class="muted small journal-scope">Every wear logged on this device, from any list.</p>' : ''}
     ${spans}
     ${tiles}
+    ${stats.wears ? `<p class="journal-share"><button class="btn tertiary compact" data-action="journal-summary">${icon.share}Share this summary</button></p>` : ''}
     ${monthBars}
     <section aria-labelledby="worn-cal-title">
       <header class="cal-head"><h3 id="worn-cal-title">Calendar${range ? `<small class="cal-range"><span class="visually-hidden">, </span>${esc(range)}</small>` : ''}</h3>${pager}</header>
@@ -740,11 +794,17 @@ export function customSheetHTML({ name = '', brand = '', accords = [], seasons =
 /**
  * A share link to copy by hand, where neither the share sheet nor the
  * clipboard took it: the whole link in a field, selected, and Copy. With
- * `claude`, the wear journal's Copy for Claude token the same way.
+ * `claude`, the wear journal's Copy for Claude token the same way; with
+ * `bottle` (its name), the link to one bottle's page; with `summary`,
+ * Worn's summary in words.
  */
-export function shareSheetHTML({ url, name = '', copied = false, claude = false }) {
+export function shareSheetHTML({ url, name = '', copied = false, claude = false, bottle = '', summary = false }) {
   const words = claude
     ? { title: 'Copy for Claude', lede: 'Paste it to Claude so its picks know what you’ve worn: your last ten days of wears, your stars and the bottles you switched off. No places.', field: 'For Claude', copy: 'Copy', done: 'Copied' }
+    : summary
+    ? { title: 'Share your summary', lede: 'Your wears in a few sentences, to paste anywhere. No places or dates.', field: 'Summary', copy: 'Copy', done: 'Copied' }
+    : bottle
+    ? { title: 'Share link', lede: `Send it to anyone: it opens ${esc(bottle)} in Almanac, with what it smells like and how it would suit their own bottles.`, field: 'Link', copy: 'Copy link', done: 'Link copied' }
     : { title: 'Share link', lede: `Send it to anyone: it opens ${name ? `${esc(name)}’s` : 'these'} bottles in Almanac, ranked for their weather.`, field: 'Link', copy: 'Copy link', done: 'Link copied' };
   return sheetFrame('share-title', `
       <h2 id="share-title" class="sheet-title">${words.title}</h2>
@@ -1333,6 +1393,24 @@ export const actions = {
       app.showToast('<span>Copied. Paste it to Claude so its picks know what you’ve worn.</span>');
     } catch {
       app.openSheet({ kind: 'share-link', url: token, claude: true });
+      document.getElementById('share-url')?.select();
+    }
+  },
+  // The span's wears in a few sentences (wornSummary), to send someone: the
+  // share sheet, else the clipboard, else the sheet to copy it by hand.
+  async 'journal-summary'(el, app) {
+    const text = wornSummary(wornData(), findRecord, wornToday());
+    if (!text) return;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Almanac', text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      app.showToast('<span>Summary copied</span>');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      app.openSheet({ kind: 'share-link', url: text, summary: true });
       document.getElementById('share-url')?.select();
     }
   },

@@ -54,6 +54,7 @@ Variants:
 - **Theme**: add `&theme=gruvbox` to the query. Both themes are dark and the app has no light mode, so shoot's `--dark` and `--light` change nothing: "dark mode" is the default theme; shoot gruvbox too when the question is about themes.
 - **Still sky**: `--reduced-motion` stops stars, rain and smoke, so a before and after differ only by your change. Shoot the same recipe into `shots/before/` and `shots/after/`.
 - **Whole page**: `--full-shot <file>` at that point, or `--full-page` for every shot. On a phone the fixed tab bar lands where the screen ended, over the content, and bottle photos below the fold are lazy and never load; first hide the one and load the others: `--eval "document.querySelector('.nav').style.display = 'none'; document.querySelectorAll('img[loading=lazy]').forEach(i => { i.loading = 'eager'; })" --wait 1000`. Under 1100px only: from there `.nav` is the left rail, and hiding it drops the page into the rail's narrow column, which looks like a broken layout and isn't one.
+- **Owned's filter**: `--wait .row --click '.owned-filter input' --type "vanilla winter" --wait 700`; the rows it found by what they are (not by name) say so in `.own-why`.
 - **Interaction**: `--click .hero-pick --wait .bp-head` opens the top pick's page (a real tap on phones); `--click '.seg.glass [data-value=day]'` flips Now to Day; `--key Tab` moves focus; `--click '.disc-search input' --type fig` searches Discover; `--eval` does the rest.
 - **A bottle page's lower sections**: Smells like asks only once its slot nears the view (CLAUDE.md's "The bottle page"), so scroll to it first: `--wait .bc-verdict --eval "document.querySelector('#bp-dupes').scrollIntoView()" --wait .dupe-group`.
 
@@ -64,6 +65,8 @@ Personas, as another `--init` or in the query:
 - **An empty Mine**: `--init "localStorage.setItem('scentcast.active', 'mine')"`, wait for `.message`.
 - **A wear journal**: `INIT="$(node dev/offline/init.mjs --journal)"` logs 66 wears of 10 bottles over six weeks, the newest three days ago, for Worn's calendar and the rotation lines on picks and bottle pages.
 - **A want list**: `--init "localStorage.setItem('scentcast.want', JSON.stringify([{ id: '124649', added: '2026-10-01' }, { id: '9828', added: '2026-10-02' }]))"` on `#/wardrobe/wishlist`, wait for `.wish-reasons` (the cards draw before their checks land).
+- **Plans further out than the Week**: `--init "$INIT; localStorage.setItem('scentcast.events', JSON.stringify([{ dateISO: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10), slot: 'night', occasion: 'formal' }]))"` on `#/wear/week`, then `--wait .wk-list --eval "document.querySelector('.wk-plan').click()" --wait .wkp-later` for the Plan sheet's Later list.
+- **A planned trip**: the Trip pane opens on its form, so save a trip from the page first, then go to it: on `#/wear/now`, `--wait .pick --eval "(async () => { const W = await import('/src/weather.js'); const T = await import('/src/views/wear/trip.js'); const d = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const place = { lat: 40.71, lon: -74.01, name: 'New York' }; T.saveTrip({ place, fromISO: d(1), toISO: d(4), events: [], max: 3, windows: await W.tripWindows(place, d(1), d(4)), fetchedAt: Date.now() }); })()" --wait 300 --eval "location.hash = '#/wear/trip'" --wait .trip-bag`.
 
 ## 3. Look
 
