@@ -88,7 +88,7 @@ CLAUDE.md's "Checking the UI" holds the layout, token and contrast rules the sho
 ```bash
 node dev/shoot.mjs --init "$INIT" --url "${APP}?loc=40.71,-74.01,New%20York#/wardrobe/owned" \
   --size 390x844 --size 768x1024 --size 1440x900 --wait .row --wait 600 \
-  --eval "({ sideways: document.documentElement.scrollWidth > innerWidth, skeletons: [...document.querySelectorAll('[aria-busy=true], [class*=sk-]')].filter(e => { const r = e.getBoundingClientRect(); return r.height && r.top < innerHeight && r.bottom > 0; }).length })" \
+  --eval "({ sideways: document.documentElement.scrollWidth > innerWidth, skeletons: [...document.querySelectorAll('[aria-busy=true], [class~=sk], [class^=sk-]')].filter(e => { const r = e.getBoundingClientRect(); return r.height && r.top < innerHeight && r.bottom > 0; }).length })" \
   --out shots/owned.png
 ```
 

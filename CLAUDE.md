@@ -79,11 +79,7 @@ It returns `sprays: [lo, hi]` (1–6, one number when it lands near one), `where
 
 `data/collection.jsonl` is the raw scrape, one line per bottle. `data/collection.json` is generated from it by `npm run build:data`, so edit the jsonl. The build names a bottle the dataset has as its `r/` row does (a page's h1 runs name and brand together, and an accented brand like Floraïku or Hermès never matched its slug); `test/fragrantica.test.js` checks every built record.
 
-To add or refresh a bottle:
-1. Get its line. A bottle in the Fragrantica dataset (below; `python3 scripts/decant.py similar <id or "name brand">` finds it) needs no browser: `python3 scripts/decant.py add collection <id>` appends or replaces it. A bottle newer than the dataset needs the extractor: open its page with Claude in Chrome (David is logged in as @doeszen), run `scripts/fragrantica-extract.js` on the rendered page with the javascript tool (it returns one JSON line, clicking "Show votes" for the note votes, `noteVotes`, and back off), and append or replace that line in `data/collection.jsonl`.
-2. `python3 scripts/decant.py extras`, `npm run build:data`, `npm run fit` and `npm test`.
-3. If it's a dupe, add its original (below). Add its Parfumo line, and its original's (below).
-4. A new bottle moves what's pinned on the wardrobe, so expect a round of failing tests and stale figures, and check each is the bottle's doing before changing it: run `node scripts/backtest.mjs --gaps --save` before and `--against` after, give the bottle a range in the script's `CONSENSUS`, then refresh the gap finder's answer (`test/gaps.test.js`, `test/gaps-cli.test.js`, the Gap finder and buy check paragraph and the `buy-advice` skill's sample reply), the roles (`test/roles.test.js` and the paragraph under `--roles`), Insights' and the Wishlist's screens (`test/wardrobe-screens.test.js`), the backtest's figures, and any near tie a refit weight tipped (`test/nudge.test.js`, `test/contrast.test.js`, `test/engine.test.js` and `test/pack.test.js` have each pinned one). Guidance 46 (November 2026) moved all of these.
+To add or refresh a bottle, or add one to the catalog or the originals, follow the `add-bottle` skill (`.claude/skills/add-bottle/SKILL.md`): the line (the dataset first, the extractor for a bottle newer than it), its dupe's original, its Parfumo line, the build and fits, and the round of figures pinned on the wardrobe a new bottle moves.
 
 `python3 scripts/decant.py refresh` takes newer vote counts from a new dataset version into every `data/*.jsonl` line, fills `noteVotes` from the dataset's note weights on a line that has none (Cedrus Blanc's page was read without them; never over votes a line has), and rewrites `data/extras.jsonl` (below).
 
@@ -428,6 +424,14 @@ A soft check closes it: picks and `comfortRange` against `CONSENSUS`, one collec
 ## Deploy
 
 GitHub Pages serves `main` at https://davidbeck45.github.io/almanac/, so pushing to `main` publishes. Commit data refreshes (`data/collection.json`) for the live site to see them.
+
+## Working on this repo
+
+- `ui-check` (`.claude/skills/ui-check/SKILL.md`) after any change the app draws: shots at three widths, both themes.
+- `add-bottle` for a bottle bought, refreshed or added for a friend; `buy-advice` for shopping questions; `publish` only once David says to ship.
+- Load `modern-web-guidance` before CSS or client-side JS work: the app leans on container queries, `content-visibility`, `text-wrap` and forced colors.
+- The TypeScript language server (the `typescript-lsp` plugin) finds references and definitions across `src/` on plain JS with no config; after a Node upgrade it needs `npm install -g typescript-language-server typescript` again.
+- Third-party skills go at user scope (`~/.claude/skills`, or a plugin): `test/skills.test.js` reads every entry in a project skill's folder as a file and holds each to this repo's paths and flags.
 
 ## Checking the UI
 
