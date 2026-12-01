@@ -262,7 +262,7 @@ function headHTML(b, ids) {
     <button class="cmp-open" data-action="open" data-ctx="" data-id="${esc(linkId(f))}">
       <span class="cmp-photo">${img(f, { lazy: false })}</span>
       <span class="cmp-name">${esc(f.name)}</span>
-      <span class="cmp-brand">${esc([f.brand, f.year].filter(Boolean).join(' · '))}</span>
+      <span class="cmp-brand">${esc([f.brand, f.year].filter(Boolean).join(', '))}</span>
     </button>
     ${b.owned ? `<span class="cmp-owned">${icon.check}You own it</span>` : ''}
     ${remove}
@@ -410,7 +410,8 @@ export function compareHTML(m) {
     cmpRow('Projects', bottles, f => performanceCell(f, 'sillage'), { best: leader(bottles, performanceShown(bottles, 'sillage')), tag: 'Loudest', neutral: true, id: 'cmp-projects' }),
     cmpRow('Value for money', bottles, f => valueCell(f, m.about(f)), { best: leader(bottles, shownAs(1, f => valueOf(f, m.about(f)))), id: 'cmp-value' }),
     cmpRow('Style', bottles, stylesCell, { id: 'cmp-style' }),
-    cmpRow('Blind buy', bottles, (f, b) => riskCell(f, m.about(f), b.owned), { id: 'cmp-risk' }),
+    // A bottle you own isn't a blind buy: with every one owned the row had only that to say.
+    ready.some(b => !b.owned) && cmpRow('Blind buy', bottles, (f, b) => riskCell(f, m.about(f), b.owned), { id: 'cmp-risk' }),
   ].filter(Boolean).join('');
   // Each line says what backs it: a dupe link, voters, or likeness by accords and notes (with its number).
   const tag = p => (p.kind === 'alike' ? `${pct(p.sim)} alike` : p.kind === 'dupe' ? 'Dupe' : 'Voted');

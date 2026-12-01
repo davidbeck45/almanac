@@ -649,7 +649,9 @@ test('smells like: the original, cheaper twins and siblings, each opening its pa
   assert.match(html, /1,200 say it smells like it · Great value/, 'what the count counts');
   assert.match(html, /Alike by its notes/);
   assert.match(html, /You own it/);
-  assert.match(html, /You own it · 1,200 say it smells like it · Great value · Risky/, 'risk in the word every screen uses');
+  // Under "Voters say it smells like" the count stands alone: the title says what they say.
+  assert.match(html, /Voters say it smells like<\/p>(?:(?!<\/ul>)[\s\S])*You own it · 1,200 voters · Great value · Risky/, 'risk in the word every screen uses');
+  assert.equal((html.match(/say it smells like it/g) ?? []).length, 4, 'the original and the three cheaper ones with votes say it whole');
   assert.ok(!html.includes('Risky blind buy'));
   assert.match(html, /<span>Compare<\/span>/, 'the compare link says what it does');
   assert.match(html, /id="bp-dupes"/, 'Discover’s Similar & cheaper scrolls here');
@@ -659,8 +661,12 @@ test('smells like: the original, cheaper twins and siblings, each opening its pa
   // A sibling the pool sent no votes for: the page's own top five, else "voters link them".
   const quiet = { ...result, original: null, cheaper: [], siblings: [entry('7', { up: null, down: null }), entry('8', { up: null, down: null })] };
   const counted = dupesHTML(modelOf(stranger, { owned: false, about: { smellsLike: [{ id: 7, up: 321, down: 4 }] } }), { status: 'ready', result: quiet });
-  assert.match(counted, /321 say it smells like it · Great value/);
-  assert.match(counted, /Voters link them · Great value/);
+  assert.match(counted, /321 voters · Great value/);
+  assert.ok(!counted.includes('say it smells like it') && !counted.includes('Voters link them'), 'nothing the title said');
+  assert.match(counted, />Great value · ★ 4\.20</, 'one with no count: its value and rating');
+  assert.match(dupesHTML(modelOf(stranger, { owned: false, about: { smellsLike: [{ id: 7, up: 1, down: 0 }] } }), { status: 'ready', result: quiet }), /1 voter · Great value/);
+  // Outside that group a link with no count still says what it is.
+  assert.match(dupesHTML(m, { status: 'ready', result: { original: null, siblings: [], cheaper: [entry('9', { up: null, down: null })] } }), /Voters link them · Great value/);
   // A bottle the library has nothing on (newer than the dataset): nothing to show, not an error.
   assert.equal(dupesHTML(m, { status: 'error', error: 'That bottle isn’t in the fragrance library.' }), '');
 });

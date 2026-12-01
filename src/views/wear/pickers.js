@@ -36,14 +36,20 @@ export function placeResultsHTML({ results = null, query = '', busy = false }, r
   return `<ul class="city-results">${results.map((r, i) => `<li><button data-action="place-city" data-value="${i}">${icon.pin}<strong>${esc(r.name)}</strong><span>${esc(r.region)}</span></button></li>`).join('')}</ul>`;
 }
 
-/** The sheet: s = { for: 'trip' | 'occ', query, results, busy, error }; `home` is your own location. */
+/**
+ * The sheet: s = { for: 'trip' | 'occ', away, query, results, busy, error };
+ * `home` is your own location. The way home leads only where it goes
+ * somewhere: a trip can be planned here, and an occasion comes back once
+ * another place is chosen for it (`away`). At home already, "Back to New
+ * York" led nowhere.
+ */
 export function placeSheetHTML(s = {}, recent = [], home = null) {
   const { error = '', query = '' } = s;
   const trip = s.for === 'trip';
   return sheetFrame('place-title', `
       <h2 id="place-title" class="sheet-title">${trip ? 'Where to?' : 'Where is it?'}</h2>
       <p class="muted lede">${trip ? 'Picks follow the weather there.' : 'Picks follow the weather there. Your own location stays as it is.'}</p>
-      ${home ? `<button class="btn secondary block place-home" data-action="place-home">${icon.pin}<span>${esc(trip ? `Here, in ${home.name}` : `Back to ${home.name}`)}</span></button><div class="or"><span>or</span></div>` : ''}
+      ${home && (trip || s.away) ? `<button class="btn secondary block place-home" data-action="place-home">${icon.pin}<span>${esc(trip ? `Here, in ${home.name}` : `Back to ${home.name}`)}</span></button><div class="or"><span>or</span></div>` : ''}
       <form class="search-form" data-form="place-search">
         <label class="filter big">${icon.search}<input type="search" name="q" data-field="place-search" placeholder="Search a city" autocomplete="off" value="${esc(query)}" aria-label="City" enterkeyhint="search"></label>
       </form>

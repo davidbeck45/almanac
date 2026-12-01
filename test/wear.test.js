@@ -329,12 +329,12 @@ test('the week board promises no repeats only when there are none, and says rain
   // Each window its own bottle, as the planner does with enough of them.
   let i = 1;
   const varied = days.map(d => ({ ...d, day: d.day && pickOf(bottles[i++], 'a'), night: d.night && pickOf(bottles[i++], 'b') }));
-  assert.match(wear.weekHTML(varied), /so nothing repeats back to back\. Open a bottle to see why\./);
+  assert.match(wear.weekHTML(varied), /<p>Planned by how each day and night will feel, so nothing repeats back to back\.<\/p>/);
   // A list of one: the same bottle every window.
   const same = days.map(d => ({ ...d, day: d.day && pickOf(one, 'a'), night: d.night && pickOf(one, 'b') }));
   const html = wear.weekHTML(same);
   assert.ok(!/repeats/.test(html), 'a list of one can’t keep that promise');
-  assert.match(html, /Planned against how each day and night will feel\. Open a bottle to see why\./);
+  assert.match(html, /<p>Planned by how each day and night will feel\.<\/p>/);
   // Rain: the chance and the word, the whole phrase for screen readers.
   const wet = wear.weekHTML(varied.map((d, n) => ({ ...d, pop: n === 1 ? 87 : 10 })));
   assert.match(wet, /<span class="wk-pop">87%<span class="visually-hidden"> chance of<\/span> rain<\/span>/);
@@ -357,7 +357,7 @@ test('each of the Week’s picks says how its window feels, what the plan picked
   }
   // The day's air high and low stay in the date column.
   for (const d of days) assert.ok(board.includes(`<b>${Math.round(d.hiF)}°</b><small>${Math.round(d.loF)}°</small>`));
-  assert.match(board, /Planned against how each day and night will feel/);
+  assert.match(board, /Planned by how each day and night will feel/);
   // A window without a reading (a pick handed in bare) shows none.
   const bare = wear.weekPick({ ...slots[0], win: undefined }, 'day', 'Friday');
   assert.ok(!bare.includes('wk-feels') && !bare.includes('feels'));
@@ -402,11 +402,12 @@ test('the Week counts a window’s equals under its pick, “+2 as good” in a 
   // An event's mark says what it's for instead; a worn window has none.
   assert.ok(!cell({ ...two, win: { ...two.win, occasion: occasionById('formal') } }).includes('wk-tie'));
   assert.ok(!cell({ ...two, ties: [] }).includes('wk-tie'));
-  // The note under the head says what "or" means, only when one shows.
+  // The line under the list says what the scales mean, only when one shows,
+  // after the rows rather than between the heading and today.
   const board = clean(wear.weekHTML(days), 'week');
-  assert.match(board, /<p class="wk-legend">.*<span>Bottles that suit a window just as well as its pick\.<\/span><\/p>/s);
+  assert.match(board, /<\/ol>\s*<p class="wk-legend">.*<span><svg[^>]*>.*<\/svg>others suit as well<\/span>.*<\/p>/s);
   assert.match(board, /class="wk-list marked"/);
-  assert.ok(!wear.weekHTML(days.map(d => ({ ...d, day: d.day && { ...d.day, ties: [] }, night: d.night && { ...d.night, ties: [] } }))).includes('as well as its pick'));
+  assert.ok(!wear.weekHTML(days.map(d => ({ ...d, day: d.day && { ...d.day, ties: [] }, night: d.night && { ...d.night, ties: [] } }))).includes('others suit as well'));
   // Worn: that window's choice is made.
   state.history = [{ id: two.pick.fragrance.id, date: two.win.dateISO, slot: two.win.slot }];
   try {
@@ -1104,7 +1105,7 @@ test('a night planned for a date: Now and the Week plan around it, say what for,
     const board = wear.weekHTML(days);
     assert.equal((board.match(/class="wk-mark wk-event"/g) ?? []).length, 2);
     assert.match(board, /aria-label="[^"]+ night: [^"]+, for formal wear[",]/);
-    assert.match(board, /What you planned gets its best bottle/);
+    assert.match(board, /a plan gets its best bottle, saved until then/);
     // A wear logged from tonight's card counts for a date.
     const ui = { keepingFocus() {}, render() {} };
     wear.actions.wear({ dataset: { ctx: 'night', id: night.pick.fragrance.id } }, ui);
@@ -1905,4 +1906,36 @@ test('the Week offers Plan beside its heading, and the sheet’s choices save th
   assert.equal(typeof wear.actions['week-plan'], 'function');
   assert.equal(typeof wear.changes['week-plan-set'], 'function');
   assert.equal(typeof wear.sheets['week-plan'], 'function');
+});
+
+test('the Occasion pane’s place sheet offers the way home only once another place is chosen', () => {
+  const home = { name: 'New York' };
+  const atHome = placeSheetHTML({ for: 'occ' }, [], home);
+  assert.doesNotMatch(atHome, /Back to New York|class="or"/, 'already there: it led nowhere');
+  assert.match(placeSheetHTML({ for: 'occ', away: true }, [], home), /data-action="place-home"[^>]*>.*<span>Back to New York<\/span>/s);
+  assert.match(placeSheetHTML({ for: 'trip' }, [], home), /<span>Here, in New York<\/span>/, 'a trip can still be planned here');
+});
+
+test('an occasion’s plan and the way to its pairs stand under its pick, not over it', async () => {
+  const when = await import('../src/views/wear/when.js');
+  // The bar is the date, the place and Day or Night alone.
+  const bar = when.whenBarHTML({ home: { name: 'New York' }, today: '2026-12-01', slot: 'night', wx: { night: { dateISO: '2026-12-01' } } });
+  assert.doesNotMatch(bar, /occ-plan/);
+  assert.equal(wear.occasionMoreHTML({}), '');
+  const more = wear.occasionMoreHTML({ plan: '<p class="occ-plan">P</p>', layer: '<p class="occ-layer">L</p>' });
+  assert.match(more, /^<div class="occ-more"><p class="occ-plan">P<\/p><p class="occ-layer">L<\/p><\/div>$/);
+});
+
+test('the hero’s shape is read with its transitions off, as it lands, and put back after', async () => {
+  const { landedAspect } = await import('../src/app/sheets.js');
+  const set = [];
+  const el = {
+    style: { setProperty: (k, v, p) => set.push(['set', k, v, p]), removeProperty: k => set.push(['remove', k]) },
+    get clientWidth() { return 390; },
+    // The height a reflow gives once nothing is in flight.
+    get clientHeight() { return set.length % 2 ? 304 : 148; },
+  };
+  assert.equal(landedAspect(el), 390 / 304);
+  assert.deepEqual(set, [['set', 'transition', 'none', 'important'], ['remove', 'transition']]);
+  assert.equal(landedAspect({ style: el.style, clientWidth: 390, clientHeight: 0 }, 2), 2, 'no height yet: the fallback');
 });

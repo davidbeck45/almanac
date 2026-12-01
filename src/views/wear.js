@@ -12,7 +12,7 @@ import { OCCASIONS, occasionById } from '../occasions.js';
 import { sprayGuide } from '../spray.js';
 import { blendSprays } from '../blend.js';
 import { packTrip } from '../pack.js';
-import { planTies, rankedTies, tieLine, contrast } from '../contrast.js';
+import { planTies, rankedTies, tieLine, contrast, whenOf } from '../contrast.js';
 import { setSkin, loadSkin, loadAsked, markAsked, wasAsked } from '../skin.js';
 import { theme } from '../theme.js';
 import { toggleWear, wearStamp, wornIn, partnerOf, journalStats, journalFreshness, shiftISO, wearSettled, loadHistory, MAX_PRAISE } from '../history.js';
@@ -30,6 +30,7 @@ import {
 } from '../app/state.js';
 import * as trip from './wear/trip.js';
 import * as when from './wear/when.js';
+import { phraseOf } from './wear/when.js';
 import * as pickers from './wear/pickers.js';
 import * as layer from './wear/layer.js';
 
@@ -482,11 +483,28 @@ export function weekHTML(days) {
       <div class="wk-wx">${wxIcon(d.category, d.condition)}<span class="wk-temps"><b>${deg(d.hiF)}</b><small>${deg(d.loF)}</small></span>${d.pop >= 30 ? `<span class="wk-pop">${d.pop}%<span class="visually-hidden"> chance of</span> rain</span>` : '<span class="wk-pop" aria-hidden="true">&nbsp;</span>'}</div>
       <div class="wk-picks">${weekPick(d.day, 'day', d.name)}${weekPick(d.night, 'night', d.name)}</div>
     </li>`).join('');
-  const how = repeats(days) ? 'Planned against how each day and night will feel.' : 'Planned against how each day and night will feel, so nothing repeats back to back.';
+  const how = repeats(days) ? 'Planned by how each day and night will feel.' : 'Planned by how each day and night will feel, so nothing repeats back to back.';
   return `<section class="card week" aria-labelledby="week-title">
-    ${sectionHead(`${icon.calendar}The week ahead`, `${weekPlanButton}<p>${how} Open a bottle to see why.</p>${planned ? `<p class="wk-legend">${icon.calendar}<span>What you planned gets its best bottle, and the days before leave it be.</span></p>` : ''}${nudged ? `<p class="wk-legend">${icon.clock}<span>A bottle you haven’t worn in a while gets a turn.</span></p>` : ''}${tied ? `<p class="wk-legend">${icon.compare}<span>Bottles that suit a window just as well as its pick.</span></p>` : ''}`, { id: 'week-title' })}
+    ${sectionHead(`${icon.calendar}The week ahead`, `${weekPlanButton}<p>${how}</p>`, { id: 'week-title' })}
     <ol class="wk-list${nudged || planned || tied ? ' marked' : ''}" style="--days:${days.length}">${rows}</ol>
+    ${weekLegendHTML({ nudged, tied, planned })}
   </section>`;
+}
+
+/**
+ * What the rows' marks mean, in one line under the list, each with the glyph
+ * its rows use and only when a row has it: the clock of a bottle the
+ * rotation nudge brought back, the scales of a window with equals, and what
+ * a plan does to the days around it. Over the list, a line a mark, they
+ * stood between the heading and today on a phone.
+ */
+export function weekLegendHTML({ nudged = false, tied = false, planned = false }) {
+  const keys = [
+    nudged && `<span>${icon.clock}due a turn</span>`,
+    tied && `<span>${icon.compare}others suit as well</span>`,
+    planned && `<span>${icon.calendar}a plan gets its best bottle, saved until then</span>`,
+  ].filter(Boolean);
+  return keys.length ? `<p class="wk-legend">${keys.join('')}</p>` : '';
 }
 
 // ---------- Planning the week ----------
@@ -820,14 +838,12 @@ function nowPane(app) {
       ${away ? '' : allDayHTML(allDayPick(), win.slot)}
       ${ask.below}
       ${!ask.inPick && !ask.below && missedMorning() && (!away || away.today === state.wx.todayISO) ? missedHTML(state.wx.todayISO) : ''}
-      ${alsoHTML(ranked, pick, win.slot, worn, win.slot === 'day' ? 'by day' : 'tonight', { tags: true })}
+      ${alsoHTML(ranked, pick, win.slot, worn, whenOf(win), { tags: true })}
     </section>
     ${journalTeaser()}`;
 }
 
 const occasionOf = route => occasionById(route.arg ?? state.occasion) ?? occasionById('casual');
-// "formal wear", "the office", "a night in": the occasion as the engine's reasons name it.
-const phraseOf = occasion => occasion.phrase ?? occasion.label.toLowerCase();
 
 // "Formal · Sat night in Chicago": the window's once it's known, before that
 // (or when its weather didn't come) the date and time asked for.
@@ -848,7 +864,7 @@ function occasionPane(app, route) {
   const ev = when.eventWindow(slot, app);
   // At home, the window shown can be planned for the occasion (src/events.js).
   const plan = ev.win && !when.when.place ? { occasion, win: ev.win, event: eventAt(ev.win) } : null;
-  const bar = when.whenBarHTML({ ...when.when, home: state.loc, today: when.todayThere(), slot: ev.win?.slot ?? slot, wx: state.wx, plan });
+  const bar = when.whenBarHTML({ ...when.when, home: state.loc, today: when.todayThere(), slot: ev.win?.slot ?? slot, wx: state.wx });
   const head = `${banner()}${occasionPickerHTML(occasion.id)}${bar}`;
   if (ev.status === 'loading') return head + skeletonHTML(1);
   if (ev.status === 'error' && ev.here) return head + (state.loading ? skeletonHTML(1) : noHoursHTML());
@@ -873,13 +889,22 @@ function occasionPane(app, route) {
     <section class="card slot" aria-labelledby="occ-title">
       ${slotHeadHTML(win, ev.here ? nowHour() : -1, { id: 'occ-title', thumb: true, title: occasionHeading(route, ev) })}
       ${pickHTML(ranked[0], 'occ', worn, { canWear: canWear(win, when.when.place), full: true, kicker, ties, win, tieWhen: phraseOf(occasion) })}
+      ${occasionMoreHTML({ plan: plan ? when.planHTML(plan, when.todayThere()) : '', layer: ev.here && ranked.length > 1 ? occasionLayerHTML(occasion) : '' })}
       ${alsoHTML(ranked, ranked[0], 'occ', worn, `for ${phraseOf(occasion)}`)}
-      ${ev.here && ranked.length > 1 ? occasionLayerHTML(occasion) : ''}
     </section>`;
 }
 
 /** The way from an occasion's picks to the pairs that suit it (Wear › Layer with Dressing for set): today here only, as the pane's pairs are. */
 export const occasionLayerHTML = occasion => `<p class="occ-layer"><a class="link-btn" href="${esc(layer.layerHash({ occasion }))}" data-focus="occ-layer">Or layer two for ${esc(phraseOf(occasion))}${icon.chevron}</a></p>`;
+
+/**
+ * What else the window can take, in a row under its pick: planning it for
+ * the occasion (when.js planHTML, at home) and the way to its pairs
+ * (occasionLayerHTML, today here). Above the card, as it was, the plan put
+ * the pick's Wear this under a phone's tab bar; under the pick it's beside
+ * the bottle it would plan. '' with neither.
+ */
+export const occasionMoreHTML = ({ plan = '', layer: pairs = '' }) => (plan || pairs ? `<div class="occ-more">${plan}${pairs}</div>` : '');
 
 // Keeps the chosen occasion in view in the sideways strip on phones, with a
 // whole tile before it (a tile cut at the edge read as one of its own:

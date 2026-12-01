@@ -19,6 +19,16 @@ export const toastName = name => {
   return n.length > 36 ? `${n.slice(0, 34).trimEnd()}…` : n;
 };
 export const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Facts for one line with a dot between them ("Rasasi · ★ 4.12 · Great
+ * value"), as the children of a `.dots` element (src/css/components.css):
+ * the stylesheet draws each dot before its fact and clips the one that
+ * starts a line, so a line that wraps never starts or ends with a dot, and
+ * each fact stays whole. `items`: HTML, already escaped. Screen readers hear
+ * a comma between them.
+ */
+export const dotted = items => items.filter(Boolean).map(t => `<span>${t}</span>`).join('<span class="visually-hidden">, </span>');
 // An accord's key as a label: "Fresh spicy", "Champagne" (the data keeps its keys).
 export const accordLabel = a => a.charAt(0).toUpperCase() + a.slice(1).toLowerCase();
 

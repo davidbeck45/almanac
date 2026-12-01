@@ -115,17 +115,21 @@
   --ink-veil: 2 3 8;
   --ink-panel: 18 20 28;
   --shade: 0 0 0;           /* shadows */
-  /* The sky: src/app/shell.js sets the tints (top, middle and horizon of
+  /* The sky: src/app/shell.js sets the tints (the top and the middle of
      the scene's gradient) and --ambient, the sky's own accent (dawn rose,
      day slate-blue, dusk violet, night indigo; about 7:1 on --surface-1). */
   --tint-top: #101838;
   --tint-mid: #1f2c57;
-  --tint-low: #1f2c57;
   --ambient: #a3afe0;
 
   /* Lines and fills: the text color at an alpha. */
   --border-subtle: color-mix(in srgb, var(--text-primary) 7%, transparent);
   --border-strong: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  /* The edge of a field you type or choose in (a search box, a text field, a
+     select): the one line that says a control is there, so it clears 3:1
+     against the card around it and the field's own fill (WCAG 1.4.11), in
+     both themes. Still a hairline; --border-strong reads 1.6:1 there. */
+  --border-field: color-mix(in srgb, var(--text-primary) 38%, transparent);
   --fill-faint: color-mix(in srgb, var(--text-primary) 3%, transparent);
   --fill: color-mix(in srgb, var(--text-primary) 6%, transparent);
   --fill-strong: color-mix(in srgb, var(--text-primary) 12%, transparent);
@@ -176,4 +180,5 @@
   --ink-panel: 40 40 40;
   --border-subtle: color-mix(in srgb, var(--text-primary) 8%, transparent);
   --border-strong: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  --border-field: color-mix(in srgb, var(--text-primary) 46%, transparent);
 }

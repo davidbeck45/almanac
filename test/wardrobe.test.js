@@ -154,8 +154,11 @@ test('the journal says it covers every list when the ranked one isn’t all it h
   assert.match(wardrobe.wornHTML(data, resolve, { confirmClear: true }), /Press again to clear/, 'no Tap on a desktop');
   // Copy for Claude heads the card, where a phone's first screen shows it (at
   // the foot it was a screen and a half down); Export and Clear stay there.
+  // The button alone: what it copies is the toast's to say when it's pressed
+  // (and Settings › Wear journal's), not a standing line under "Last 30 days".
   const worn = wardrobe.wornHTML(data, resolve);
-  assert.match(worn, /<header class="section-head"><h2 id="journal-title">Last 30 days<\/h2><button class="btn secondary compact" data-action="journal-claude">.*Copy for Claude<\/button>\s*<p>Copies your last ten days, stars and switched-off bottles for Claude’s picks \(no places\)\.<\/p><\/header>/s);
+  assert.match(worn, /<header class="section-head"><h2 id="journal-title">Last 30 days<\/h2><button class="btn secondary compact" data-action="journal-claude">.*Copy for Claude<\/button><\/header>/s);
+  assert.doesNotMatch(worn, /Copies your last ten days/);
   assert.equal((worn.match(/data-action="journal-claude"/g) ?? []).length, 1);
   assert.ok(worn.indexOf('journal-claude') < worn.indexOf('class="stat-tiles"'));
   assert.match(worn, /data-action="journal-export">.*Export<\/button>\s*<button class="btn tertiary" data-action="journal-clear">/s);
@@ -211,7 +214,8 @@ test('Owned asks for a share name only once Mine has something to share, and say
   assert.match(owned({ name: 'Alex', records: [mango] }), /data-field="mine-name" value="Alex"/);
   // Over eight bottles there's a filter, and a status line it reports to.
   const long = owned({ name: '', records: many });
-  assert.match(long, /data-field="collection-filter" placeholder="Name, note, style or season" value="" autocomplete="off" aria-label="Filter \d+ bottles by name, note, style or season"/);
+  // The placeholder is what a phone's field has room for beside the sort; the label says all it reads.
+  assert.match(long, /data-field="collection-filter" placeholder="Name or note" value="" autocomplete="off" aria-label="Filter \d+ bottles by name, note, style or season"/);
   assert.match(long, /role="status" id="owned-live"/);
   assert.match(long, /aria-label="Share Mine"/);
 });

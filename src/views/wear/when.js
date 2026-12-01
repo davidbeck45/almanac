@@ -101,15 +101,17 @@ export function eventWindow(slot, app = null) {
   return { status: 'ready', win: entry[slot] ?? entry.day ?? entry.night };
 }
 
-const phraseOf = occasion => occasion.phrase ?? occasion.label.toLowerCase();
+/** "formal wear", "the office", "a night in": the occasion as the engine's reasons name it. */
+export const phraseOf = occasion => occasion.phrase ?? occasion.label.toLowerCase();
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 
 /**
  * Planning the window shown for the occasion (`plan`: { occasion, win,
- * event: the window's stored event or null }): a button, or once planned
- * the plan and a way to clear it. A window planned for another occasion says
- * so, and planning this one takes its place. Both ways the control carries
- * the same data, so focus stays on it as it turns.
+ * event: the window's stored event or null }), at home only: a button, or
+ * once planned the plan and a way to clear it. A window planned for another
+ * occasion says so, and planning this one takes its place. Both ways the
+ * control carries the same data, so focus stays on it as it turns. It
+ * stands under the pick it would plan (wear.js occasionMoreHTML).
  */
 export function planHTML({ occasion, win, event }, today) {
   const when = whenPhrase(win, today);
@@ -123,9 +125,11 @@ export function planHTML({ occasion, win, event }, today) {
 
 // The control: the date, the place, and Day or Night. On today here the
 // date is the shown window's: once today's daytime is over, Day is
-// tomorrow's, and the pill says Tomorrow while it's chosen. At home, the
-// window shown can be planned for the occasion (`plan`, planHTML).
-export function whenBarHTML({ dateISO = null, place = null, home, today, slot, wx, plan = null }) {
+// tomorrow's, and the pill says Tomorrow while it's chosen. On a phone it's
+// one row (wear.css: the label for screen readers only, Day and Night by
+// their glyphs), so the pick under it and its Wear this stay on the first
+// screen; planning the window (planHTML) sits under the pick.
+export function whenBarHTML({ dateISO = null, place = null, home, today, slot, wx }) {
   const nowHere = !dateISO && !place;
   const shown = nowHere ? (wx[slot] ?? wx.day ?? wx.night)?.dateISO ?? today : null;
   const text = dateISO ? `${weekdayShort(dateISO)}, ${shortDate(dateISO)}` : shown > today ? 'Tomorrow' : 'Today';
@@ -138,7 +142,6 @@ export function whenBarHTML({ dateISO = null, place = null, home, today, slot, w
       ${nowHere ? '' : `<button class="icon-btn ghosted occ-when-reset" data-action="occ-when-reset" aria-label="${esc(`Back to today${home ? ` in ${home.name}` : ''}`)}">${icon.close}</button>`}
       ${segHTML(['day', 'night'].map(s => ({ value: s, label: s === 'day' ? 'Day' : 'Night', icon: slotIcon(s), on: s === slot })), { action: 'occ-slot', label: 'Time of day', cls: 'occ-slots' })}
     </div>
-    ${plan ? planHTML(plan, today) : ''}
   </div>`;
 }
 
@@ -147,8 +150,9 @@ onPlace('occ', place => {
 });
 
 export const actions = {
+  // `away`: another place is chosen, so the sheet offers the way back home.
   'occ-place'(el, app) {
-    app.openSheet({ kind: 'wear-place', for: 'occ' });
+    app.openSheet({ kind: 'wear-place', for: 'occ', away: Boolean(when.place) });
   },
   'occ-when-reset'(el, app) {
     when.dateISO = null;

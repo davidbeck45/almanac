@@ -43,6 +43,10 @@
 .bp-title h2.long { font-size: var(--fs-title-3); line-height: var(--lh-title-3); }
 .bp-title h2:first-child::before { content: ''; float: right; width: var(--s-4); height: 1lh; }
 .bp-title .brand { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+/* The head's short lines break evenly where they wrap, so none leaves a
+   word alone on its second line ("· 2021 ·" over "unisex", "Parfums de"
+   over "Marly"). */
+.bp-title :is(.brand, .inspired, .performance) { text-wrap: balance; }
 .rating { margin-top: var(--s-2); color: var(--accent); font-size: var(--fs-body); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rating span { margin-left: var(--s-1); color: var(--text-secondary); font-size: var(--fs-footnote); font-weight: 400; }
 /* With no stars before it, it lines up with the name and brand. */
@@ -63,6 +67,8 @@
 .bp-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: var(--s-2); margin-top: var(--s-4); }
 .bp-actions > .btn { min-width: 0; padding-inline: var(--s-3); }
 .bp-actions > .owned-tag { justify-content: center; }
+/* An odd one out takes the row, rather than half of it beside a gap. */
+.bp-actions > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* With room, they stand in one row. */
 @container bottle (min-width: 560px) { .bp-actions { display: flex; flex-wrap: wrap; } .bp-actions > .btn { padding-inline: var(--s-5); } }
 
@@ -325,6 +331,8 @@
 /* ---------- What voters say ---------- */
 
 .crowd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+/* Three tiles: the third takes the row. */
+.crowd-stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .crowd-stat { display: grid; align-content: start; gap: var(--s-1); padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); }
 .crowd-stat dt { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .crowd-stat dd { margin: 0; }
@@ -546,8 +554,8 @@
 /* High contrast: the charts keep their marks (fills drawn in the text
    color, tracks outlined), and the lead in a compare row keeps its word. */
 @media (forced-colors: active) {
-  .crowd-hist-fill, .crowd-lean-dot, .cmp .cmp-cell .cmp-val > .cmp-meter > span, .cmp-col, .cmp-split span, .spray-figure .spot, .bc-verdict::before { forced-color-adjust: none; background: CanvasText; fill: CanvasText; }
-  .crowd-hist-track, .crowd-lean-track, .cmp-meter, .cmp-split, .cmp-col-track { border: 1px solid CanvasText; }
+  .crowd-hist-fill, .crowd-lean-dot, .cmp .cmp-cell .cmp-val > .cmp-meter > span, .cmp-col, .cmp-split span, .spray-figure .spot, .bc-verdict::before, .bw-bar span { forced-color-adjust: none; background: CanvasText; fill: CanvasText; }
+  .crowd-hist-track, .crowd-lean-track, .cmp-meter, .cmp-split, .cmp-col-track, .bw-bar { border: 1px solid CanvasText; }
   .cmp-split { forced-color-adjust: none; background: Canvas; }
   .cmp-lead-tag, .bc-verdict, .style-tag, .cmp-sim { border: 1px solid CanvasText; }
   .cmp-strip { background: Canvas; }

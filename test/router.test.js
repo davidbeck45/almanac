@@ -106,3 +106,11 @@ test('forms, fields and sheets have one handler each', () => {
     }
   }
 });
+
+test('the shell tells an old Fragella id by the prefix src/fragella.js gives it, without loading that module at launch', async () => {
+  const { FRAGELLA_PREFIX } = await import('../src/fragella.js');
+  const shell = readFileSync(new URL('../src/app/shell.js', import.meta.url), 'utf8');
+  assert.match(shell, new RegExp(`const isFragellaId = id => String\\(id\\)\\.startsWith\\('${FRAGELLA_PREFIX}'\\)`));
+  assert.doesNotMatch(shell, /^import .*(api|fragella)\.js/m, 'loaded only when a link brings such a bottle');
+  assert.match(shell, /import\('\.\.\/api\.js'\)/);
+});

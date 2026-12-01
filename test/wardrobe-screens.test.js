@@ -366,7 +366,7 @@ test('a body mist on the wishlist says so in the two reasons its card shows, nev
   assert.equal(musk.verdict, 'Covered');
   const card = clean(wishlist.wantCardHTML({ want: { id: '93117', added: '2026-11-01' }, record: musk.record, check: musk, today: null }), 'a mist want');
   // Under its brand, what it smells like, to tell one want from another.
-  assert.match(card, /<p class="wish-meta">[^<]+<\/p>\s*<p class="wish-smell">[A-Z][^<]+\.<\/p>/);
+  assert.match(card, /<p class="wish-meta dots"><span>[^<]+<\/span><span class="visually-hidden">, <\/span><span>added [^<]+<\/span><\/p>\s*<p class="wish-smell">[A-Z][^<]+\.<\/p>/);
   const shown = [...card.match(/<ul class="wish-reasons">([^]*?)<\/ul>/)[1].matchAll(/<li>(.*?)<\/li>/g)].map(m => m[1]);
   assert.equal(shown.length, 2);
   assert.match(shown[1], /^One of the skin scents you like, but a body mist: /);

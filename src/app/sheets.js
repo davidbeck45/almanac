@@ -2,12 +2,28 @@
 // toast, focus repair after re-renders, the bottle's flight between a list
 // and its page, and the tab bar tucking away on scroll. Browser-only: the
 // shell imports it; views reach it through the `app` object their actions
-// get. tabBarAfter is pure (test/tab-bar.test.js).
+// get. tabBarAfter is pure (test/tab-bar.test.js), and landedAspect takes any
+// element with a style and a size (test/wear.test.js).
 import { state } from './state.js';
 import { icon } from '../ui/components.js';
 
 const $ = sel => document.querySelector(sel);
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * An element's width over its height as it ends up, whatever was just set on
+ * it (`fallback` while it has no height). Reduce Motion shortens every
+ * transition to 0.01ms rather than removing it (base.css), which makes every
+ * change a transition: in the task that toggles a class, a size read back is
+ * still the old one, in flight. Read with the element's own transitions off,
+ * the layout is the one it lands on, with motion on or off.
+ */
+export function landedAspect(el, fallback = 1) {
+  el.style.setProperty('transition', 'none', 'important');
+  const aspect = el.clientHeight ? el.clientWidth / el.clientHeight : fallback;
+  el.style.removeProperty('transition');
+  return aspect;
+}
 
 // One renderer per sheet kind, registered by the views (their `sheets`
 // export). A renderer returns the sheet's HTML, or null when there's nothing

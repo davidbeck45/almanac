@@ -194,8 +194,12 @@
     text-align: left;
   }
   .hero-label { justify-items: start; margin: 0 0 var(--s-1); }
-  /* Beside the bottle the kicker stands over open sky: the shade reaches up behind it. */
-  .hero-label::before { inset: calc(-1 * var(--s-6)) calc(-1 * var(--s-5)) calc(-1 * var(--s-3)); }
+  /* Beside the bottle the caption stands over open sky, its kicker highest.
+     The shade is a soft-edged block behind all three lines, as deep under
+     the kicker and the brand as under the name: a pool that thinned toward
+     its rim left the kicker at 3.3:1 over fog and the brand at 4.4:1 in
+     gruvbox (measured over fog, snow and a clear morning, both themes). */
+  .hero-label::before { inset: calc(-1 * var(--s-4)) calc(-1 * var(--s-5)); border-radius: var(--r-surface); background: rgb(var(--ink-deep) / 0.5); filter: blur(16px); }
   /* The name has 165 to 180px beside the bottle (the hero's max-width above
      binds, not the 240px column). Two lines of the title size hold about 26
      characters there; a longer name (`.longer`, wear.js) steps down to the
@@ -468,9 +472,10 @@
 /* "+2 as good", in a row and in the columns alike. */
 .wk-tie { color: var(--text-secondary); font-weight: 400; font-variant-numeric: tabular-nums; }
 .wk-tie svg { color: var(--ambient); }
-/* The note under the head says what the clock means. */
-.wk-legend { display: flex; align-items: center; gap: var(--s-1); margin-top: var(--s-1); color: var(--ambient); }
-.wk-legend svg { width: 13px; height: 13px; flex: none; }
+/* Under the list, what its marks mean: a key each, wrapping as it must. */
+.wk-legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.wk-legend span { display: inline-flex; align-items: center; gap: var(--s-1); }
+.wk-legend svg { width: 13px; height: 13px; flex: none; color: var(--ambient); }
 
 /* The Week's Plan button, and its sheet: a choice per day and night. A
    planned window's choice takes the accent's line, as the Week marks it. */
@@ -490,7 +495,9 @@
 .wkp-over { padding-left: var(--s-3); color: var(--text-tertiary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .wkp-said { min-height: var(--lh-footnote); margin: var(--s-3) 0 var(--s-2); color: var(--ambient); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 /* Under an occasion's picks, the way to the pairs that suit it. */
-.occ-layer { margin: var(--s-4) 0 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+/* Under an occasion's pick: planning the window, and the way to its pairs. */
+.occ-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-top: var(--s-3); }
+.occ-layer { margin: 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .occ-layer .link-btn { display: inline-flex; align-items: center; gap: var(--s-1); }
 .occ-layer svg { width: 12px; height: 12px; }
 /* Plans further out than the Week shows: the date, what it's for, and Clear. */
@@ -538,6 +545,8 @@
   }
   .wk-day:first-child { padding-top: var(--s-3); border-top: 1px solid var(--border-subtle); }
   .wk-day.today { border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+  /* Over that tint the small tertiary lines (the date, the day's low) read 4.44:1 under a light sky. */
+  .wk-day.today :is(.wk-date small, .wk-temps small) { color: var(--text-secondary); }
   .wk-wx { grid-template-columns: auto auto; align-items: center; column-gap: var(--s-1); }
   .wk-wx .wx svg { width: 26px; height: 26px; }
   .wk-temps { flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
@@ -641,9 +650,20 @@
 .occ-when-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .occ-when-controls .occ-slots { margin-left: auto; }
 .occ-when-reset { margin-left: calc(-1 * var(--s-1)); }
+/* A phone keeps the pick and its Wear this on the first screen: the bar is
+   one row, its label for screen readers only and Day and Night by their
+   glyphs (their words stay their names); the tiles and the gaps around the
+   bar give up a little too. A long date or place wraps the switch onto a
+   row of its own, at the far edge. */
 @container page (max-width: 519px) {
-  .occ-when-controls .occ-slots { display: flex; width: 100%; margin-left: 0; }
-  .occ-when-controls .occ-slots > * { flex: 1; }
+  .occ-when-label, .occ-when-controls .occ-slots button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .occ-when-controls .occ-slots button { min-height: 34px; padding-inline: var(--s-3); }
+  .occ-when-controls :is(.date-pill-btn, .place-pill) { padding: 0 var(--s-3) 0 var(--s-2); }
+  .occ-when { margin-block: calc(-1 * var(--s-1)); }
+  .occ { min-height: 60px; }
+  /* The card's little scene goes too: its line says the weather, and the band above shows a sky. */
+  .occ-when ~ .slot .slot-thumb { display: none; }
+  .occ-when ~ .slot .slot-head { margin-bottom: var(--s-3); }
 }
 /* Planning the window shown: a button, or the plan and Clear. */
 .occ-plan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); margin: 0; }
@@ -653,7 +673,6 @@
 .occ-plan-note { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 @container page (min-width: 700px) {
   .occ-when { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--s-4); }
-  .occ-plan { grid-column: 2; }
 }
 
 /* Date and place pills: the date in words (a button, for keyboards) with a
@@ -857,6 +876,10 @@ button.trip-cell:active { transform: scale(0.98); }
 .trip-slot svg { width: 14px; height: 14px; }
 .trip-wx-cell { display: flex; align-items: center; gap: var(--s-1); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-variant-numeric: tabular-nums; }
 .trip-wx-cell .wx svg { width: 18px; height: 18px; }
+/* Stacked (a phone), each cell leads with its slot's sun or moon: a clear
+   window's weather glyph is that same sun or moon again, so it's left out,
+   its room kept so the temperatures stay in a column. */
+@container page (max-width: 559.98px) { .trip-wx-cell .wx[data-cat='clear'] { visibility: hidden; } }
 .trip-temp i { margin-right: 1px; font-style: normal; color: var(--text-tertiary); }
 .trip-cell img { width: 24px; height: 30px; object-fit: contain; }
 .trip-name { display: grid; justify-items: start; min-width: 0; font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
@@ -939,8 +962,11 @@ button.trip-cell:active { transform: scale(0.98); }
 .pair-bottle { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: var(--s-2); min-width: 0; min-height: var(--hit); text-align: left; }
 .pair-bottle img { width: 34px; height: 42px; object-fit: contain; filter: var(--drop-small); }
 .pair-bottle > span { display: grid; min-width: 0; }
-.pair-bottle b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-family: var(--display); font-size: var(--fs-body); line-height: 19px; font-style: italic; font-weight: 600; }
-.pair-bottle small { overflow: hidden; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); text-overflow: ellipsis; white-space: nowrap; }
+/* Half a card's width holds about a dozen letters: a name takes up to three
+   lines before its ellipsis, and the brand wraps rather than being cut
+   ("Fragrance Wo…", "Maison Alham…"). */
+.pair-bottle b { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 3; -webkit-box-orient: vertical; font-family: var(--display); font-size: var(--fs-body); line-height: 19px; font-style: italic; font-weight: 600; overflow-wrap: anywhere; }
+.pair-bottle small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); overflow-wrap: anywhere; }
 @media (hover: hover) { .pair-bottle:hover b { color: var(--ambient); } }
 .pair-plus { color: var(--text-tertiary); font-size: var(--fs-headline); line-height: 1; font-weight: 600; }
 .pair-score { display: grid; justify-items: end; padding-left: var(--s-1); color: var(--ambient); font-variant-numeric: tabular-nums; text-align: right; }

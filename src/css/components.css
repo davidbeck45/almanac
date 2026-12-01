@@ -444,11 +444,14 @@
   min-width: 0;
   padding: 0 var(--s-3);
   border-radius: var(--r-control);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-field);
   background: var(--surface-2);
-  transition: border-color var(--dur-2), box-shadow var(--dur-2);
+  transition: border-color var(--dur-2);
 }
-.filter:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+/* Focus is the ring every control has (base.css), drawn round the whole
+   field: the input inside has no outline of its own, and a tinted hairline
+   with a faint glow was all that said where typing would go. */
+.filter:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .filter svg { width: 16px; height: 16px; flex: none; color: var(--text-tertiary); }
 .filter input { flex: 1; min-width: 0; min-height: 42px; padding: 0; border: 0; background: none; color: var(--text-primary); font-size: var(--fs-headline); outline: none; }
 .filter.big input { min-height: var(--hit); }
@@ -459,16 +462,29 @@
   min-height: var(--hit);
   padding: 0 var(--s-3);
   border-radius: var(--r-control);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-field);
   background: var(--surface-2);
   color: var(--text-primary);
   font-size: var(--fs-headline);
-  outline: none;
 }
-.name-field input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.name-field input:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
 .spinner { width: 20px; height: 20px; flex: none; margin: var(--s-2); border-radius: var(--r-round); border: 2px solid var(--border-strong); border-top-color: var(--text-secondary); animation: spin 0.8s linear infinite; }
 .spinner.small { display: inline-block; width: 14px; height: 14px; margin: 0; border-width: 2px; border-color: currentColor; border-top-color: transparent; opacity: 0.7; }
 .searching { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-4); }
+
+/* ---------- A line of facts ---------- */
+
+/* Facts with a dot between them ("Rasasi · ★ 4.12 · Great value"; dotted()
+   in src/ui.js makes the spans). The dot is drawn before each fact, in room
+   of its own to the fact's left, and the line starts that far out to the
+   left with that strip clipped away: the first fact on every line loses its
+   dot, so a line that wraps never starts or ends with one, and a fact moves
+   to the next line whole. For lines set from the left (a centred line's
+   first dot isn't at the edge to clip). The dot is decoration: its empty alt
+   keeps it from screen readers, which hear dotted()'s comma. */
+.dots { --dot: 0.9em; display: block; margin-left: calc(-1 * var(--dot)); clip-path: inset(-1em -1em -1em var(--dot)); white-space: normal; }
+.dots > :not(.visually-hidden) { position: relative; display: inline-block; max-width: 100%; padding-left: var(--dot); }
+.dots > :not(.visually-hidden)::before { content: '·'; content: '·' / ''; position: absolute; left: 0; width: var(--dot); color: var(--text-tertiary); font-weight: 400; text-align: center; }
 
 /* ---------- Messages and loading ---------- */
 

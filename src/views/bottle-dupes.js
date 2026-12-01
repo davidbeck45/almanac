@@ -40,26 +40,28 @@ function votesFor(e, m) {
 }
 
 // "2,813 say it smells like it · Pricey": what the count counts, as the CLI
-// says it (the head's votes are ratings).
-function entryMeta(e, m) {
+// says it (the head's votes are ratings). Under a title that says it already
+// (`told`: "Voters say it smells like"), the count alone: "183 voters · Good
+// value", and a link with no count adds nothing to that title.
+function entryMeta(e, m, { told = false } = {}) {
   const bits = [];
   if (e.owned) bits.push('You own it');
   const up = votesFor(e, m);
-  if (up > 0) bits.push(`${num(up)} ${up === 1 ? 'says' : 'say'} it smells like it`);
+  if (up > 0) bits.push(told ? `${num(up)} ${up === 1 ? 'voter' : 'voters'}` : `${num(up)} ${up === 1 ? 'says' : 'say'} it smells like it`);
   else if (e.why === 'notes') bits.push('Alike by its notes');
-  else if (e.why === 'votes') bits.push('Voters link them');
+  else if (e.why === 'votes' && !told) bits.push('Voters link them');
   if (e.value != null) bits.push(valueWord(e.value));
   if (bits.length < 2 && e.rating) bits.push(ratingMark(e.rating));
   if (e.risk?.level === 'high') bits.push(riskWord('high'));
   return esc(bits.join(' · '));
 }
 
-function entryRow(e, m) {
+function entryRow(e, m, options) {
   const record = e.record ?? findRecord(e.id) ?? e;
   const compare = `<a class="btn tertiary compact row-compare" href="${esc(routeHash({ dest: 'compare', arg: `${linkId(m.f)},${e.id}` }))}" data-focus="cmp-${esc(e.id)}" aria-label="Compare with ${esc(e.name)}" title="Compare side by side">${icon.compare}<span>Compare</span></a>`;
   // The build's summary of an original has no accords: its page loads it by id.
   const opens = record.accords || /^\d+$/.test(e.id);
-  return rowHTML(record, { meta: entryMeta(e, m), open: opens ? { ctx: m.ctx } : null, trailing: opens ? compare : '', cls: 'wrap' });
+  return rowHTML(record, { meta: entryMeta(e, m, options), open: opens ? { ctx: m.ctx } : null, trailing: opens ? compare : '', cls: 'wrap' });
 }
 
 const group = (title, rows) => (rows ? `<div class="dupe-group"><p class="bp-sub">${title}</p><ul class="rows">${rows}</ul></div>` : '');
@@ -84,11 +86,11 @@ export function dupesHTML(m, answer) {
     const row = '<li class="row"><span class="row-main"><span class="sk bp-sk-thumb"></span><span class="sk-lines"><span class="sk sk-line w70"></span><span class="sk sk-line w40"></span></span></span></li>';
     return `<section class="bp-section${answer ? '' : ' bp-waiting'}" id="bp-dupes" aria-labelledby="dupes-title" aria-busy="true">${head}<span class="visually-hidden">Finding bottles that smell like it</span><ul class="rows">${row.repeat(3)}</ul></section>`;
   }
-  const rows = list => list.slice(0, MAX).map(e => entryRow(e, m)).join('');
+  const rows = (list, options) => list.slice(0, MAX).map(e => entryRow(e, m, options)).join('');
   const body = [
     group(r.original?.built ? 'Inspired by' : 'Voters call it a copy of', r.original ? entryRow(r.original, m) : ''),
     group('Smells like it, for less', rows(r.cheaper)),
-    group('Voters say it smells like', rows(r.siblings)),
+    group('Voters say it smells like', rows(r.siblings, { told: true })),
   ].join('');
   if (!body) return '';
   return `<section class="bp-section${answer.status === 'loading' ? ' bp-refreshing' : ''}" id="bp-dupes" aria-labelledby="dupes-title">${head}${body}

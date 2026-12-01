@@ -40,7 +40,9 @@ html img[data-fallback] { filter: none; }
 h1, h2, h3, h4, p { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 input, textarea { font: inherit; }
-::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* Selected text is the brightest neutral on the gold wash: 4.5:1 in both
+   themes (gruvbox's own text read 4.3:1 on it). */
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--paper); }
 
 .visually-hidden {
   position: absolute !important;

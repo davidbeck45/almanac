@@ -7,7 +7,7 @@
 // parts.js wantButton). Styles: src/css/wardrobe.css.
 import { rank } from '../../engine.js';
 import { smellOf } from '../../blend.js';
-import { esc, plural, shortDate, toastName } from '../../ui.js';
+import { esc, plural, shortDate, toastName, dotted } from '../../ui.js';
 import { icon, img, messageHTML, sectionHead, matchBadge } from '../../ui/components.js';
 import { askPool, warmPool } from '../../app/pool.js';
 import { state, findRecord, nowSlot, poolInputs, ownedIn } from '../../app/state.js';
@@ -54,6 +54,22 @@ export function sortWants(items) {
 // A want's name while it has none: loading, or in plain words when it can't
 // load (offline, or a bottle the library lacks).
 const STAND_IN = 'A bottle on your wishlist';
+// The check's plain sentence on what a bottle would fill (buyCheck's
+// fillLine in src/gaps.js: "It would be your best for Office on cold days.",
+// "It would be a second strong pick for …"), which the Would fill rows under
+// the reasons say again with the numbers. One with more to it ("…, though
+// you’re well stocked there", "Still, …") stays.
+const FILLS_SENTENCE = /^It would be (?:your best|a second strong pick) for (?!.*, (?:though|but) ).+\.$/;
+
+/**
+ * The reasons a want's card shows: the check's first two, less the sentence
+ * that only names what it would fill when the rows under them draw those
+ * same situations (`fills`: the ones that matter).
+ */
+export function cardReasons(check, fills = []) {
+  const two = (check?.reasons ?? []).slice(0, 2);
+  return fills.length ? two.filter(r => !FILLS_SENTENCE.test(r)) : two;
+}
 
 /**
  * One want: photo, name, its verdict and reasons, what it would fill,
@@ -71,14 +87,15 @@ export function wantCardHTML({ want, record, check, today, owned = null }, { fai
   const verdict = owned ? `<span class="owned-tag">${icon.check}${esc(owned)}</span>`
     : check ? (check.missing ? '' : verdictBadge(verdictOf(check)))
       : failed ? '' : '<span class="sk sk-pill" aria-hidden="true"></span><span class="visually-hidden">Checking</span>';
-  const meta = [record?.brand ?? check?.brand, `added ${shortDate(want.added)}`].filter(Boolean).join(' · ');
+  const meta = dotted([record?.brand ?? check?.brand, `added ${shortDate(want.added)}`].filter(Boolean).map(esc));
   const fills = check?.fills?.filter(x => x.matters) ?? [];
+  const reasons = cardReasons(check, fills);
   // What it smells like, to tell one want from another at a glance (smellOf).
   const smell = record && Object.keys(record.accords ?? {}).length && record.season && record.dayNight ? smellOf(record).smell : '';
   const body = owned ? '<p class="muted small">You own it, so there’s nothing to check.</p>'
     : !check ? ''
       : check.missing ? '<p class="muted small">This bottle isn’t in the fragrance library, so there’s nothing to check it against.</p>'
-        : `<ul class="wish-reasons">${check.reasons.slice(0, 2).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        : `${reasons.length ? `<ul class="wish-reasons">${reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
         ${fills.length ? `<p class="wish-label">Would fill</p>${fillsHTML(fills, 2)}` : ''}`;
   const id = esc(want.id);
   const title = name ? `<button class="pick-name-btn" data-action="open" data-ctx="" data-id="${id}">${esc(name)}</button>`
@@ -95,7 +112,7 @@ export function wantCardHTML({ want, record, check, today, owned = null }, { fai
         <h3 class="wish-name">${title}</h3>
         ${verdict}
       </div>
-      <p class="wish-meta">${esc(meta)}</p>
+      <p class="wish-meta dots">${meta}</p>
       ${smell ? `<p class="wish-smell">${esc(smell)}</p>` : ''}
       ${body}
       ${today && !owned ? `<p class="wish-today">${matchBadge(today.entry)}<span>${today.slot === 'day' ? 'today' : 'tonight'}</span></p>` : ''}

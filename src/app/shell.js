@@ -7,8 +7,6 @@
 import { getForecast, cachedForecast, wxAt } from '../weather.js';
 import { saveLocation } from '../location.js';
 import { parseShare } from '../collections.js';
-import { fetchFragrances } from '../api.js';
-import { isFragellaId } from '../fragella.js';
 import { isCustomId, fromShareToken } from '../custom.js';
 import { loadAbout } from '../fragrantica.js';
 import { sceneTint, skyAccent } from '../scene.js';
@@ -29,7 +27,7 @@ import { watchVersion } from './version.js';
 import {
   registerSheets, renderSheet, openSheet, updateSheet, closeSheet, sheetPopped, sheetEntry, replacePageURL, refocus, refocusNear, inSight,
   keepingFocus, showToast, hideToast, settleToast, watchToast, morph, canMorph, visible, reducedMotion, SHEET_OUT_MS,
-  watchTabBar, showTabBar, statusNode, announce,
+  watchTabBar, showTabBar, statusNode, announce, landedAspect,
 } from './sheets.js';
 import * as wearView from '../views/wear.js';
 import * as wardrobeView from '../views/wardrobe.js';
@@ -199,17 +197,20 @@ function syncTitle() {
 // surfaces, --ambient for accents (gold stays for today, selection and focus).
 function renderTint() {
   const sky = wearView.sceneNow(state.wx, { error: Boolean(state.error) });
-  const [top, mid, low] = sceneTint(sky.phase, sky.category, theme());
+  const [top, mid] = sceneTint(sky.phase, sky.category, theme());
   const root = document.documentElement.style;
   root.setProperty('--tint-top', top);
   root.setProperty('--tint-mid', mid);
-  root.setProperty('--tint-low', low);
   root.setProperty('--ambient', paint(skyAccent(sky.phase, sky.category, theme())));
   $('meta[name="theme-color"]')?.setAttribute('content', top);
 }
 
 // Where each destination was last, so its tab goes back there.
 const lastRoute = {};
+
+// The rail's location button by name: what it does, then all it shows. Named
+// for the place alone, the weather under it never reached a screen reader.
+const navLocLabel = (loc, now) => `Change location: ${loc?.name ?? 'not set'}${loc && now ? `, ${deg(now.tempF)}, ${now.label}` : ''}`;
 
 function renderNav() {
   const here = state.base?.dest;
@@ -222,7 +223,7 @@ function renderNav() {
     <a class="wordmark" href="#/wear/now" aria-label="Almanac, what to wear now">Almanac</a>
     <ul class="nav-items">${items}</ul>
     <div class="nav-foot">
-      <button class="nav-loc" data-action="location" aria-label="Change location: ${esc(state.loc?.name ?? 'not set')}">${icon.pin}<span><b>${esc(state.loc?.name ?? 'Set location')}</b>${now ? `<small>${deg(now.tempF)} · ${esc(now.label)}</small>` : ''}</span></button>
+      <button class="nav-loc" data-action="location" aria-label="${esc(navLocLabel(state.loc, now))}">${icon.pin}<span><b>${esc(state.loc?.name ?? 'Set location')}</b>${now ? `<small>${deg(now.tempF)} · ${esc(now.label)}</small>` : ''}</span></button>
       <a class="nav-item nav-settings" href="#/guide" data-dest="guide"${here === 'guide' ? ' aria-current="page"' : ''}>${icon.help}<span>Guide</span></a>
       <a class="nav-item nav-settings" href="#/settings" data-dest="settings"${here === 'settings' ? ' aria-current="page"' : ''}>${icon.gear}<span>Settings</span></a>
     </div>`;
@@ -269,10 +270,10 @@ function watchHeadBar(stuck) {
   headWatch.io.observe(bar);
 }
 
-function heroAspect() {
-  const el = $('#hero');
-  return el.clientHeight ? el.clientWidth / el.clientHeight : 400 / 220;
-}
+// The hero's shape as it ends up (landedAspect: toggling .compact under
+// Reduce Motion leaves the old height in flight for the rest of the task,
+// and the scene was drawn for the pane just left).
+const heroAspect = () => landedAspect($('#hero'), 400 / 220);
 
 function renderHero(r, page) {
   const el = $('#hero');
@@ -729,6 +730,13 @@ async function setLocation(loc) {
 
 // ---------- Shared links ----------
 
+// A Fragella bottle's id, from a share link made before search moved to the
+// Fragrantica dataset (FRAGELLA_PREFIX in src/fragella.js; test/router.test.js
+// holds the two together). The page needs no more of that module than this,
+// and src/api.js, which asks the Worker for such bottles, loads when a link
+// brings one: neither is part of every launch.
+const isFragellaId = id => String(id).startsWith('fg:');
+
 async function openSharedLink(link) {
   state.shared = { ...link, records: [], missing: [], loading: true };
   // Bottles entered by hand travel whole inside the link.
@@ -740,7 +748,7 @@ async function openSharedLink(link) {
   await Promise.all([
     library.records(unknown).then(found => found.forEach((r, id) => remote.set(id, r))).catch(() => {}),
     legacy.length
-      ? fetchFragrances(legacy).then(({ records }) => records.forEach(r => remote.set(r.id, r))).catch(() => {})
+      ? import('../api.js').then(api => api.fetchFragrances(legacy)).then(({ records }) => records.forEach(r => remote.set(r.id, r))).catch(() => {})
       : null,
   ]);
   if (!state.shared) return;

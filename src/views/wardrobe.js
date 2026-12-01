@@ -174,7 +174,7 @@ export function ownedHTML({ tab, demo, mine, shared, hidden, filter = '', confir
   // The filter and the sort stick under the sub-navigation while the list
   // scrolls. A sort that can't rank yet says why in its own option.
   const search = list.length > 8
-    ? `<label class="filter">${icon.search}<input type="search" data-field="collection-filter" placeholder="Name, note, style or season" value="${esc(filter)}" autocomplete="off" aria-label="Filter ${list.length} bottles by name, note, style or season"></label>`
+    ? `<label class="filter">${icon.search}<input type="search" data-field="collection-filter" placeholder="Name or note" value="${esc(filter)}" autocomplete="off" aria-label="Filter ${list.length} bottles by name, note, style or season"></label>`
     : '';
   const sorter = sorts.length
     ? `<label class="owned-sort"><span class="visually-hidden">Sort bottles</span><select data-field="owned-sort">${sorts.map(s => `<option value="${s.id}"${s.id === shown ? ' selected' : ''}${s.off ? ' disabled' : ''}>${esc(s.off ? `${s.label} (${s.off})` : s.label)}</option>`).join('')}</select>${icon.chevron}</label>`
@@ -227,9 +227,22 @@ function ownedPane() {
 // Filters the owned rows in place, so typing keeps focus: by name and brand,
 // and by what a bottle is (foundBy in src/find.js: its accords, notes, styles,
 // seasons and day or night), a row found that way saying by what on its
-// brand's line, where its fact was ("vanilla, summer"). Typing (`spoken`)
-// also tells screen readers how many are left, once it pauses.
+// brand's line, where its fact was ("vanilla, summer"), when that says more
+// than what was typed (whyShown). Typing (`spoken`) also tells screen readers
+// how many are left, once it pauses.
 let filterSaid = null;
+const wordsOf = text => String(text).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/**
+ * What a row found by the filter says it was found by: `why` (foundBy's), or
+ * nothing when every word of it was typed. "van" shows "vanilla" and "cozy"
+ * shows "night in", which say how the filter read them; "vanilla winter"
+ * would only repeat itself on every row, where each row's own fact (its
+ * match, last wear or stars) tells them apart.
+ */
+export function whyShown(why, query) {
+  const typed = new Set(wordsOf(query));
+  return why.some(w => wordsOf(w).some(word => !typed.has(word))) ? why : [];
+}
 function showWhy(li, why) {
   const small = li.querySelector('.row-text small');
   if (!small) return;
@@ -258,7 +271,7 @@ function applyFilter({ spoken = false } = {}) {
     const record = byId?.get(li.dataset.bottle);
     const found = !q ? { hit: true, why: [] } : record ? foundBy(record, q) : { hit: li.dataset.name.includes(q), why: [] };
     li.hidden = !found.hit;
-    showWhy(li, found.hit ? found.why : []);
+    showWhy(li, found.hit ? whyShown(found.why, q) : []);
     if (found.hit) shown++;
   });
   const empty = document.querySelector('.owned .filter-empty');
@@ -553,8 +566,9 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
     : '<p class="muted small">Every bottle in rotation got worn this month. Nice.</p>';
   // Copy for Claude heads the card: a token goes stale in a day, so it's
   // asked for often, and at the foot it was a phone screen and a half down.
-  const claude = `<button class="btn secondary compact" data-action="journal-claude">${icon.paste}Copy for Claude</button>
-    <p>Copies your last ten days, stars and switched-off bottles for Claude’s picks (no places).</p>`;
+  // What it copies is said when it's pressed (the toast) and in Settings ›
+  // Wear journal: a standing line here read as the heading's description.
+  const claude = `<button class="btn secondary compact" data-action="journal-claude">${icon.paste}Copy for Claude</button>`;
   return `<section class="card journal" aria-labelledby="journal-title">
     ${sectionHead(title, claude, { id: 'journal-title' })}
     ${list ? '<p class="muted small journal-scope">Every wear logged on this device, from any list.</p>' : ''}
@@ -1390,7 +1404,7 @@ export const actions = {
     const token = journalToken(state.history, hiddenIn(true), loadSkin(), { todayISO: deviceToday(), events: state.events });
     try {
       await navigator.clipboard.writeText(token);
-      app.showToast('<span>Copied. Paste it to Claude so its picks know what you’ve worn.</span>');
+      app.showToast('<span>Copied your last ten days, stars and switched-off bottles (no places). Paste it to Claude.</span>');
     } catch {
       app.openSheet({ kind: 'share-link', url: token, claude: true });
       document.getElementById('share-url')?.select();
