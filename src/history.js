@@ -490,6 +490,34 @@ export function wearGrid(history, todayISO, weeks = 53) {
   }));
 }
 
+/**
+ * How much of a list of bottles (`ids`) has been worn lately, from each
+ * one's latest wear, a bottle layered with another counting too: { wears
+ * (logged up to today), first (the log's earliest wear, null with none), age
+ * (days from it to today, today included), span (the days read: `days`, or
+ * the log's age when it's younger), total, worn (how many were worn within
+ * `days`), idle: [{ id, last, days }] for the rest, never worn first (last
+ * and days null), then the longest idle }. A Copy for Claude's wears read
+ * the same as the whole log's: it keeps each bottle's latest and the log's
+ * first, though not how many there were (its `counts` add up to that).
+ */
+export function rotationFacts(history, ids, todayISO, days = 90) {
+  const last = new Map();
+  let first = null, wears = 0;
+  for (const h of history) {
+    if (h.planned || h.date > todayISO) continue;
+    wears++;
+    if (!first || h.date < first) first = h.date;
+    for (const id of wornIds(h)) if (!last.has(id) || h.date > last.get(id)) last.set(id, h.date);
+  }
+  const age = first ? daysBetweenISO(first, todayISO) + 1 : 0;
+  const since = shiftISO(todayISO, -(days - 1));
+  const rows = [...new Set(ids.map(String))].map(id => ({ id, last: last.get(id) ?? null, days: last.has(id) ? daysBetweenISO(last.get(id), todayISO) : null }));
+  const idle = rows.filter(r => !r.last || r.last < since)
+    .sort((a, b) => (a.last === null) === (b.last === null) ? (b.days ?? 0) - (a.days ?? 0) : a.last === null ? -1 : 1);
+  return { wears, first, age, span: Math.min(days, age), total: rows.length, worn: rows.length - idle.length, idle };
+}
+
 // The last `weeks` calendar weeks up to today, Sunday first:
 // [[{ dateISO, day: entry|null, night: entry|null, future }...7], ...]
 export function journalCalendar(history, todayISO, weeks = 5) {

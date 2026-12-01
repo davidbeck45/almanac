@@ -10,6 +10,8 @@ import * as gaps from '../src/gaps.js';
 import * as styles from '../src/scent-styles.js';
 import * as discover from '../src/discover.js';
 import { doubles, DOUBLE_SIM } from '../src/doubles.js';
+import * as score from '../src/score.js';
+import { shiftISO } from '../src/history.js';
 import { state, setLikedStyles } from '../src/app/state.js';
 import { esc } from '../src/ui.js';
 import * as insights from '../src/views/wardrobe/insights.js';
@@ -86,6 +88,10 @@ test('Insights renders the report clean: the map, thin spots, strengths and sugg
   for (const id of ['cov-title', 'thin-title', 'fill-title', 'mix-title', 'more-title', 'start-title', 'doubles-title']) assert.match(html, new RegExp(`<h3 id="${id}"`));
   // The cards say what the headline says: thin with spots that fall short, further with only room to grow.
   assert.match(html, /<h3 id="thin-title">Where it’s thin<\/h3>[^]*<h3 id="fill-title">Bottles that would fill the gaps<\/h3>/);
+  // The picks sit right under the spots they answer; what each owned bottle is for comes after.
+  const at = id => html.indexOf(`<h3 id="${id}"`);
+  assert.ok(at('roles-title') > 0, 'the report has roles to draw');
+  assert.ok(at('cov-title') < at('thin-title') && at('thin-title') < at('fill-title') && at('fill-title') < at('roles-title'), 'score, map, thin spots, picks, then roles');
   const roomy = insights.insightsHTML({ ...model, report: { ...r, gaps: r.gaps.map(g => ({ ...g, status: 'room' })) } });
   assert.match(roomy, /Here’s where it could go further\.[^]*<h3 id="thin-title">Where it could go further<\/h3>[^]*<h3 id="fill-title">Bottles that would take it further<\/h3>/);
   assert.ok(!roomy.includes('Where it’s thin') && !roomy.includes('fill the gaps'));
@@ -107,6 +113,17 @@ test('a vial fills by status, and one that falls short as near as your best come
   assert.match(html, new RegExp(`data-value="${c.cell}"[^>]*aria-label="[^"]*: Falls short\\.[^"]*"><span class="vial[^"]*" data-status="gap" style="--lvl:${insights.vialLevel(c)};`), 'its level is set on the vial, its status said in words');
   assert.match(html, /Rarely comes up<\/span>/, 'the key has the dashed rim too');
   assert.match(html, /<li><span class="cov-na" aria-hidden="true"><\/span><span>Doesn’t come up<\/span><\/li>/, 'and the mark of a cell that never comes up');
+  // The key lists the statuses the map has, best first, and no others.
+  const key = r => [...insights.legendHTML(r, uses.length * 2 * bands.length).matchAll(/<span>([^<]+)<\/span><\/li>/g)].map(m => m[1]);
+  const had = new Set(report.coverage.map(x => x.status));
+  assert.ok(had.has('gap') && had.has('plenty'), [...had].join());
+  assert.deepEqual(key(report), [...['plenty', 'covered', 'room', 'thin', 'gap'].filter(s => had.has(s)).map(s => insights.STATUS_WORD[s]), 'Rarely comes up', 'Doesn’t come up']);
+  const allPlenty = { ...report, coverage: report.coverage.map(x => ({ ...x, status: 'plenty', weight: 0.02 })) };
+  assert.deepEqual(key(allPlenty), ['Plenty', 'Doesn’t come up'], 'nothing thin, nothing rare: neither in the key');
+  assert.deepEqual([...insights.legendHTML(allPlenty, allPlenty.coverage.length).matchAll(/<span>([^<]+)<\/span><\/li>/g)].map(m => m[1]), ['Plenty'], 'a map with every cell has no dot to explain');
+  // A closed range's degree sign is a part of its own, which a phone's narrow columns drop.
+  assert.match(html, /<small>[\d.]+–[\d.]+<span class="cov-deg">°<\/span><\/small>/);
+  assert.match(html, /<small>&lt;\d+°<\/small>/, 'an open range keeps its sign');
 });
 
 test('the map opens on the worst gap, and a cell’s detail names who covers it and who would beat them', () => {
@@ -158,6 +175,14 @@ test('the headline reads plainly, and the thin spots name what fills them', () =
   assert.match(folded, /data-action="ins-thin-all"[^>]*aria-expanded="false"><svg[^]*Show 8 more/);
   assert.equal((insights.thinHTML(many, { all: true }).match(/class="thin-row"/g) ?? []).length, 12);
   assert.match(insights.thinHTML(many, { all: true }), /Show fewer/);
+  // A row says its status as a chip, unless every row has the one the card's title names.
+  const chipsIn = r => (insights.thinHTML(r, { all: true }).match(/class="status-word"/g) ?? []).length;
+  assert.ok(new Set(report.gaps.map(g => g.status)).size > 1, 'his report has more than one kind of spot');
+  assert.equal(chipsIn(report), report.gaps.length, 'mixed spots: each says which it is');
+  assert.equal(chipsIn(room), 0, '"Where it could go further" over rows that are all room to grow');
+  assert.ok(!insights.thinHTML(room).includes('Room to grow'));
+  assert.equal(chipsIn({ ...report, gaps: report.gaps.map(g => ({ ...g, status: 'thin' })) }), 0, '"Where it’s thin" over rows that are all thin');
+  assert.equal(chipsIn({ ...report, gaps: report.gaps.map(g => ({ ...g, status: 'gap' })) }), report.gaps.length, 'rows that fall short say so under "Where it’s thin"');
   const zenith = report.picks.find(p => p.name === 'Zenith');
   if (zenith) assert.ok(html.includes(`data-id="${zenith.id}">Zenith</button>`), 'Zenith fills a thin spot');
   assert.ok(!/match;\s*$|NaN%/.test(html));
@@ -186,6 +211,39 @@ test('a suggestion card shows its fills against your best, its facts and its act
   // Under the cards, the value line every Insights list has, from the setting in use.
   assert.match(insights.picksHTML(report, { preferValue: true }), /Only bottles voters call great value\. <button class="link-btn" data-action="ins-value-note" data-value="fill">Show all/);
   assert.match(insights.picksHTML(report, { preferValue: false }), /Every price shown\. <button class="link-btn" data-action="ins-value-note" data-value="fill">Great value only/, 'so the link pressed has a successor');
+  // Its facts are a dotted line the stylesheet draws: no dot in the text to dangle where a narrow card wraps.
+  assert.match(html, /<p class="ins-facts dots"><span><b>★ \d\.\d\d · [\d,]+ votes<\/b><\/span><span class="visually-hidden">, <\/span><span>Great value<\/span><span class="visually-hidden">, <\/span><span>[^<]+<\/span><\/p>/);
+});
+
+test('the value note shows once under the picks and once for the styles half', () => {
+  const notes = html => [...html.matchAll(/data-action="ins-value-note" data-value="(\w+)"/g)].map(m => m[1]);
+  const base = { rows: [], stated: true, open: null, all: false, story: null, moreStarters: 0, error: '', doubles: doubles(owned), preferValue: true };
+  const group = { ids: ['skin'], title: 'More skin scents', href: '#/discover?styles=skin', picks: [] };
+  const starter = { style: styles.styleById('oud'), pick: null };
+  assert.deepEqual(notes(insights.stylesHTML({ ...base, groups: [group], starters: [starter] })), ['more'], 'under More of what you like, not again under the starters');
+  assert.deepEqual(notes(insights.stylesHTML({ ...base, groups: [], starters: [starter] })), ['start'], 'no liked style to list: under the starters');
+  assert.deepEqual(notes(insights.stylesHTML({ ...base, groups: [group], starters: [] })), ['more']);
+  assert.deepEqual(notes(insights.stylesHTML({ ...base, groups: [], starters: [] })), []);
+  assert.deepEqual(notes(insights.stylesHTML({ ...base, preferValue: null, groups: [group], starters: [starter] })), [], 'none before an answer says which it used');
+});
+
+test('a list’s Rotation reads its own bottles’ wears: a shared link on someone else’s journal stays unscored', () => {
+  const today = '2026-11-30';
+  // A journal of David's wears, and a shared list of nine other bottles.
+  const his = Array.from({ length: 40 }, (_, d) => ({ id: owned[d % 10].id, date: shiftISO(today, -d), slot: 'night' }));
+  const hers = Array.from({ length: 9 }, (_, i) => ({ id: `b${i}`, name: `Bottle ${i}` }));
+  assert.deepEqual(insights.listWears(his, hers), []);
+  const unscored = score.rotationPart(insights.listWears(his, hers), hers, today);
+  assert.deepEqual([unscored.value, unscored.text], [null, 'Log what you wear and this scores how much of your wardrobe gets worn.']);
+  // Read whole, the journal scored her list 0 for bottles it doesn't hold.
+  assert.equal(score.rotationPart(his, hers, today).value, 0);
+  // The list's own wears count, one layered with another list's bottle too, whichever went on first.
+  const mixed = [...his, { id: 'b1', date: today, slot: 'day' }, { id: owned[0].id, with: 'b2', date: shiftISO(today, -1), slot: 'day' }, { id: 'b3', with: owned[1].id, date: shiftISO(today, -2), slot: 'day' }];
+  assert.deepEqual(insights.listWears(mixed, hers).map(h => h.id), ['b1', owned[0].id, 'b3']);
+  // His own list reads his whole journal, a switched-off bottle's wears with it (the list whole, not only what's in rotation).
+  assert.equal(insights.listWears(his, owned).length, his.length);
+  assert.equal(insights.listWears(his, raw).length, his.length, 'ids as numbers or strings');
+  assert.deepEqual(insights.listWears(null, hers), []);
 });
 
 test('the style mix marks liked styles with a Like toggle and folds the long tail', () => {

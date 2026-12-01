@@ -1,6 +1,8 @@
 // Wardrobe › Insights: what kinds of fragrance the wardrobe still needs, in
 // two halves. Situations: the gap finder's report (src/gaps.js, asked of the
-// pool client) as a headline, a coverage map of each use against the weather
+// pool client) as a headline, the wardrobe's score out of 100 with the five
+// parts behind it (the report's `score`, src/score.js, with the journal's
+// Rotation added here), a coverage map of each use against the weather
 // by day and night, where it's thin, where it's strong, what each bottle
 // you own is for (the report's `roles`, src/roles.js), and the bottles that
 // would fill the gaps. Styles: the wardrobe's style mix (worked out here, from
@@ -8,12 +10,15 @@
 // style you don't own, and doubles (bottles that smell alike). The modules it
 // needs beyond the boot graph load when the pane first opens (parts.js).
 // Styles: src/css/wardrobe.css.
-import { esc, plural, cap, temp, deg } from '../../ui.js';
+import { esc, plural, cap, temp, deg, dotted } from '../../ui.js';
+import { isDisliked } from '../../engine.js';
+import { wornIds } from '../../history.js';
 import { icon, img, messageHTML, sectionHead, segHTML, switchHTML, sheetFrame, rowHTML } from '../../ui/components.js';
 import { askPool, warmPool } from '../../app/pool.js';
 import {
-  state, activeFragrances, findRecord, ownedIn, poolInputs, setPreferValue, setLikedStyles,
+  state, activeFragrances, rankedFragrances, sourceRecords, findRecord, ownedIn, poolInputs, setPreferValue, setLikedStyles,
 } from '../../app/state.js';
+import { wornToday } from '../wear/trip.js';
 import { loadWants, setWant } from '../../wishlist.js';
 import {
   libNow, loadLib, libFailed, likedFor, taggedWears, inputsKey, ownable, repaint, listLoading, ratingText, valueWord, riskText, fillsHTML, wantButton,
@@ -33,6 +38,7 @@ const ins = {
   slot: null, // Day or Night on narrow screens; null = the picked cell's
   allThin: false, // where it's thin shows every spot
   roles: new Set(), // the roles (ids) whose every bottle shows under "What each bottle is for"
+  part: undefined, // the score's part showing its detail (id); undefined = the lowest, null = none
   open: null, // the style mix row showing its bottles
   allStyles: false, // the style mix shows every style
   kept: new Set(), // styles unliked here: their rows stay put, so focus has somewhere to stay
@@ -114,6 +120,8 @@ export function sectionTitles(report) {
     fill: room ? 'Bottles that would take it further' : 'Bottles that would fill the gaps',
   };
 }
+// The status each of those titles says for every spot under it.
+const TITLED = { 'Where it could go further': 'room', 'Where it’s thin': 'thin' };
 
 /**
  * The line under the headline and its controls: the climate it read
@@ -150,7 +158,6 @@ function defaultCell(report) {
 const SERIOUS = ['gap', 'thin', 'room', 'covered', 'plenty', 'off'];
 const worstOf = (report, ids) => report.coverage.filter(c => ids.includes(c.cell))
   .sort((a, b) => SERIOUS.indexOf(a.status) - SERIOUS.indexOf(b.status) || b.severity - a.severity)[0] ?? null;
-const placeWords = c => `${c.band} ${SLOT_WORD[c.slot]}`;
 
 /** Feels-like bands as the map's columns: { id, label, range } in today's units. */
 export const bandColumns = bands => bands.map(b => ({
@@ -188,7 +195,9 @@ export function coverageHTML(report, { uses, bands, cell, slot, fresh = false })
     const only = has.length === 1 ? ` class="only-${has[0]}"` : '';
     return `<tr${only}><th scope="row">${esc(u.label)}${off ? '<small>Never</small>' : ''}</th>${slots.map(s => bands.map(b => td(u, s, b)).join('')).join('')}</tr>`;
   }).join('');
-  const heads = slots.map(s => bands.map(b => `<th scope="col" data-slot="${s}"${edge(s, b)}><span>${esc(b.label)}</span><small>${esc(b.range)}</small></th>`).join('')).join('');
+  // A closed range's degree sign is a part of its own: a phone's narrower columns leave it out (.cov-deg).
+  const range = b => esc(b.range).replace(/^(.+–.+)°$/, '$1<span class="cov-deg">°</span>');
+  const heads = slots.map(s => bands.map(b => `<th scope="col" data-slot="${s}"${edge(s, b)}><span>${esc(b.label)}</span><small>${range(b)}</small></th>`).join('')).join('');
   const groups = slots.map(s => `<th colspan="${bands.length}" data-slot="${s}"${edge(s, bands[0])}>${s === 'day' ? icon.sun : icon.moon}<span>${s === 'day' ? 'Day' : 'Night'}</span></th>`).join('');
   return `<div class="cov${fresh ? ' fill-in' : ''}" data-show="${show}">
     ${segHTML(slots.map(s => ({ value: s, label: s === 'day' ? 'Day' : 'Night', icon: s === 'day' ? icon.sun : icon.moon, on: s === show })), { action: 'ins-slot', label: 'Show the map for', cls: 'cov-toggle' })}
@@ -200,14 +209,26 @@ export function coverageHTML(report, { uses, bands, cell, slot, fresh = false })
         <tbody>${rows}</tbody>
       </table>
     </div>
-    <ul class="cov-legend" aria-label="Key">
-      ${LEGEND.map(s => `<li>${vial(s)}<span>${STATUS_WORD[s]}</span></li>`).join('')}
-      <li>${vial('covered', { rare: true })}<span>Rarely comes up</span></li>
-      <li><span class="cov-na" aria-hidden="true"></span><span>Doesn’t come up</span></li>
-    </ul>
+    <ul class="cov-legend" aria-label="Key">${legendHTML(report, uses.length * slots.length * bands.length)}</ul>
     <p class="muted small cov-note">Fuller is better covered. A mark at the top means your best falls short of the best out there. Select one to see your bottles there.</p>
     ${picked ? cellDetailHTML(picked, report) : ''}
   </div>`;
+}
+
+/**
+ * The map's key: the statuses its cells have, best first, then the dashed
+ * rim when a cell rarely comes up and the dot when one never does (`cells`:
+ * how many the map has room for). A wardrobe with nothing thin reads three
+ * lines, not seven.
+ */
+export function legendHTML(report, cells) {
+  const has = new Set(report.coverage.map(c => c.status));
+  const rare = report.coverage.some(c => c.status !== 'off' && c.weight < RARE);
+  return [
+    ...LEGEND.filter(s => has.has(s)).map(s => `<li>${vial(s)}<span>${STATUS_WORD[s]}</span></li>`),
+    rare ? `<li>${vial('covered', { rare: true })}<span>Rarely comes up</span></li>` : '',
+    report.coverage.length < cells ? '<li><span class="cov-na" aria-hidden="true"></span><span>Doesn’t come up</span></li>' : '',
+  ].join('');
 }
 
 /** How often a cell comes up, in words. */
@@ -267,6 +288,9 @@ export function thinHTML(report, { all = false } = {}) {
   const lead = folds ? `<p class="muted small thin-count">${n} situations could use a better bottle.${all ? '' : ' The biggest four:'}</p>` : '';
   const toggle = !folds ? ''
     : `<button class="btn tertiary compact mix-all${all ? ' less' : ''}" data-action="ins-thin-all" aria-controls="ins-thin-list" aria-expanded="${all}">${icon.chevron}<span>${all ? 'Show fewer' : `Show ${n - shown.length} more`}</span></button>`;
+  // Each row's status as a chip, unless every spot has the one the card's
+  // title already names ("Where it could go further" over rows of room to grow).
+  const chips = !report.gaps.every(g => g.status === TITLED[sectionTitles(report).thin]);
   return `${lead}<ul class="thin-list" id="ins-thin-list">${shown.map(g => {
     const worst = worstOf(report, g.cells);
     const fillers = report.picks.filter(p => p.fills.some(f => f.matters && g.cells.includes(f.cell)));
@@ -274,7 +298,7 @@ export function thinHTML(report, { all = false } = {}) {
       ${vial(g.status, { level: worst ? vialLevel(worst) : null })}
       <div class="thin-text">
         <h4><button class="thin-title" data-action="ins-cell" data-value="${esc(worst?.cell ?? g.cells[0])}">${esc(g.title)}</button></h4>
-        <p><span class="status-word" data-status="${esc(g.status)}">${STATUS_WORD[g.status]}</span> ${esc(thinLine(worst))}</p>
+        <p>${chips ? `<span class="status-word" data-status="${esc(g.status)}">${STATUS_WORD[g.status]}</span> ` : ''}${esc(thinLine(worst))}</p>
         ${fillers.length ? `<p class="thin-fix">Filled by ${fillers.map(p => `<button class="link-btn" data-action="open" data-ctx="" data-id="${esc(p.id)}">${esc(p.name)}</button>`).join(', ')}</p>` : ''}
       </div>
     </li>`;
@@ -291,6 +315,77 @@ export function strongHTML(report) {
     const more = Math.max(0, s.strong - 1);
     return `<li class="strong-row">${vial('plenty')}<div><b>Plenty for ${esc(s.title)}</b><span>${lead ? `${esc(lead)}${more ? ` and ${more} more` : ''}` : plural(s.strong, 'strong pick')}</span></div></li>`;
   }).join('')}</ul>`;
+}
+
+// What would raise a part, as its detail's last line: the bottle that would
+// (its name opens its page), where the starters are, or Worn's Gathering
+// dust; then the map's cell it's about.
+function scoreTipHTML(p) {
+  const t = p.tip, bits = [];
+  if (t?.kind === 'bottle') {
+    const named = t.name && t.text.startsWith(t.name);
+    bits.push(`<button class="link-btn" data-action="open" data-ctx="" data-id="${esc(t.id)}">${esc(named ? t.name : 'This bottle')}</button>${esc(named ? t.text.slice(t.name.length) : `: ${t.text}`)}`);
+  } else if (t?.kind === 'styles') {
+    bits.push(`${esc(t.text)} <button class="link-btn" data-action="ins-jump" data-value="start-title">See a starter for each</button>`);
+  } else if (t?.kind === 'worn') {
+    bits.push(`<a class="link-btn" href="#/wardrobe/worn">Gathering dust</a>${esc(t.text.replace(/^Gathering dust/, ''))}`);
+  }
+  if (p.cell) bits.push(`<button class="link-btn" data-action="ins-cell" data-value="${esc(p.cell)}">Show it on the map</button>`);
+  return bits.length ? `<p class="score-tip">${bits.join(' ')}</p>` : '';
+}
+
+/** The part of a score that opens first: the one that scores lowest, as the map opens on the worst gap. */
+export function weakestPart(score) {
+  const scored = (score?.parts ?? []).filter(p => p.score != null);
+  return scored.length ? scored.reduce((a, b) => (b.score < a.score ? b : a)).id : null;
+}
+
+/**
+ * The wardrobe's score (wardrobeScore in src/score.js, the journal's
+ * Rotation added): a ring as full as the score with its word and how it
+ * stands beside wardrobes of its size, then each part as a bar that opens
+ * what it read, where it's weakest and what would raise it (`open`: the
+ * part showing, undefined for the lowest, null for none), what the
+ * suggestions would make it, and Share. How the parts weigh is the guide's
+ * to say (Common questions), not every visit's. '' when the report carries
+ * none (an older worker's answer).
+ */
+export function scoreHTML(score, { open = undefined } = {}) {
+  if (!score?.parts?.length) return '';
+  const shown = open === undefined ? weakestPart(score) : open;
+  const rows = score.parts.map(p => {
+    const expanded = p.id === shown, unscored = p.score == null;
+    return `<li class="score-part${unscored ? ' unscored' : ''}">
+      <button class="score-main" data-action="ins-score-part" data-value="${esc(p.id)}" aria-expanded="${expanded}" aria-controls="score-${esc(p.id)}">
+        <span class="score-label">${esc(p.label)}</span>
+        <span class="score-track" aria-hidden="true">${unscored ? '' : `<span class="score-bar" style="width:${p.score}%"></span>`}</span>
+        <span class="score-n">${unscored ? '<span aria-hidden="true">—</span><span class="visually-hidden">not scored yet</span>' : `${p.score}<span class="visually-hidden"> of 100, ${esc(p.word)}</span>`}</span>
+        ${icon.chevron}
+      </button>
+      <div class="score-detail" id="score-${esc(p.id)}"${expanded ? '' : ' hidden'}>
+        <p>${esc([p.text, p.weak].filter(Boolean).join(' '))}</p>
+        ${scoreTipHTML(p)}
+      </div>
+    </li>`;
+  }).join('');
+  const after = score.after
+    ? `<p class="score-after">${esc(score.after.text)} <button class="link-btn" data-action="ins-jump" data-value="fill-title">See ${score.after.ids.length === 1 ? 'it' : 'them'}</button></p>`
+    : '';
+  return `<section class="card ins-score" aria-labelledby="score-title">
+    <header class="score-head">
+      <div class="score-dial" style="--v:${(score.total / 100).toFixed(2)}" aria-hidden="true"><b>${score.total}</b><small>of 100</small></div>
+      <div class="score-top">
+        <h3 id="score-title">Your wardrobe score</h3>
+        <p class="score-word"><span class="visually-hidden">${score.total} of 100: </span>${esc(score.word)}</p>
+        ${score.standing ? `<p class="score-stand">${esc(score.standing.text)}</p>` : ''}
+      </div>
+    </header>
+    <ul class="score-parts">${rows}</ul>
+    ${after}
+    <div class="score-foot">
+      <button class="btn tertiary compact" data-action="ins-score-share">${icon.share}Share this score</button>
+    </div>
+  </section>`;
 }
 
 // A bottle's share as a bar: what it leads, solid, within what it's in the
@@ -359,7 +454,7 @@ export function pickCardHTML(p, { wanted = false, owned = null } = {}) {
     <div class="ins-pick-body">
       <h4 class="ins-pick-name"><button class="pick-name-btn" data-action="open" data-ctx="" data-id="${esc(p.id)}">${esc(p.name)}</button></h4>
       <p class="ins-pick-brand">${esc([p.brand, p.year].filter(Boolean).join(', '))}</p>
-      <p class="ins-facts">${facts.map((t, i) => (i ? `<span>${esc(t)}</span>` : `<b>${esc(t)}</b>`)).join(' · ')}</p>
+      <p class="ins-facts dots">${dotted(facts.map((t, i) => (i ? esc(t) : `<b>${esc(t)}</b>`)))}</p>
       ${risk.reason ? `<p class="muted small">${esc(risk.reason)}</p>` : ''}
       ${fillsHTML(fills.length ? fills : p.fills)}
       ${p.nearest ? `<p class="muted small ins-near">${esc(nearestText(p.nearest))}.</p>` : ''}
@@ -411,8 +506,9 @@ export function styleMixHTML(rows, { open = null, stated = true, all = false } =
     : all && rows.length > MIX_ROWS + 2 ? `<button class="btn tertiary compact mix-all less" data-action="ins-mix-all" aria-controls="ins-mix-list" aria-expanded="true">${icon.chevron}<span>Show fewer</span></button>` : ''}`;
 }
 
-// Each part whole on its line: a narrow row wraps between them, never inside one.
-const pickMeta = p => [p.record.brand, ratingText(p.rating)?.split(' · ')[0], valueWord(p.value)].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join(' · ');
+// Each part whole on its line: a narrow row wraps between them, never inside
+// one, and never leaves a dot at a line's end or start (.dots).
+const pickMeta = p => `<span class="dots">${dotted([p.record.brand, ratingText(p.rating)?.split(' · ')[0], valueWord(p.value)].filter(Boolean).map(esc))}</span>`;
 
 /** "More skin scents": per group of liked styles, its top picks (undefined while loading, null when it failed). */
 export function moreHTML(groups, { wants = new Set() } = {}) {
@@ -497,17 +593,25 @@ export function usesSheetHTML({ uses, settings, tagged = 0 }) {
 // there (all 80 vials; wardrobe.css hides the second 40 below it).
 const mapSkeleton = (attrs = '') => `<div class="card sk-cov"${attrs}><span class="sk sk-line w40"></span><div class="sk-grid">${'<span class="sk sk-vial"></span>'.repeat(80)}</div></div>`;
 
+// The score in outline: its ring and its five bars.
+const scoreSkeleton = (attrs = '') => `<div class="card sk-score"${attrs}><div class="sk-score-head"><span class="sk sk-ring"></span><span class="sk-lines"><span class="sk sk-line w40"></span><span class="sk sk-line w70"></span></span></div>${'<span class="sk sk-line"></span>'.repeat(5)}</div>`;
+
 export function insightsSkeletonHTML() {
   return `<div class="insights" aria-busy="true" aria-label="Loading insights">
     <div class="ins-top"><span class="sk sk-line w70 sk-head"></span><span class="sk sk-line w40"></span></div>
+    ${scoreSkeleton()}
     ${mapSkeleton()}
     <div class="card sk-card"><span class="sk sk-line w40"></span><span class="sk sk-row"></span></div>
   </div>`;
 }
 
 /**
- * The whole pane from its model: { report, error, busy, fresh, uses,
- * bands, cell, slot, allThin, roles (the roles shown whole), context, wants (ids), ownedLabel (id -> label
+ * The whole pane from its model, in the order a wardrobe is read: the
+ * score, the map, where it's thin, the bottles that would fill that (right
+ * under the spots they answer, not a long card of roles later), then what
+ * each bottle you own is for. { report, error, busy, fresh, uses,
+ * bands, cell, slot, allThin, roles (the roles shown whole), score (the report's with the journal's
+ * Rotation; the report's own without), part (the score's part showing), context, wants (ids), ownedLabel (id -> label
  * | null), styles: stylesHTML's }. Each half has an h2 (the headline, Your
  * styles), its cards h3s.
  */
@@ -518,8 +622,9 @@ export function insightsHTML(m) {
   const rolesCard = r ? rolesHTML(r.roles, { open: m.roles }) : '';
   const situations = m.error && !r
     ? `<div class="card ins-error">${messageHTML({ glyph: icon.chart, title: 'Couldn’t work out your gaps', body: m.error, action: '<button class="btn primary" data-action="ins-retry">Try again</button>' })}</div>`
-    : !r ? mapSkeleton(' aria-busy="true" aria-label="Working out your gaps"')
-      : `<section class="card ins-cov" aria-labelledby="cov-title">
+    : !r ? `${scoreSkeleton(' aria-hidden="true"')}${mapSkeleton(' aria-busy="true" aria-label="Working out your gaps"')}`
+      : `${scoreHTML(m.score ?? r.score, { open: m.part })}
+      <section class="card ins-cov" aria-labelledby="cov-title">
         ${sectionHead('What you’re covered for', '', { ...h3, id: 'cov-title' })}
         ${coverageHTML(r, { uses: m.uses, bands: m.bands, cell: m.cell, slot: m.slot, fresh: m.fresh })}
       </section>
@@ -528,14 +633,14 @@ export function insightsHTML(m) {
         ${thinHTML(r, { all: m.allThin })}
         ${strongHTML(r)}
       </section>
-      ${rolesCard ? `<section class="card ins-roles" aria-labelledby="roles-title">
-        ${sectionHead('What each bottle is for', '', { ...h3, id: 'roles-title' })}
-        ${rolesCard}
-      </section>` : ''}
       <section class="ins-fill" aria-labelledby="fill-title">
         ${sectionHead(titles.fill, '<p>Picked as a set: each adds what the ones before it don’t.</p>', { ...h3, id: 'fill-title' })}
         ${picksHTML(r, { wants: m.wants, ownedLabel: m.ownedLabel, preferValue: m.context.preferValue })}
-      </section>`;
+      </section>
+      ${rolesCard ? `<section class="card ins-roles" aria-labelledby="roles-title">
+        ${sectionHead('What each bottle is for', '', { ...h3, id: 'roles-title' })}
+        ${rolesCard}
+      </section>` : ''}`;
   const h = r ? headline(r) : null;
   const s = m.styles;
   return `<div class="insights${m.busy ? ' busy' : ''}">
@@ -555,7 +660,10 @@ export function insightsHTML(m) {
 
 /**
  * Under a list "Prefer great value" narrows: what it shows, and the switch
- * (`where` tells the two apart, so focus stays on the one tapped).
+ * (`where` tells them apart, so focus stays on the one tapped). Once under
+ * the picks and once for the styles half: under More of what you like, or
+ * with no liked style to list, under the starters (three on one page said
+ * the same thing under the switch that already heads it).
  * preferValue: the setting in use, null before an answer says.
  */
 export function valueNoteHTML(preferValue, where) {
@@ -588,7 +696,7 @@ export function stylesHTML(s, wants = new Set()) {
     <section class="card ins-start" aria-labelledby="start-title">
       ${sectionHead('Styles you don’t own yet', '<p>One well-rated, safe, good-value bottle to start each.</p>', { ...h3, id: 'start-title' })}
       ${failed || startersHTML(s.starters, { wants, more: s.moreStarters })}
-      ${failed || !s.starters.length ? '' : valueNoteHTML(s.preferValue, 'start')}
+      ${failed || !s.starters.length || s.groups.length ? '' : valueNoteHTML(s.preferValue, 'start')}
     </section>
     <section class="card ins-doubles" aria-labelledby="doubles-title">
       ${sectionHead('Doubles', '', { ...h3, id: 'doubles-title' })}
@@ -702,11 +810,36 @@ function stylesModel(lib, owned) {
   };
 }
 
+/**
+ * The wears a list's Rotation reads: those of its own bottles (`records`,
+ * switched off or not), one layered with another counting too. The journal
+ * keeps every wear on the device, whichever list was ranked, and a shared
+ * link opens on a device whose wears are someone else's: read whole, Brooke's
+ * nine scored 0 for the bottles David wore.
+ */
+export function listWears(history, records) {
+  const ids = new Set(records.map(f => String(f.id)));
+  return (history ?? []).filter(h => wornIds(h).some(id => ids.has(id)));
+}
+
+// The report's score with the journal's Rotation: the bottles in rotation
+// (switched on, not rated 2★ or lower: the ones the score counts) against
+// the wears of the ranked list's bottles (listWears), up to the journal's
+// today; with none of them worn it stays unscored ("Log what you wear…").
+// The report's own when the score's module isn't in (a test's stand-in library).
+function scoreFor(lib) {
+  const score = ins.report?.score;
+  if (!score || !lib.score) return score ?? null;
+  return lib.score.withRotation(score, lib.score.rotationPart(listWears(state.history, sourceRecords()), rankedFragrances().filter(f => !isDisliked(f)), wornToday()));
+}
+
 function model(lib) {
   const owned = activeFragrances();
   const { gaps } = lib;
   return {
     report: ins.report,
+    score: scoreFor(lib),
+    part: ins.part,
     error: ins.error,
     busy: ins.busy,
     fresh: ins.fresh,
@@ -957,6 +1090,40 @@ export const actions = {
     ins.allThin = !ins.allThin;
     app.keepingFocus(el, '#app', app.renderPage);
     document.querySelector('#main [data-action="ins-thin-all"]')?.scrollIntoView({ block: 'nearest' });
+  },
+  // A part of the score: its detail opens in place, and closes when chosen again.
+  'ins-score-part'(el, app) {
+    ins.part = el.getAttribute('aria-expanded') === 'true' ? null : el.dataset.value;
+    app.keepingFocus(el, '#app', app.renderPage);
+  },
+  // From the score's card to the section a line points at: its heading takes
+  // focus, the section brought to the top.
+  'ins-jump'(el) {
+    const heading = document.getElementById(el.dataset.value);
+    if (!heading) return;
+    if (!heading.matches('a, button, input, [tabindex]')) heading.tabIndex = -1;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (heading.closest('section') ?? heading).scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+    heading.focus({ preventScroll: true });
+  },
+  // The score in a sentence or two, through the share sheet, else the
+  // clipboard, else the sheet to copy it by hand.
+  async 'ins-score-share'(el, app) {
+    const lib = libNow(), score = lib?.score && scoreFor(lib);
+    if (!score) return;
+    const text = lib.score.scoreSummary(score);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Almanac', text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      app.showToast('<span>Score copied</span>');
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      app.openSheet({ kind: 'share-link', url: text, score: true });
+      document.getElementById('share-url')?.select();
+    }
   },
   // A role's every bottle, or its first few again; its toggle stays in view as the list under it changes.
   'ins-roles-all'(el, app) {

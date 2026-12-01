@@ -367,7 +367,55 @@ button.cal-cell:active { transform: scale(0.95); }
 
 .insights { display: grid; gap: var(--s-4); }
 @container page (min-width: 600px) { .insights { gap: var(--s-5); } }
-.insights.busy :is(.ins-cov, .ins-thin, .ins-roles, .ins-fill) { opacity: 0.55; transition: opacity var(--dur-3); }
+.insights.busy :is(.ins-score, .ins-cov, .ins-thin, .ins-roles, .ins-fill) { opacity: 0.55; transition: opacity var(--dur-3); }
+
+/* The wardrobe's score: a ring as full as the score beside its word and how
+   it stands, then a bar a part, each opening what it read. */
+.ins-score { display: grid; gap: var(--s-3); }
+.score-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-4); }
+.score-dial { position: relative; display: grid; align-content: center; justify-items: center; width: 92px; aspect-ratio: 1; }
+/* The ring is its own layer, so the number over it isn't masked away. */
+.score-dial::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-round);
+  background: conic-gradient(var(--ambient) calc(var(--v) * 1turn), var(--fill-strong) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.score-dial b { font-family: var(--display); font-size: var(--fs-title-1); line-height: var(--lh-title-1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.score-dial small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.score-top { display: grid; gap: var(--s-0); min-width: 0; }
+.score-top h3 { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 500; }
+.score-word { font-family: var(--display); font-size: var(--fs-title-2); line-height: var(--lh-title-2); font-weight: 600; letter-spacing: -0.01em; }
+.score-stand { margin-top: var(--s-1); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.score-parts { display: grid; margin: 0 calc(-1 * var(--s-2)); }
+.score-main { display: grid; grid-template-columns: 88px minmax(0, 1fr) 28px 16px; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--hit); padding: 0 var(--s-2); border-radius: var(--r-control); text-align: left; }
+@media (hover: hover) { .score-main:hover { background: var(--fill-faint); } }
+.score-label { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 500; }
+.score-track { display: block; height: 8px; overflow: hidden; border-radius: var(--r-pill); background: var(--fill-strong); }
+.score-bar { display: block; height: 100%; min-width: 4px; border-radius: var(--r-pill); background: var(--ambient); }
+.score-n { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.score-part.unscored :is(.score-label, .score-n) { color: var(--text-secondary); }
+.score-main > svg { width: 16px; height: 16px; color: var(--text-tertiary); transform: rotate(90deg); transition: transform var(--dur-2) var(--ease-out); }
+.score-main[aria-expanded='true'] > svg { transform: rotate(-90deg); }
+.score-detail { display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-2) var(--s-3); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.score-detail > p:first-child { color: var(--text-primary); font-size: var(--fs-body); line-height: var(--lh-body); text-wrap: pretty; }
+.score-tip { color: var(--text-secondary); }
+.score-tip .link-btn, .score-after .link-btn { color: var(--text-primary); }
+.score-after { padding-top: var(--s-3); border-top: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.score-foot { display: flex; justify-content: flex-end; }
+.score-foot .btn { flex: none; margin-right: calc(-1 * var(--s-2)); }
+@container page (min-width: 600px) {
+  .score-dial { width: 104px; }
+  .score-main { grid-template-columns: 104px minmax(0, 1fr) 28px 16px; }
+}
+/* While it's worked out: the ring and five bars in outline. */
+/* About the card's height, so the map under it doesn't jump far when the score lands. */
+.sk-score { display: grid; align-content: start; gap: var(--s-4); min-height: 400px; }
+.sk-score-head { display: flex; align-items: center; gap: var(--s-4); }
+.sk-ring { flex: none; width: 92px; aspect-ratio: 1; border-radius: var(--r-round); }
 .ins-top, .ins-part { padding: var(--s-2) var(--s-1) 0; }
 .ins-part { margin-top: var(--s-6); }
 .ins-headline { font-family: var(--display); font-size: var(--fs-title-2); line-height: var(--lh-title-2); font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
@@ -437,7 +485,8 @@ button.cal-cell:active { transform: scale(0.95); }
 .cov-table th[scope='row'] small { display: block; color: var(--text-tertiary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 .cov-bands th { padding-bottom: var(--s-1); vertical-align: top; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); text-align: center; }
 /* The ranges are the bands' only legend: never below the caption size, and
-   on two lines ("40–" / "58°") in a column too narrow for one, never cut. */
+   never cut. On a phone they take one line (below): only a 320px one still
+   breaks them in two ("40–" / "58°"). */
 .cov-bands th small { display: block; color: var(--text-tertiary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 400; font-variant-numeric: tabular-nums; }
 .cov-slots th { padding-bottom: var(--s-2); color: var(--text-primary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-align: left; }
 .cov-slots th svg { display: inline-block; width: 14px; height: 14px; margin-right: var(--s-1); vertical-align: -2px; color: var(--ambient); }
@@ -453,9 +502,17 @@ button.cal-cell:active { transform: scale(0.95); }
   .cov-slots { display: none; }
   .cov[data-show='day'] [data-slot='night'], .cov[data-show='night'] [data-slot='day'] { display: none; }
   .cov[data-show='day'] tr.only-night, .cov[data-show='night'] tr.only-day { display: none; }
+  /* One slot's five bands share a phone with the uses' names, which need
+     80px ("Date Night"): the rest goes to the bands, so "40–58°" stays on
+     one line (at 92px a 390px phone's columns were a pixel short, and broke
+     three of the five after the dash). */
+  .cov-table col.cov-use { width: 80px; }
 }
-/* A 320px phone gives the bands the room the uses' names don't need. */
-@container page (max-width: 327px) { .cov-table col.cov-use { width: 80px; } }
+/* From a 360px phone a range fits its column on one line. Under 390px (a
+   356px column) the three middle ones do it without their degree sign,
+   which the first and last still carry: "<40° 40–58 58–72 72–84 84°+". */
+@container page (min-width: 328px) and (max-width: 739px) { .cov-bands th small { white-space: nowrap; } }
+@container page (min-width: 328px) and (max-width: 355px) { .cov-deg { display: none; } }
 @container page (min-width: 740px) {
   .cov-toggle { display: none; }
   .cov-table col.cov-use { width: 112px; }
@@ -560,7 +617,6 @@ button.cal-cell:active { transform: scale(0.95); }
 .ins-pick-brand { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .ins-facts { margin-top: var(--s-2); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .ins-facts b { color: var(--text-primary); font-weight: 500; }
-.ins-facts :is(b, span) { white-space: nowrap; }
 .ins-near, .ins-twin { margin-top: var(--s-3); }
 .ins-twin { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .ins-pick .action-row { margin-top: auto; padding-top: var(--s-4); }
@@ -630,9 +686,8 @@ button.cal-cell:active { transform: scale(0.95); }
 .ins-more-head { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 600; }
 .more-rows, .starter-rows { margin: var(--s-1) calc(-1 * var(--s-2)) 0; }
 .more-rows .row-text b, .starter-rows .row-text b { font-family: var(--display); font-style: italic; letter-spacing: -0.005em; }
-/* The brand, rating and value wrap rather than cut off mid-word. */
+/* The brand, rating and value wrap between them rather than cut off (.dots). */
 .more-rows .row-text small, .starter-rows .row-text small { white-space: normal; }
-.more-rows .row-text small > span, .starter-rows .row-text small > span { white-space: nowrap; }
 .ins-value-note { margin-top: var(--s-3); }
 .ins-value-note .link-btn { color: var(--text-primary); }
 .more-link { margin-top: var(--s-4); }
@@ -666,10 +721,9 @@ button.cal-cell:active { transform: scale(0.95); }
    under 740px of page, both slots' 10 from there, past the uses' column. */
 .sk-cov { display: grid; gap: var(--s-4); }
 /* The top padding stands in for the Day / Night toggle and the bands' heads. */
-.sk-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 116px 0 0 94px; }
+.sk-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 116px 0 0 82px; }
 .sk-grid .sk-vial { justify-self: center; width: 22px; height: 28px; margin: var(--s-2) 0; border-radius: 7px 7px 8px 8px; }
 .sk-grid .sk-vial:nth-child(n + 41) { display: none; }
-@container page (max-width: 327px) { .sk-grid { padding-left: 82px; } }
 @container page (min-width: 740px) {
   .sk-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); padding: 76px 0 0 114px; }
   .sk-grid .sk-vial:nth-child(n + 41) { display: block; }
@@ -737,4 +791,17 @@ button.cal-cell:active { transform: scale(0.95); }
   .mix-like[aria-pressed='true'] { border: 2px solid Highlight; }
   .cov-cell[aria-pressed='true'] { outline: 2px solid Highlight; }
   .use-row .seg button[aria-checked='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* The charts drawn with fills alone, which a forced palette drops: each
+     keeps its data in system colors (the numbers beside them stay as text).
+     The score: a part's bar in its track, and the ring's arc on a grey rest. */
+  .score-track, .role-bar, .month-bar { border: 1px solid CanvasText; }
+  .score-bar, .role-bar::after, .month-bar span { forced-color-adjust: none; background: CanvasText; }
+  .role-bar::before { forced-color-adjust: none; background: GrayText; }
+  .score-dial::before { forced-color-adjust: none; background: conic-gradient(CanvasText calc(var(--v) * 1turn), GrayText 0); }
+  /* Worn's year, day by day: an empty frame for a day with no wear, half
+     full for one, full for day and night; today in the highlight color. */
+  .year-cells > span:not(.ahead), .year-key > span { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 1px GrayText; }
+  .year-cells > [data-n='1'], .year-key > [data-n='1'] { background: linear-gradient(0deg, CanvasText 50%, Canvas 0); box-shadow: inset 0 0 0 1px CanvasText; }
+  .year-cells > [data-n='2'], .year-key > [data-n='2'] { background: CanvasText; box-shadow: none; }
+  .year-cells > [data-today] { outline: 2px solid Highlight; outline-offset: 1px; }
 }

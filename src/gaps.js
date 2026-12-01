@@ -147,7 +147,8 @@ const SLOT_WORD = { day: 'days', night: 'nights' };
 const BAND_ORDER = Object.fromEntries(BANDS.map((b, i) => [b.id, i]));
 // "cold", "cold and cool", "cold to mild"; "any" for all five.
 const bandsText = bands => (bands.length === BANDS.length ? 'any' : bands.length > 2 ? `${bands[0]} to ${bands.at(-1)}` : list(bands));
-const placeText = (slot, bands) => (bands.length === BANDS.length ? `any ${slot}` : `${bandsText(bands)} ${SLOT_WORD[slot]}`);
+/** Bands of one slot in words: "cold nights", "cold and cool days", "cold to mild nights", "any night" for all five. */
+export const placeText = (slot, bands) => (bands.length === BANDS.length ? `any ${slot}` : `${bandsText(bands)} ${SLOT_WORD[slot]}`);
 
 /** "Office on cold days", "Formal on cold and cool nights", "Date Night on any night". */
 export function cellTitle(use, slot, bands) {

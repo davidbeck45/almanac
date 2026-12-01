@@ -23,8 +23,10 @@
 // them). The questions that suggest bottles say which preferValue they
 // used. By type, payload -> result:
 //   report   { owned, exclude?, summary?, shares? | uses?, preferValue?, mists?, k? }
-//            -> gapReport; each pick's twin and nearest carry their records, and `roles` says what
-//               each owned bottle is for (rolesJSON in src/roles.js, off the same context)
+//            -> gapReport; each pick's twin and nearest carry their records, `roles` says what
+//               each owned bottle is for (rolesJSON in src/roles.js, off the same context), and
+//               `score` is the wardrobe's score (wardrobeScore in src/score.js, off it too; its
+//               Rotation unscored: the asker adds the journal's, withRotation)
 //   check    { owned, exclude?, id | record (or ids | records), liked?, stated?, summary?, shares? | uses?, preferValue?, mists? }
 //            -> checkJSON plus the bottle's record, styles and the liked styles it shows
 //               ({ checks } for several)
@@ -50,6 +52,7 @@ import { loadPool, fromPool, loadPoolStyles, loadAbout, fragranticaLibrary } fro
 import { poolRowOf, preferValueDefault, familyIndex, ownedVectors, PREFER_VALUE } from './candidates.js';
 import { gapContext, gapReport, buyCheck, checkJSON, warmPoolTable, DEFAULT_CLIMATE } from './gaps.js';
 import { bottleRoles, rolesJSON } from './roles.js';
+import { wardrobeScore } from './score.js';
 import { sharesFrom } from './uses.js';
 import {
   discoverContext, likedStyles, moreOfStyles, defaultSeeds, moreLike, searchNotes, trending, trendSince, dupeIds, dupesOf, whyLine, addCloneVotes, scoresOf,
@@ -304,6 +307,8 @@ const TASKS = {
     // switched-off ones (kept with the wardrobe) are listed apart.
     const { hidden } = await ownedFor(cache, p, await poolOf(cache));
     report.roles = await timed(ms, 'task', () => rolesJSON(bottleRoles(ctx, { hidden: hidden.filter(f => f.name) })));
+    // The wardrobe's score, read off the same table, with what the picks would make it.
+    report.score = await timed(ms, 'task', () => wardrobeScore(ctx, { picks: report.picks }));
     return report;
   },
 

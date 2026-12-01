@@ -21,6 +21,8 @@
 //   node scripts/recommend.mjs --gaps [--city X] [--uses "office=often,formal=never"] [--value | --no-value] [--top N]
 //   node scripts/recommend.mjs --roles [--city X] [--uses "office=often,formal=never"]
 //                                                         (what the wardrobe is missing, and bottles that fill it)
+//   node scripts/recommend.mjs --score [--city X] [--uses "office=often"] [--journal TOKEN]
+//                                                         (the wardrobe's score out of 100, part by part, and what would raise it)
 //   node scripts/recommend.mjs --check "Shalimar Millesime Tonka" [--style "skin,clean"]   (whether a bottle is worth buying; name or id)
 //   node scripts/recommend.mjs --style "skin,clean,intimate" [--all] [--lean masculine]   (bottles to buy that are those styles)
 //   node scripts/recommend.mjs --more-like "Liquid Brun,Amber Empire"   (bottles to buy that smell like them)
@@ -47,7 +49,7 @@
 // gap finder reads its wears' occasions into the use shares.
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { rank, planWindows, comfortRange, eventPhrase } from '../src/engine.js';
+import { rank, planWindows, comfortRange, eventPhrase, isDisliked } from '../src/engine.js';
 import { blendPicks, bestPairs, checkPair, blendJSON, bagLayers, pairLine, describeBottle, bottleFacts, wordsJSON, smellOf } from '../src/blend.js';
 import { OCCASIONS, occasionById, findOccasion } from '../src/occasions.js';
 import { findIn } from '../src/find.js';
@@ -70,6 +72,7 @@ import { pickGapLine, whyParts, whyNotes } from '../src/contrast.js';
 import { matchPct, ordinal, listLabel, displayReasons } from '../src/ui.js';
 import { gapContext, gapReport, buyCheck, checkJSON, ratingText, DEFAULT_CLIMATE, USES, useLabel } from '../src/gaps.js';
 import { ROLES, bottleRoles, rolesJSON, shareText as wearShare } from '../src/roles.js';
+import { wardrobeScore, withRotation, rotationPart } from '../src/score.js';
 import { fetchClimate } from '../src/climate.js';
 import { parseUses, sharesFrom } from '../src/uses.js';
 import {
@@ -103,6 +106,7 @@ const MODES = [
   ['check', [...PLACE, 'uses', 'value', 'no-value', 'style', 'mists']],
   ['gaps', [...PLACE, 'uses', 'value', 'no-value', 'mists', 'top']],
   ['roles', [...PLACE, 'uses']],
+  ['score', [...PLACE, 'uses', 'value', 'no-value', 'mists']],
   ['style', [...FILTERS, 'all', 'top']],
   ['more-like', [...FILTERS, 'top']],
   ['notes', [...FILTERS, 'top']],
@@ -147,17 +151,17 @@ function insteadOf(key, mode, name, args) {
     case 'from': case 'to': return `${off}; --from and --to give --pack its dates${mode === 'date' ? '' : ' (for one day\'s picks, use --date)'}`;
     case 'max': return `${off}; it's how many bottles --pack packs`;
     case 'occasion':
-      if (mode === 'gaps' || mode === 'check' || mode === 'roles') return `${off}; say how often you dress for it with --uses "${findOccasion(args.occasion)?.id ?? 'OCCASION'}=often"`;
+      if (mode === 'gaps' || mode === 'check' || mode === 'roles' || mode === 'score') return `${off}; say how often you dress for it with --uses "${findOccasion(args.occasion)?.id ?? 'OCCASION'}=often"`;
       if (suggesting) return `${off}; narrow suggestions with --season or --slot`;
       return off;
     case 'value': case 'no-value': return suggesting ? `${off}; for value picks, set a floor with --min-value 3.8` : mode === 'roles' ? `${off}, which reads only the bottles you own; it goes with --gaps and --check` : `${off}; it goes with --gaps and --check`;
-    case 'uses': return `${off}; it goes with --gaps, --check and --roles`;
+    case 'uses': return `${off}; it goes with --gaps, --check, --roles and --score`;
     case 'with': return `${off}; it names the second bottle of a pair for --layer NAME`;
     case 'style': return `${off}; --style on its own lists bottles of a style, and with --check names the styles you like`;
     case 'all': return `${off}; it goes with --style`;
     case 'season': case 'lean': case 'min-value': case 'min-rating': return `${off}; it filters --style, --more-like, --notes and --trending`;
     case 'mists': return `${off}; it lets body mists into --gaps, --check, --style, --more-like, --notes and --trending`;
-    case 'top': return mode === 'roles' ? `${off}, which lists every bottle you own` : mode === 'week' ? `${off}, which gives each window's pick; --date gives a day's ranking with reasons` : off;
+    case 'top': return mode === 'roles' ? `${off}, which lists every bottle you own` : mode === 'score' ? `${off}; --gaps --top N lists more of the bottles that would raise it` : mode === 'week' ? `${off}, which gives each window's pick; --date gives a day's ranking with reasons` : off;
     case 'city': case 'loc':
       if (suggesting) return `${off}; suggestions don't read the weather, so narrow them with --season or --slot`;
       return mode === 'ideal' ? `${off}; it reads every temperature` : off;
@@ -357,6 +361,7 @@ async function main() {
         spray: { type: 'string' },
         gaps: { type: 'boolean', default: false },
         roles: { type: 'boolean', default: false },
+        score: { type: 'boolean', default: false },
         check: { type: 'string' },
         uses: { type: 'string' },
         value: { type: 'boolean', default: false },
@@ -917,7 +922,7 @@ async function main() {
   // What the wardrobe is missing and what would fill it (src/gaps.js), or
   // whether one bottle is worth buying. The climate is the place's (--city or
   // --loc: one archive call) or, without one, the ten temperate cities'.
-  if (args.gaps || args.check || args.roles) {
+  if (args.gaps || args.check || args.roles || args.score) {
     if (args.value && args['no-value']) fail('Pass --value or --no-value, not both');
     // "How you wear", refined by the journal's wears as the app's Insights does.
     let shares = null;
@@ -974,6 +979,40 @@ async function main() {
       }
       if (!roles.bottles.length && !roles.out.length) console.log('\nNo bottles to read.');
       console.log('\nA lead is the best you own for a situation; in the mix means close enough to take turns.');
+      return;
+    }
+
+    // The wardrobe's score (src/score.js): the same table as one number out
+    // of 100, part by part, with the journal's wears for Rotation.
+    if (args.score) {
+      const report = gapReport(ctx, { k: 5 });
+      let score = wardrobeScore(ctx, { picks: report.picks });
+      if (journal) {
+        // A Copy for Claude carries part of the log; its counts add up to all of it.
+        const wears = journal.counts ? Object.values(journal.counts).reduce((sum, n) => sum + n, 0) : null;
+        score = withRotation(score, rotationPart(history, fragrances.filter(f => !isDisliked(f)), today, { wears }));
+      }
+      const { lift, ...plain } = score;
+      if (args.json) {
+        console.log(JSON.stringify({ climate: where, preferValue: ctx.preferValue, owned: fragrances.length, uses: Object.fromEntries(USES.map(u => [u.id, shares?.[u.id] ?? u.share])), journal: freshness || false, ...plain }, null, 2));
+        return;
+      }
+      console.log(`${fragrances.length} bottles · climate: ${where} · ${valueText}`);
+      console.log(`How you wear: ${USES.map(u => `${useLabel(u)} ${pct(shares?.[u.id] ?? u.share)}`).join(', ')}`);
+      console.log(`\nWardrobe score: ${score.total} of 100 · ${score.word}`);
+      if (score.standing) console.log(score.standing.text);
+      console.log('');
+      for (const part of score.parts) {
+        const unscored = part.score == null;
+        console.log(`  ${part.label.padEnd(10)} ${unscored ? ' —' : String(part.score).padStart(3)}${unscored ? '' : `  ${part.word}`}`);
+        // Without a journal, Rotation says how to give it one.
+        const text = unscored && part.id === 'rotation' && !journal
+          ? 'Not scored without the journal: send the app\'s Copy for Claude (Wardrobe › Worn) with --journal.' : part.text;
+        console.log(`    ${[text, part.weak].filter(Boolean).join(' ')}`);
+        if (part.tip) console.log(`    ${part.tip.text}`);
+      }
+      console.log(`\n${score.after ? `To raise it: ${score.after.text} --gaps says what each fills.` : report.picks.length ? 'The bottles --gaps suggests wouldn\'t move it by a point.' : 'Nothing in the pool would raise what it covers by enough.'}`);
+      console.log(`${CREDIT}.`);
       return;
     }
 
@@ -1559,6 +1598,7 @@ const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,N
        node scripts/recommend.mjs --spray NAME [--city NAME | --loc LAT,LON[,NAME]] [--date YYYY-MM-DD] [--occasion ID] [--slot day|night] [--json]
        node scripts/recommend.mjs --gaps [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--value | --no-value] [--mists] [--top N] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]
        node scripts/recommend.mjs --roles [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]
+       node scripts/recommend.mjs --score [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--value | --no-value] [--mists] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]
        node scripts/recommend.mjs --check NAME|ID|id:ID [--city NAME | --loc LAT,LON[,NAME]] [--uses …] [--value | --no-value] [--style STYLE,STYLE] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--json]
        node scripts/recommend.mjs (--style STYLE,STYLE|liked [--all] | --more-like NAME,NAME|favorites | --notes "NOTE NOTE" | --trending) [--season S,S] [--slot day|night] [--lean feminine|unisex|masculine] [--min-value V] [--min-rating R] [--mists] [--top N] [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --dupes NAME [--top N] [--json]`;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   journalStats, journalCalendar, journalExport, toggleWear, parseJournal, occasionCounts, loadHistory,
   journalToken, journalFromToken, readJournal, isJournalToken, journalFreshness, RECENT_DAYS, shiftISO,
-  wearStamp, stampedWindow, addPraise, praiseStats, MAX_PRAISE, wearStreak, wearGrid,
+  wearStamp, stampedWindow, addPraise, praiseStats, MAX_PRAISE, wearStreak, wearGrid, rotationFacts,
 } from '../src/history.js';
 import { ROTATION_PENALTY } from '../src/engine.js';
 import { windowOn, week } from '../src/weather.js';
@@ -335,7 +335,7 @@ test('compliments count by bottle over a span, most first, and the journal’s o
   assert.deepEqual(occasionCounts(log), { untagged: 8 }, 'and they change no count of wears');
 });
 
-// ---------- Streaks and the year day by day ----------
+// ---------- Streaks, the year day by day, and what's been worn lately ----------
 
 const wearsOn = (dates, slot = 'night') => dates.map((date, i) => ({ id: String.fromCharCode(97 + (i % 5)), date, slot }));
 const run = (endISO, days) => Array.from({ length: days }, (_, d) => shiftISO(endISO, -d));
@@ -372,4 +372,26 @@ test('the year grid is a column a week, Sunday first, ending on this week, with 
   assert.deepEqual(last.map(c => c.future), [false, false, true, true, true, true, true]);
   assert.equal(grid.at(-2)[6].wears, 1, 'Saturday the 28th');
   assert.equal(wearGrid(log, today, 4).length, 4);
+});
+
+test('rotation facts read each bottle’s latest wear, a layered one too, over the days asked', () => {
+  const today = '2026-11-30';
+  const log = [
+    { id: 'a', date: today, slot: 'night' },
+    { id: 'b', date: shiftISO(today, -20), slot: 'day', with: 'c' },
+    { id: 'd', date: shiftISO(today, -100), slot: 'night' },
+    { id: 'a', date: shiftISO(today, -120), slot: 'night' },
+    { id: 'z', date: shiftISO(today, 2), slot: 'night' },
+  ];
+  const facts = rotationFacts(log, ['a', 'b', 'c', 'd', 'e', 'e'], today, 90);
+  assert.deepEqual([facts.wears, facts.first, facts.age, facts.span, facts.total, facts.worn], [4, shiftISO(today, -120), 121, 90, 5, 3]);
+  // Never worn first, then the longest idle.
+  assert.deepEqual(facts.idle, [{ id: 'e', last: null, days: null }, { id: 'd', last: shiftISO(today, -100), days: 100 }]);
+  // A log younger than the days asked reads its own age.
+  const young = rotationFacts(log.slice(0, 2), ['a', 'b'], today, 90);
+  assert.deepEqual([young.age, young.span, young.worn, young.idle], [21, 21, 2, []]);
+  assert.deepEqual(rotationFacts([], ['a'], today), { wears: 0, first: null, age: 0, span: 0, total: 1, worn: 0, idle: [{ id: 'a', last: null, days: null }] });
+  // The edge of the span: worn 89 days ago is in, 90 is out.
+  const edge = rotationFacts([{ id: 'a', date: shiftISO(today, -89), slot: 'day' }, { id: 'b', date: shiftISO(today, -90), slot: 'day' }], ['a', 'b'], today, 90);
+  assert.deepEqual([edge.worn, edge.idle.map(r => r.id)], [1, ['b']]);
 });

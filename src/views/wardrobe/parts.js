@@ -9,14 +9,16 @@ import { occasionCounts } from '../../history.js';
 import { state, activeFragrances, hiddenIn, viewingDemo, findRecord, library } from '../../app/state.js';
 
 // ---------- Modules loaded on demand ----------
-// The gap finder's labels, "How you wear", the scent styles and doubles stay
-// out of the boot graph (src/app/state.js poolInputs loads the first two the
-// same way); the pane shows a skeleton until they're in.
+// The gap finder's labels, "How you wear", the scent styles, doubles and the
+// wardrobe's score (its Rotation, its share text) stay out of the boot graph
+// (src/app/state.js poolInputs loads the first two the same way); the pane
+// shows a skeleton until they're in.
 
 let lib = null, loading = null, failed = null;
 let importLib = () => Promise.all([
   import('../../gaps.js'), import('../../uses.js'), import('../../scent-styles.js'), import('../../discover.js'), import('../../doubles.js'),
-]).then(([gaps, uses, styles, discover, doubles]) => ({ gaps, uses, styles, discover, doubles }));
+  import('../../score.js'),
+]).then(([gaps, uses, styles, discover, doubles, score]) => ({ gaps, uses, styles, discover, doubles, score }));
 
 /** The modules, once loaded (null before). */
 export const libNow = () => lib;

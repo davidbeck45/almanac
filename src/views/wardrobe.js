@@ -869,13 +869,15 @@ export function customSheetHTML({ name = '', brand = '', accords = [], seasons =
  * clipboard took it: the whole link in a field, selected, and Copy. With
  * `claude`, the wear journal's Copy for Claude token the same way; with
  * `bottle` (its name), the link to one bottle's page; with `summary`,
- * Worn's summary in words.
+ * Worn's summary in words; with `score`, Insights' score in words.
  */
-export function shareSheetHTML({ url, name = '', copied = false, claude = false, bottle = '', summary = false }) {
+export function shareSheetHTML({ url, name = '', copied = false, claude = false, bottle = '', summary = false, score = false }) {
   const words = claude
     ? { title: 'Copy for Claude', lede: 'Paste it to Claude so its picks know what you’ve worn: your last ten days of wears, your stars and the bottles you switched off. No places.', field: 'For Claude', copy: 'Copy', done: 'Copied' }
     : summary
     ? { title: 'Share your summary', lede: 'Your wears in a few sentences, to paste anywhere. No places or dates.', field: 'Summary', copy: 'Copy', done: 'Copied' }
+    : score
+    ? { title: 'Share your score', lede: 'Your wardrobe’s score in a sentence or two, to paste anywhere. No bottle names.', field: 'Score', copy: 'Copy', done: 'Copied' }
     : bottle
     ? { title: 'Share link', lede: `Send it to anyone: it opens ${esc(bottle)} in Almanac, with what it smells like and how it would suit their own bottles.`, field: 'Link', copy: 'Copy link', done: 'Link copied' }
     : { title: 'Share link', lede: `Send it to anyone: it opens ${name ? `${esc(name)}’s` : 'these'} bottles in Almanac, ranked for their weather.`, field: 'Link', copy: 'Copy link', done: 'Link copied' };
