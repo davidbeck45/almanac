@@ -9,6 +9,7 @@
 import { steadyShares, SEASONS } from './engine.js';
 import { topStyles, wearsClose } from './scent-styles.js';
 import { sayNote } from './layering.js';
+import { SYNONYMS } from './similar.js';
 import { describeBottle, smellOf } from './blend.js';
 
 // A season is a bottle's from this share of its steadied votes (its best
@@ -38,6 +39,14 @@ const FILLER = new Set(['for', 'the', 'a', 'an', 'my', 'and', 'with', 'of', 'in'
 // At most this many matched facets are named on a row.
 const WHY_MAX = 3;
 
+// A note is found by any of its names (SYNONYMS, which Discover's notes search
+// reads too): "cocoa" finds a bottle that lists cacao, "incense" one with
+// olibanum or frankincense, each said as the bottle has it.
+const wordsOf = text => String(text).toLowerCase().split(/[^a-z0-9']+/i).filter(Boolean);
+const OTHER_NAMES = SYNONYMS.flatMap(group => group.map(name => ({ run: wordsOf(name), others: group.filter(other => other !== name).flatMap(wordsOf) })));
+const hasRun = (words, run) => words.some((_, i) => run.every((word, j) => words[i + j] === word));
+const otherNames = words => [...new Set(OTHER_NAMES.filter(({ run }) => hasRun(words, run)).flatMap(({ others }) => others))].filter(word => !words.includes(word));
+
 const facets = new WeakMap();
 
 /**
@@ -52,7 +61,7 @@ const facets = new WeakMap();
 export function facetsOf(record) {
   if (facets.has(record)) return facets.get(record);
   const out = [];
-  const add = (kind, label, also = []) => out.push({ kind, label, words: [...label.toLowerCase().split(/[^a-z0-9']+/i).filter(Boolean), ...also] });
+  const add = (kind, label, also = []) => out.push({ kind, label, words: [...wordsOf(label), ...also] });
   const accords = Object.keys(record.accords ?? {});
   if (record.season && record.dayNight) {
     const { season, dayNight } = steadyShares(record);
@@ -68,7 +77,9 @@ export function facetsOf(record) {
   }
   // The feel its page gives it ("dark", "creamy", "warm"), so the words read there find it here.
   if (accords.length && record.season && record.dayNight) for (const word of smellOf(record).feel) add('feel', word);
-  for (const accord of accords) if (record.accords[accord] >= ACCORD_MIN && !out.some(f => f.label === accord.toLowerCase())) add('accord', accord.toLowerCase());
+  for (const accord of accords) {
+    if (record.accords[accord] >= ACCORD_MIN && !out.some(f => f.label === accord.toLowerCase())) add('accord', accord.toLowerCase(), otherNames(wordsOf(accord)));
+  }
   if (accords.length) {
     for (const style of topStyles(record)) if (!style.leans) add('style', style.label.toLowerCase());
     if (wearsClose(record)) add('style', 'wears close', ['intimate', 'quiet']);
@@ -78,7 +89,9 @@ export function facetsOf(record) {
     const label = sayNote(note);
     if (seen.has(label.toLowerCase())) continue;
     seen.add(label.toLowerCase());
-    add('note', label);
+    // Its page's second name for it too ("nagarmotha", of "Cypriol Oil or Nagarmotha"), which the label leaves out.
+    const words = wordsOf(label), second = / or |, |\//.test(note) ? wordsOf(note).filter(word => word !== 'or' && !words.includes(word)) : [];
+    add('note', label, [...second, ...otherNames([...words, ...second])]);
   }
   facets.set(record, out);
   return out;

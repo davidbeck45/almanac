@@ -43,6 +43,7 @@
 import { heaviness, accordNoun } from './accords.js';
 import { targetSeasonWeights, seasonFit, targetHeaviness, isSticky, steadyShares, performanceLevel, SEASONS } from './engine.js';
 import { styleScores } from './scent-styles.js';
+import { spellNote } from './similar.js';
 
 // First match wins, so specific names come before the words they contain
 // ("orange blossom" before "orange", "bourbon vanilla" before "bourbon").
@@ -54,72 +55,73 @@ const NOTE_FAMILIES = [
   [/benzoin/, 'vanilla', 'balsamic'],
   [/vanill/, 'vanilla'],
   [/civet|castoreum|animalic|indol/, 'animalic'],
-  [/oud|agarwood|kyara/, 'oud', 'woody'],
+  [/\boud|aoud|agarwood|kyara/, 'oud', 'woody'],
   [/praline/, 'caramel', 'nutty'],
   [/caramel|toffee|butterscotch|dulce/, 'caramel'],
   [/sugar cane/, 'sweet', 'green'],
-  [/meringue|sugar|syrup|waffle|marshmallow|candy|cotton|biscuit|cookie|cake|pastry/, 'sweet'],
-  [/honey|beeswax/, 'honey'],
+  [/meringue|sugar|syrup|waffle|marshmallow|candy|biscuit|cookie|cake|pastry/, 'sweet'],
+  [/honey(?!suckle|dew)|beeswax/, 'honey'],
   [/cacao|cocoa|chocolate|coffee|espresso/, 'cacao'],
   [/almond milk/, 'almond', 'lactonic'],
   [/almond|marzipan|cherry pit/, 'almond'],
   [/coconut milk|coconut cream/, 'coconut', 'lactonic'],
   [/coconut(?! water)/, 'coconut'],
   [/hazelnut|pistachio|peanut|sesame|chestnut|walnut|\bnuts?\b/, 'nutty'],
-  [/milk|cream|rice|butter|lacton|yogurt|cheese/, 'lactonic'],
+  [/milk|cream|\brice|(?<!iris |orris )butter(?!fly|cup)|lacton|yogurt|cheese/, 'lactonic'],
   [/tobacco/, 'tobacco'],
-  [/whisk|bourbon|\brum\b|cognac|brandy|liquor|wine|champagne|beer/, 'whiskey'],
+  [/whisk|bourbon(?! geranium| vetiver| pepper| rose)|\brum\b|cognac|brandy|liquor|wine|champagne|prosecco|calvados|beer/, 'whiskey'],
   [/leather|suede|birch/, 'leather'],
   [/labdanum|cistus/, 'balsamic', 'amber'],
   [/elemi/, 'balsamic', 'fresh spicy'],
-  [/incense|olibanum|frankincense|myrrh|styrax|opoponax|palo santo|resin|copal|balsam|tolu|peru/, 'balsamic'],
+  [/incense|olibanum|frankincense|myrrh|styrax|opoponax|palo santo|resin|copal|balsam|tolu|\bperu\b/, 'balsamic'],
   [/ambrox|ambergris|cetalox/, 'amber', 'woody', 'musky'],
   [/amberwood|moxalone/, 'amber', 'woody'],
   [/amber/, 'amber'],
   [/saffron/, 'warm spicy', 'leather'],
   [/immortelle/, 'warm spicy', 'honey'],
   [/oriental/, 'warm spicy', 'amber'],
-  [/cinnamon|clove|nutmeg|cumin|anise|allspice|spicy notes|curry/, 'warm spicy'],
+  [/cinnam|clove|nutmeg|cumin|anise|licorice|liquorice|allspice|spicy notes|curry/, 'warm spicy'],
   [/mint/, 'herbal', 'fresh'],
-  [/pink pepper/, 'fresh spicy', 'fruity'],
+  [/pink pepper|baie rose|rose pepper/, 'fresh spicy', 'fruity'],
   [/cardamom/, 'fresh spicy', 'aromatic'],
   [/ginger(?! flower)/, 'fresh spicy', 'citrus'],
   [/pepper|coriander|timur|juniper/, 'fresh spicy'],
   [/lavender|lavandin/, 'lavender', 'aromatic'],
   [/iris|orris/, 'iris', 'powdery'],
+  [/violet lea/, 'green', 'aquatic'],
   [/violet/, 'violet', 'powdery'],
   [/neroli/, 'white floral', 'citrus'],
-  [/jasmin|tuberose|orange blossom|ylang|gardenia|frangipani|hedione|white flower|ginger flower|magnolia|lily/, 'white floral'],
+  [/jasmin|tuberose|orange blossom|orange flower|ylang|gardenia|frangipani|plumeria|honeysuckle|hedione|white flower|ginger flower|magnolia|lily/, 'white floral'],
   [/geranium/, 'rose', 'herbal'],
-  [/\brose(?!mary|wood)/, 'rose'],
+  [/\brose(?!mary|wood|bay|lle\b|root)/, 'rose'],
   [/heliotrope/, 'floral', 'powdery', 'almond'],
   [/peony|lilac|cyclamen|lotus|freesia|osmanthus|mimosa|flower|floral|blossom|petal/, 'floral'],
   [/white musk/, 'musky', 'powdery'],
   [/cashmeran/, 'musky', 'woody'],
   [/musk|ambrett|galaxolide|habanolide/, 'musky'],
-  [/powder|aldehyde/, 'powdery'],
+  [/(?<!gun)powder|(?<!cinnam)aldehyde/, 'powdery'],
   [/mango|pineapple|passion|papaya|guava|lychee|litchi|banana|coconut water/, 'tropical'],
-  [/grapefruit|bergamot|lemon|lime|orange|mandarin|tangerine|clementine|yuzu|pomelo|petitgrain|citrus|verbena|citron/, 'citrus'],
+  [/grapefruit|bergamot|lemon|lime(?!stone)|orange|mandarin|tangerine|clementine|yuzu|pomelo|petitgrain|citrus|verbena|citron|litsea/, 'citrus'],
   [/fig lea|fig tree/, 'green'],
   [/\bfig/, 'fruity', 'lactonic'],
-  [/pear|apple|peach|plum|berry|berries|currant|cherry|apricot|grape|melon|quince|pomegranate|rhubarb/, 'fruity'],
+  [/pear(?!l)|apple|peach|plum|berry|berries|buckthorn|currant|cherry|apricot|grape|melon|quince|pomegranate|rhubarb/, 'fruity'],
   [/mung bean|\begg|salted|savory|soy|umami/, 'savory'],
-  [/sea|marine|aquatic|salt|water|calone|seaweed|algae/, 'aquatic'],
-  [/ozon|steam|air|metallic|mineral/, 'ozonic'],
+  [/\bsea|marine|aquatic|salt|water(?!cress)|calone|algae/, 'aquatic'],
+  [/ozon|steam|\bairy?\b|metallic|mineral/, 'ozonic'],
   [/green tea|matcha/, 'tea', 'green'],
   [/\btea\b|oolong|rooibos|\bchai\b|\bmate\b/, 'tea'],
   [/sage|clary/, 'herbal', 'aromatic'],
   [/basil|thyme|rosemary|artemisia|wormwood|herb|tarragon|bay leaf/, 'herbal'],
   [/moss/, 'mossy'],
   [/patchouli|vetiver/, 'earthy', 'woody'],
-  [/mushroom|earth|dust|soil|truffle|beet/, 'earthy'],
+  [/mushroom|earth|\bdust|soil|truffle|beet/, 'earthy'],
   [/akigalawood/, 'woody', 'fresh spicy'],
   [/cashmere wood/, 'woody', 'musky'],
   [/sandal/, 'woody', 'lactonic'],
   [/guaiac/, 'woody', 'balsamic'],
   [/cedar|wood|oak|hinoki|sequoia|cypress|pine|cashmere|teak|ebony/, 'woody'],
   [/green|grass|leaf|leaves|galbanum|stem|tomato|ivy/, 'green'],
-  [/paper|ink|pencil/, 'paper'],
+  [/paper|\bink\b|pencil/, 'paper'],
   // Notes the rules above miss, most of them common in the suggestion pool.
   // They come last so they never take a note from a rule above ("Vanilla
   // Orchid" stays vanilla, "Birch Smoke" leather); misspellings Fragrantica
@@ -130,7 +132,7 @@ const NOTE_FAMILIES = [
   [/ambrofix/, 'amber', 'woody', 'musky'],
   [/iso e super/, 'woody', 'musky'],
   [/myrhh|mastic|lentisque/, 'balsamic'],
-  [/smok/, 'balsamic'],
+  [/smok|gunpowder/, 'balsamic'],
   [/\bspices?\b|caraway|pimento|cassia|paprika|turmeric/, 'warm spicy'],
   [/cardamon/, 'fresh spicy', 'aromatic'],
   [/carnation/, 'floral', 'warm spicy'],
@@ -153,7 +155,7 @@ const NOTE_FAMILIES = [
   [/wheat|cereal|\boats?\b/, 'nutty'],
   [/\bgin\b|vodka|absinth|amaretto/, 'whiskey'],
   [/vetyver/, 'earthy', 'woody'],
-  [/cypriol|nagarmotha/, 'woody', 'earthy'],
+  [/cypriol|nagarmotha|cyperus/, 'woody', 'earthy'],
   [/papyrus/, 'woody', 'green'],
   [/\bfir\b|amyris|mahogany/, 'woody'],
   [/angelica/, 'herbal', 'musky'],
@@ -205,7 +207,7 @@ const NOTE_FAMILIES = [
   [/bushman/, 'balsamic'],
   [/tuberolide/, 'white floral', 'lactonic'],
   [/olide\b|cosmone|muscenone|\bskin\b/, 'musky'],
-  [/\bsilk\b|velvet|linen|fabric|soap/, 'musky', 'powdery'],
+  [/\bsilk\b|velvet|linen|cotton|fabric|soap/, 'musky', 'powdery'],
   [/talc|lipstick|\bcandle\b|porcelain/, 'powdery'],
   [/hyrax|hyraceum|\bfur\b|costus/, 'animalic', 'musky'],
   [/orcanox|ambrarome|ambrocenide|ambrostar|sclarene/, 'amber', 'woody', 'musky'],
@@ -229,6 +231,12 @@ const NOTE_FAMILIES = [
   [/blood|graphite/, 'ozonic'],
   [/stone|pebble|concrete/, 'ozonic', 'earthy'],
   [/\bclay\b|gentian|calamus|priprioca/, 'earthy', 'green'],
+  [/maninka/, 'tropical'],
+  [/sprinkles/, 'sweet'],
+  [/primrose|periwinkle/, 'floral'],
+  [/watercress|ginkgo/, 'green'],
+  [/ishpink/, 'warm spicy'],
+  [/\bhair\b/, 'animalic'],
   [/cactus|agave|\bpeas?\b|olive|\bvines?\b|\bflax\b|\bcoca\b|pandan|tatami|holly\b|dandelion/, 'green'],
 ];
 const SECONDARY_SHARE = 0.5;
@@ -455,9 +463,46 @@ const family = name => FAMILY_ALIAS[name] ?? name;
 const cleanNote = n => String(n).toLowerCase().replace(/\s+/g, ' ').trim();
 // A note goes into a sentence in lower case ("shared vanilla"), all but the
 // places and names in it: "Calabrian bergamot", "Earl Grey tea", "Iso E Super".
-const PROPER = /\b(african|amalfi|atlas|australian|brazilian|bulgarian|calabrian|californian|cambodian|canadian|casablanca|ceylon|chinese|damask|egyptian|french|grasse|guatemalan|haitian|himalayan|indian|indonesian|italian|japanese|java|laotian|madagascar|mexican|moroccan|mysore|nigerian|peru|peruvian|russian|siam|sichuan|sicilian|spanish|tahitian|taif|texas|thailand|tunisian|turkish|tuscan|virginia|virginian|granny smith|earl grey|iso e super)\b/g;
-/** A note's name as a sentence says it: lower case, its places and names kept ("Turkish rose"). */
-export const sayNote = note => cleanNote(note).replace(PROPER, words => words.replace(/\b[a-z]/g, c => c.toUpperCase()));
+const PLACES = 'west indian|african|algerian|amalfi|assam|atlas|australian|brazilian|bulgarian|calabrian|california|californian|cambodian|canada|canadian|ceylon|chinese|colombian|columbian|cuban|damask|egyptian|florida|french|georgian|grasse|guatemalan|haitian|hawaiian|himalayan|indian|indonesian|iran|israeli|italian|japanese|java|kyoto|laotian|madagascar|mexican|moroccan|mysore|nigerian|paraguay|peru|peruvian|russian|serbian|siam|siberian|sichuan|sicilian|singapore|somalian|spanish|tahitian|taif|texas|thailand|tunisian|turkey|turkish|tuscan|valencia|vietnamese|virginia|virginian';
+const PROPER = new RegExp(`\\b(${PLACES}|casablanca|darjeeling|lapsang souchong|granny smith|williams|anjou|parma|earl grey|iso e super|coca-cola|may(?= rose))\\b`, 'g');
+/**
+ * A note's name as a sentence says it: lower case, spelled as English spells
+ * it (spellNote: "vanilla" for Fragrantica's "Vanille", no trade marks, the
+ * first of two names for one thing), its places and names kept ("Turkish rose").
+ */
+export const sayNote = note => spellNote(note).replace(PROPER, words => words.replace(/\b[a-z]/g, c => c.toUpperCase()));
+
+// One material named twice in a list reads as two ("orange and mandarin
+// orange", "tonka and tonka bean", "Atlas cedar and Virginia cedar"). Two
+// said names are one material when one ends with the other, a word that only
+// says its form aside (FORMS), or when they differ only in where it's from.
+// Not when the longer one is a material of its own (pink pepper isn't
+// pepper, nor a water lily a lily), nor on a word that carries another
+// material's name (coconut milk isn't milk).
+const FORMS = new Set(['bean', 'beans', 'pod', 'pods', 'extract', 'absolute', 'oil', 'essence', 'root', 'peel', 'zest', 'seed', 'seeds', 'petal', 'petals', 'sambac', 'resin']);
+const ONE_WORD = { agarwood: 'oud', cedarwood: 'cedar', cocoa: 'cacao', litchi: 'lychee', orris: 'iris', frankincense: 'olibanum', cassis: 'blackcurrant' };
+const CARRIERS = new Set(['milk', 'water', 'cream', 'butter', 'jam']);
+const ITS_OWN = /\b(pink|orange|sichuan|chill?i|bell|sweet|spiked) pepper$|\b(water|ginger|arum|sand|calla) lily$|^juniper berr|^prickly pear$/;
+const FROM = new Set([...PLACES.split('|'), 'west', 'bourbon', 'may']);
+function material(said) {
+  const words = said.toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/black currant/g, 'blackcurrant').split(/[^a-z0-9à-ÿ]+/).filter(Boolean).map(w => ONE_WORD[w] ?? w);
+  let end = words.length;
+  while (end > 1 && FORMS.has(words[end - 1])) end--;
+  return words.slice(0, end);
+}
+/** Whether two notes, as said (sayNote), name one material: "white sandalwood" and "sandalwood", "tonka" and "tonka bean", "Bulgarian rose" and "Turkish rose". */
+export function sameMaterial(x, y) {
+  if (x === y) return true;
+  const [short, long] = [material(x), material(y)].sort((a, b) => a.length - b.length);
+  if (!short.length) return false;
+  if (short.length === long.length && short.every((w, i) => w === long[i])) return true;
+  if (ITS_OWN.test(x.toLowerCase()) || ITS_OWN.test(y.toLowerCase())) return false;
+  const tail = long.slice(long.length - short.length);
+  if (short.every((w, i) => w === tail[i])) return !(short.length === 1 && CARRIERS.has(short[0]));
+  // The same last word, and everything before it only says where each is from.
+  const from = words => words.length > 1 && words.slice(0, -1).every(w => FROM.has(w));
+  return short.at(-1) === long.at(-1) && from(short) && from(long);
+}
 
 // [[family, share]] for a note, shares summing to 1; empty when no family fits.
 export function noteFamilies(note) {
@@ -495,8 +540,10 @@ export function layerProfile(frag) {
     for (const note of list) {
       const w = (LAYER_WEIGHT[layer] ?? 1) * strength(note);
       const families = noteFamilies(note);
-      if (families.length) noteWeight[cleanNote(note)] = Math.max(noteWeight[cleanNote(note)] ?? 0, w);
-      if (strength(note) <= NOTE_VOTE_FLOOR) faint.add(cleanNote(note));
+      // By the name as it's said, so "Vanille" in one bottle meets "Vanilla" in another.
+      const said = spellNote(note);
+      if (families.length) noteWeight[said] = Math.max(noteWeight[said] ?? 0, w);
+      if (strength(note) <= NOTE_VOTE_FLOOR) faint.add(said);
       families.forEach(([f, share], i) => {
         fromNotes[f] = (fromNotes[f] ?? 0) + w * share;
         noteTotal += w * share;
@@ -680,6 +727,19 @@ function whenReason({ a, b, parts, timeGap, seasonGap }, conditions) {
  * that describes the blend says in its own words: src/blend.js), 'when',
  * 'base', 'weather' or 'caution'.
  */
+// What Parfumo's voters layered, said so the two bottles on screen are never
+// mistaken for the two voted on: a dupe's votes are its original's ("their
+// originals, Imagination and Musk Therapy" over Glorious Oud Royal Blanc +
+// Essence de Blanc, which read as two bottles nobody had shown).
+export function votesLine(frag, other, via) {
+  if (!via) return 'Parfumo voters layer these two';
+  const [mine, theirs] = via, own = mine !== frag.name, its = theirs !== other.name;
+  if (own && its) return `Parfumo voters layer their originals, ${mine} and ${theirs}`;
+  if (own) return `Parfumo voters layer ${other.name} with ${mine}, ${frag.name}’s original`;
+  if (its) return `Parfumo voters layer ${frag.name} with ${theirs}, ${other.name}’s original`;
+  return `Parfumo voters layer ${mine} with ${theirs}`;
+}
+
 export function layerPair(frag, other, conditions = null, { common = null } = {}) {
   const scored = scorePair(frag, other, conditions);
   const { a, b, model, fair, parts, best, worst, bridge, clash, ha, hb, fit, tooAlike, bothSweet } = scored;
@@ -696,7 +756,7 @@ export function layerPair(frag, other, conditions = null, { common = null } = {}
 
   const reasons = [];
   const say = (kind, text, tone = 'good') => reasons.push({ text, tone, kind });
-  if (community) say('votes', community.via ? `Parfumo voters layer ${community.via[0]} with ${community.via[1]}` : 'Parfumo voters layer these two');
+  if (community) say('votes', votesLine(frag, other, community.via));
   if (sharedNotes.length) {
     const named = sharedNotes.slice(0, 2).map(sayNote).join(' and ');
     say('bridge', `Shared ${named} ${sharedNotes.length === 1 ? 'ties' : 'tie'} them together`);
@@ -752,7 +812,7 @@ export function layerPair(frag, other, conditions = null, { common = null } = {}
 export function commonNotes(collection) {
   const counts = new Map();
   for (const f of collection) {
-    for (const n of new Set(Object.values(f.notes ?? {}).flat().map(cleanNote))) counts.set(n, (counts.get(n) ?? 0) + 1);
+    for (const n of new Set(Object.values(f.notes ?? {}).flat().map(spellNote))) counts.set(n, (counts.get(n) ?? 0) + 1);
   }
   return new Set([...counts].filter(([, c]) => c >= COMMON_NOTE_MIN && c > COMMON_NOTE_SHARE * collection.length).map(([n]) => n));
 }

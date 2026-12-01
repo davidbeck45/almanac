@@ -85,7 +85,7 @@ test('the pairs card: each pair with the bottle sprayed first before the plus, i
     assert.deepEqual([...card.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]), pairFacts(pair).map(([label]) => label));
     assert.ok(text(card).includes(esc(`${pair.blend.sprays.first.count} ${pair.blend.sprays.first.count === 1 ? 'spray' : 'sprays'} of ${first.name} first`)), text(card));
     // What one does to the other is the Smells line's to say, not a reason's.
-    for (const r of pair.reasons) assert.equal(card.includes(`>${r.text}<`), r.kind !== 'complement', r.text);
+    for (const r of pair.reasons) assert.equal(card.includes(`>${esc(r.text)}<`), r.kind !== 'complement', r.text);
   });
   // The occasion's name leads the heading, and the select shows it.
   const office = layer.pairsHTML(bestPairs(fragrances, 3, win, { occasion: 'office' }), { win, occasion: occasionById('office'), hour: 9, count: 27 });

@@ -21,7 +21,7 @@
 import { accordNoun, heaviness } from './accords.js';
 import { steadyShares, performanceLevel, performanceRating, ratingAtLevel, occasionRaw, occasionPart, SEASONS } from './engine.js';
 import { OCCASIONS, occasionById } from './occasions.js';
-import { profileOf, noteFamily, layerPicks, sayNote } from './layering.js';
+import { profileOf, noteFamily, layerPicks, sayNote, sameMaterial } from './layering.js';
 import { sprayGuide } from './spray.js';
 import { weakLongevity } from './candidates.js';
 
@@ -304,6 +304,9 @@ function noteFor(side, family) {
 
 // Base notes before heart before top, among notes voted alike.
 const TIER_ORDER = { base: 0, mid: 1, all: 1, top: 2 };
+// Whether a list of said names already holds this material under another
+// name ("orange" beside "mandarin orange", "tonka" beside "tonka bean").
+const saidIn = (names, name) => names.some(said => sameMaterial(said, name));
 
 /**
  * The notes a bottle is known by: its most voted, one a family, `n` at most,
@@ -317,7 +320,7 @@ function signature(frag, side, n = 2, skip = new Set()) {
   const out = [], used = new Set(skip);
   for (const x of ranked) {
     if (out.length === n) break;
-    if (used.has(x.family)) continue;
+    if (used.has(x.family) || saidIn(out, x.name)) continue;
     used.add(x.family);
     out.push(x.name);
   }
@@ -348,18 +351,22 @@ function wearOf(first, second, share) {
     }
     return all.sort((x, y) => y.w - x.w);
   };
-  // One from each bottle before a second from either, so both are heard.
-  const spread = (ranked, n) => {
+  // One from each bottle before a second from either, so both are heard, and
+  // a material once in a list ("orange", not "orange and mandarin orange").
+  // The drydown leaves out a name the opening said (`skip`), but a scent can
+  // open on vanilla and dry down to Madagascar vanilla.
+  const spread = (ranked, n, skip = []) => {
     const out = [];
+    const fresh = x => !skip.includes(x.name) && !saidIn(out.map(o => o.name), x.name);
     for (const frag of [first, second]) {
-      const hit = ranked.find(x => x.from === frag && !out.includes(x));
+      const hit = ranked.find(x => x.from === frag && fresh(x));
       if (hit) out.push(hit);
     }
-    for (const x of ranked) if (out.length < n && !out.includes(x)) out.push(x);
+    for (const x of ranked) if (out.length < n && fresh(x)) out.push(x);
     return out.sort((x, y) => y.w - x.w).slice(0, n).map(x => x.name);
   };
   const opening = spread(pick('top', () => 1), TIER_NAMES);
-  const drydown = spread(pick('base', frag => 1 + 0.5 * performanceLevel(frag, 'longevity')), TIER_NAMES + 1).filter(n => !opening.includes(n));
+  const drydown = spread(pick('base', frag => 1 + 0.5 * performanceLevel(frag, 'longevity')), TIER_NAMES + 1, opening);
   return { opening, drydown };
 }
 
@@ -474,13 +481,13 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
     const shared = new Set(both);
     const own = [[lead, signature(lead, L, 2, shared)], [accent, signature(accent, A, 2, shared)]];
     // A note both list isn't what one of them adds.
-    const [first, second] = own.map(([bottle, notes]) => [bottle, notes.filter(n => !own.some(([other, theirs]) => other !== bottle && theirs.includes(n)))])
+    const [first, second] = own.map(([bottle, notes]) => [bottle, notes.filter(n => !own.some(([other, theirs]) => other !== bottle && saidIn(theirs, n)))])
       .filter(([, notes]) => notes.length);
     said = `Both bring ${listOf(both.map(accordNoun))}${first ? `; ${first[0].name} adds ${listOf(first[1])}${second ? `, ${second[0].name} ${listOf(second[1])}` : ''}.` : ', and little sets them apart.'}`;
   } else {
     const brings = signature(lead, L);
     const adds = A.entries.map(([f, part]) => ({ f, by: (1 - leadShare) * part - leadShare * (L.profile[f] ?? 0), note: noteFor(A, f) }))
-      .filter(x => x.by >= ADDS_MIN && !brings.includes(x.note ?? accordNoun(x.f))).sort((x, y) => y.by - x.by).slice(0, 2);
+      .filter(x => x.by >= ADDS_MIN && !saidIn(brings, x.note ?? accordNoun(x.f))).sort((x, y) => y.by - x.by).slice(0, 2);
     const byVerb = new Map();
     for (const x of adds) {
       const verb = DOES[x.f] ?? 'adds';
@@ -565,7 +572,7 @@ function knownBy(frag, side, n) {
   const out = [], used = new Set();
   for (const x of ranked) {
     if (out.length === n) break;
-    if (used.has(x.family)) continue;
+    if (used.has(x.family) || saidIn(out, x.said)) continue;
     used.add(x.family);
     out.push(x.said);
   }

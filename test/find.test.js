@@ -102,3 +102,20 @@ test('a bottle with little on it is still found by what it has', () => {
   assert.deepEqual(foundBy(plain, 'summer day woody').why, ['summer', 'day', 'woody']);
   assert.equal(facetsOf(plain), facetsOf(plain), 'kept per record');
 });
+
+test('a note is found by any of its names, and says the name the bottle gives it', () => {
+  const bottles = JSON.parse(readFileSync(new URL('../data/collection.json', import.meta.url))).fragrances.map(f => ({ ...f, id: String(f.id) }));
+  const found = q => bottles.filter(f => foundBy(f, q).hit).map(f => [f.name, foundBy(f, q).why.join(', ')]);
+  // Two of David's list cacao, which "cocoa" and "chocolate" both find.
+  for (const q of ['cocoa', 'chocolate', 'cacao']) {
+    const hits = found(q);
+    assert.ok(hits.some(([name, why]) => name === 'Atlantis Extrait' && why === 'cacao'), q);
+    assert.ok(hits.some(([name, why]) => name === 'Madagascar Le Baume Vanille' && why === 'cacao'), q);
+  }
+  // Incense finds olibanum and frankincense, each said as its bottle lists it.
+  const incense = Object.fromEntries(found('incense'));
+  assert.equal(incense.Rifaaqat, 'olibanum');
+  assert.equal(incense.Terra, 'frankincense');
+  // A page's second name for a note finds it, said by its first.
+  assert.deepEqual(found('nagarmotha'), [['Pheromones', 'cypriol oil']]);
+});

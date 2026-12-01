@@ -31,7 +31,7 @@ test('the glossary names nine in ten of the wardrobeâ€™s notes, and of the poolâ
       if (info && !info.general) exact++;
     }
   }
-  assert.ok(exact / slots >= 0.95, `named ${(exact / slots * 100).toFixed(1)}%`);
+  assert.ok(exact / slots >= 0.975, `named ${(exact / slots * 100).toFixed(1)}%`);
   assert.ok(any / slots >= 0.995, `anything ${(any / slots * 100).toFixed(2)}%`);
 });
 

@@ -227,7 +227,7 @@ test('pairs Parfumo voters layer rank higher, named by the bottles they voted on
   const base = { ...GOURMAND, layeredWith: [{ id: 'backed', consensus: 80, via: ['Original A', 'Original B'] }] };
   const [top, next] = layerPicks(base, [base, plain, backed]);
   assert.equal(top.fragrance, backed);
-  assert.equal(top.reasons[0].text, 'Parfumo voters layer Original A with Original B');
+  assert.equal(top.reasons[0].text, 'Parfumo voters layer their originals, Original A and Original B');
   assert.ok(top.score > next.score && next.community === null);
   // Either record carries the pair; from the other side the names swap.
   assert.deepEqual(layerPair(backed, base).community.via, ['Original B', 'Original A']);
@@ -237,7 +237,7 @@ test('Parfumo votes on originals reach their dupes, less so in the wrong weather
   // Hawas Elixir and Détour Noir have few votes of their own; Le Mâle Elixir and Layton do.
   const pick = layerPicks(named('Hawas Elixir'), demo).find(p => p.fragrance === named('Détour Noir'));
   assert.ok(pick, 'Détour Noir is among Hawas Elixir\'s partners');
-  assert.match(pick.reasons[0].text, /^Parfumo voters layer .+ with Layton$/);
+  assert.equal(pick.reasons[0].text, 'Parfumo voters layer their originals, Le Male Elixir and Layton');
   // Voters vouch for the pair, not the weather: two fresh bottles gain less on a cold night.
   const fresh = [named('Essence de Blanc'), named('Aristo')];
   assert.ok(layerPair(...fresh, coldNight).community.boost < layerPair(...fresh).community.boost);
@@ -401,4 +401,60 @@ test('the n² pass can run in slices before a page needs it, and your stars don�
   assert.equal(pairingKept(rated), true);
   const want = new Map(others.map(f => [f.id, others.filter(g => g !== f).reduce((s, g) => s + layerPair(f, g).model, 0) / (others.length - 1)]));
   for (const [id, m] of pairingMeans(rated, frag).means) assert.ok(Math.abs(m - want.get(id)) < 1e-12, id);
+});
+
+test('a note goes into words as English spells it, and one material is said once', async () => {
+  const { sayNote, sameMaterial } = await import('../src/layering.js');
+  const { spellNote } = await import('../src/similar.js');
+  // Fragrantica's own spellings, trade marks, and the first of two names for one thing.
+  assert.equal(sayNote('Vanille'), 'vanilla');
+  assert.equal(sayNote('Madagascar Vanille'), 'Madagascar vanilla');
+  assert.equal(sayNote('Myrhh'), 'myrrh');
+  assert.equal(sayNote('Sandalowood'), 'sandalwood');
+  assert.equal(sayNote('Ambrofix™'), 'ambrofix');
+  assert.equal(sayNote('Cypriol Oil or Nagarmotha'), 'cypriol oil');
+  assert.equal(sayNote('Lime (Linden) Blossom'), 'linden blossom', 'the linden tree’s flower, not the citrus');
+  assert.equal(sayNote('Calabrian bergamot'), 'Calabrian bergamot');
+  assert.equal(spellNote('Vanille'), spellNote('vanilla'));
+  // The same material under two names merges; a material of its own doesn't.
+  for (const [a, b] of [['orange', 'mandarin orange'], ['tonka', 'tonka bean'], ['sandalwood', 'white sandalwood'], ['vanilla', 'vanilla bean'], ['cedar', 'Virginia cedar']]) {
+    assert.ok(sameMaterial(a, b), `${a} / ${b}`);
+  }
+  for (const [a, b] of [['pepper', 'pink pepper'], ['orange', 'orange blossom'], ['violet', 'violet leaf'], ['milk', 'coconut milk'], ['lily', 'water lily'], ['tonka bean', 'vanilla bean']]) {
+    assert.ok(!sameMaterial(a, b), `${a} / ${b}`);
+  }
+});
+
+test('no description of a wardrobe bottle or pair names one material twice in a list', async () => {
+  const { describeBottle, describeBlend } = await import('../src/blend.js');
+  const { sameMaterial } = await import('../src/layering.js');
+  const bottles = JSON.parse(readFileSync(new URL('../data/collection.json', import.meta.url))).fragrances.map(f => ({ ...f, id: String(f.id) }));
+  // Each list the words say on its own: what it leads with, what backs it,
+  // what it opens on and what it dries down to.
+  const bad = [];
+  const check = (who, ...lists) => {
+    for (const names of lists.filter(Boolean)) {
+      names.forEach((x, i) => names.slice(i + 1).forEach(y => { if (sameMaterial(x, y)) bad.push(`${who}: ${x} / ${y}`); }));
+    }
+  };
+  for (const f of bottles) {
+    const d = describeBottle(f);
+    check(f.name, d.leads, d.backed, d.wear?.opening, d.wear?.drydown);
+  }
+  for (let i = 0; i < bottles.length; i++) {
+    for (let j = i + 1; j < bottles.length; j++) {
+      const { wear } = describeBlend(bottles[i], bottles[j]);
+      check(`${bottles[i].name} + ${bottles[j].name}`, wear?.opening, wear?.drydown);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('the votes line says which bottle an original stands for', async () => {
+  const { votesLine } = await import('../src/layering.js');
+  const a = { name: 'Détour Noir' }, b = { name: 'Rifaaqat' };
+  assert.equal(votesLine(a, b, null), 'Parfumo voters layer these two');
+  assert.equal(votesLine(a, b, ['Layton', 'Rifaaqat']), 'Parfumo voters layer Rifaaqat with Layton, Détour Noir’s original');
+  assert.equal(votesLine(a, b, ['Détour Noir', 'Oud X']), 'Parfumo voters layer Détour Noir with Oud X, Rifaaqat’s original');
+  assert.equal(votesLine(a, b, ['Détour Noir', 'Rifaaqat']), 'Parfumo voters layer Détour Noir with Rifaaqat');
 });

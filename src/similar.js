@@ -23,6 +23,66 @@ const TOP_NOTE = 0.6;
 const MAX_NOTES = 8;
 
 const noteKey = name => name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// ---------- Note names ----------
+
+// Words Fragrantica spells its own way in note names, most of them pages of
+// their own beside the usual one ("Vanille" is on 2,044 dataset bottles,
+// "Sandalowood" on 617, "Myrhh" on 481), as a sentence should say them.
+const RESPELL = {
+  vanille: 'vanilla', vanila: 'vanilla', sandalowood: 'sandalwood', myrhh: 'myrrh', vetyver: 'vetiver', gaiac: 'guaiac',
+  hiacynth: 'hyacinth', cardamon: 'cardamom', cinammon: 'cinnamon', rhuburb: 'rhubarb', marshamallow: 'marshmallow',
+  graperfuit: 'grapefruit', tabacco: 'tobacco', bloosom: 'blossom', lillac: 'lilac', massioa: 'massoia', 'acácia': 'acacia',
+  camelia: 'camellia', pitosporum: 'pittosporum', civetta: 'civet', coton: 'cotton', anemona: 'anemone', cocktal: 'cocktail',
+  licor: 'liqueur',
+};
+const RESPELL_RE = new RegExp(`(^|[^a-zà-ÿ])(${Object.keys(RESPELL).join('|')})(?![a-zà-ÿ])`, 'g');
+// Whole names that read as something else as listed: "Lime (Linden) Blossom"
+// is the linden tree's flower, not the citrus; of two names for one plant,
+// the one English uses.
+const RENAMED = {
+  'lime (linden) blossom': 'linden blossom', 'lime (linden blossom)': 'linden blossom',
+  'nard himalayan (jatamansi)': 'spikenard', 'jatamansi or spikenard': 'spikenard', 'hamanasu or japanese rose': 'japanese rose',
+  'chimonanthus or wintersweet': 'wintersweet', 'melilot or sweet clover': 'sweet clover', gaiac: 'guaiac wood', guaiac: 'guaiac wood',
+  tiare: 'tiare flower',
+};
+
+/**
+ * A note's name as it's said, in lower case: Fragrantica's own spellings put
+ * right ("vanille", "myrhh"), trade marks off ("Ambrofix™"), and the first of
+ * two names it gives one thing ("cypriol oil", of "Cypriol Oil or
+ * Nagarmotha"). For words only: a note is still looked up (its family, its
+ * glossary row, its votes) by the name its page gives it.
+ */
+export function spellNote(name) {
+  const n = String(name).toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
+  const one = RENAMED[n] ?? n.replace(/^([^(]*?)(?: or |, |\/).*$/, '$1').trim();
+  return (one || n).replace(RESPELL_RE, (_, before, word) => before + RESPELL[word]);
+}
+
+// Names for one note or accord, any of which finds them all: Discover's notes
+// search (an accord's name finds the accord, any other name a note) and the
+// filter over the bottles you own (src/find.js) read it. Plurals and adjective
+// endings meet on their own there: smoke, smoky and smokey, musk and musky.
+export const SYNONYMS = [
+  ['oud', 'agarwood', 'aoud', 'oudh'],
+  ['iris', 'orris'],
+  ['tonka', 'coumarin'],
+  ['frankincense', 'olibanum', 'incense'],
+  ['vetiver', 'vetyver'],
+  ['ambroxan', 'ambrox', 'ambroxide', 'cetalox'],
+  ['lily of the valley', 'muguet'],
+  ['patchouli', 'patchouly'],
+  ['cedar', 'cedarwood'],
+  ['guaiac', 'guaiac wood', 'gaiac'],
+  ['cocoa', 'cacao', 'chocolate'],
+  ['vanilla', 'vanille'],
+  ['leather', 'suede', 'cuir'],
+  ['tobacco', 'tabac'],
+  ['sandalwood', 'sandal wood', 'santal'],
+  ['whisky', 'whiskey'],
+];
+
 const vectors = new WeakMap();
 const isVector = x => x?.acc instanceof Map;
 
@@ -146,8 +206,9 @@ export function sharedTraits(a, b, n = 4) {
   }
   for (const [k, w] of x.notes) {
     if (!y.notes.has(k)) continue;
-    const name = (x.names.get(k) ?? y.names.get(k) ?? k).toLowerCase(), weight = (1 - ACCORD_SHARE) * w * y.notes.get(k);
-    const head = k.split(' ').pop(), accord = KINDS.has(head) ? null : accords.get(stem(head));
+    // As it's said ("vanilla" for a shared "Vanille"), which is also what folds it into its accord.
+    const name = spellNote(x.names.get(k) ?? y.names.get(k) ?? k), weight = (1 - ACCORD_SHARE) * w * y.notes.get(k);
+    const head = noteKey(name).split(' ').pop(), accord = KINDS.has(head) ? null : accords.get(stem(head));
     if (!accord) items.push({ name, weight, note: weight });
     else {
       accord.weight += weight;

@@ -10,8 +10,8 @@ import { ACCORDS, barStrength } from './accords.js';
 import { performanceRating, steadyShares, isDisliked } from './engine.js';
 import { fromPool } from './fragrantica.js';
 import { journalStats } from './history.js';
-import { STYLES, STYLE_MIN, STYLE_LEAN, WEARS_CLOSE, styleScores, topOf, shownOf, leanOf, closeOf, styleMix } from './scent-styles.js';
-import { centroid, sharedTraits, similarity } from './similar.js';
+import { STYLES, STYLE_MIN, STYLE_LEAN, WEARS_CLOSE, styleScores, topOf, shownOf, closeOf, styleMix } from './scent-styles.js';
+import { centroid, sharedTraits, similarity, SYNONYMS } from './similar.js';
 import {
   MIN_RATING, allow, allowContext, candidateQuality, cheaperTwin, familyIndex, genderLean, novelty, ownedVectors,
   poolNorms, poolRowOf, riskOf, signalsOf, valueSlope,
@@ -109,28 +109,10 @@ const NOTE_SHARE = 0.85;
 const UNVOTED = 0.1;
 // Query words that join terms, not name them.
 const JOINERS = new Set(['and', 'with', 'plus', 'or', 'a', 'an', 'the', 'of', 'in', 'notes', 'note', 'accord', 'accords', 'scent', 'scents', 'smell', 'smelling']);
-// Names for one note or accord, any of which finds them all (an accord's name
-// finds the accord, any other name a note). Plurals and adjective endings
-// meet on their own: smoke, smoky and smokey, musk and musky, aldehydes and
-// aldehydic.
-const SYNONYMS = [
-  ['oud', 'agarwood', 'aoud', 'oudh'],
-  ['iris', 'orris'],
-  ['tonka', 'coumarin'],
-  ['frankincense', 'olibanum', 'incense'],
-  ['vetiver', 'vetyver'],
-  ['ambroxan', 'ambrox', 'ambroxide', 'cetalox'],
-  ['lily of the valley', 'muguet'],
-  ['patchouli', 'patchouly'],
-  ['cedar', 'cedarwood'],
-  ['guaiac', 'guaiac wood', 'gaiac'],
-  ['cocoa', 'cacao'],
-  ['vanilla', 'vanille'],
-  ['leather', 'suede', 'cuir'],
-  ['tobacco', 'tabac'],
-  ['sandalwood', 'sandal wood', 'santal'],
-  ['whisky', 'whiskey'],
-];
+// SYNONYMS (src/similar.js) names one note or accord several ways, any of
+// which finds them all: an accord's name finds the accord, any other name a
+// note. Plurals and adjective endings meet on their own: smoke, smoky and
+// smokey, musk and musky, aldehydes and aldehydic.
 // Words that take in more names than their own, one way: "fresh" finds a
 // citrus, not "citrus" a fresh accord.
 const BROADER = {
