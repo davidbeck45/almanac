@@ -12,6 +12,7 @@ import { insightsSkeletonHTML } from '../src/views/wardrobe/insights.js';
 import { wishlistHTML } from '../src/views/wardrobe/wishlist.js';
 import { liveHTML } from '../src/views/wardrobe/parts.js';
 import { state, setWornSpan, loadPrefs } from '../src/app/state.js';
+import { wearGrid } from '../src/history.js';
 
 const bottle = (id, name, brand) => ({ id, name, brand, accords: { woody: 80 } });
 const aventus = bottle('9828', 'Aventus', 'Creed');
@@ -386,6 +387,65 @@ test('the span chosen heads the card, and a longer one lists more bottles and it
   const none = wardrobe.wornHTML({ stats: { ...stats, wears: 0, bottles: 0, top: [] }, calendar: [], dusty: [], todayISO: today, span: 365 }, resolve);
   assert.match(none, /Nothing logged in the last 12 months\./);
   assert.equal(wardrobe.spanOf(7).days, 30, 'a span it doesn’t know reads as 30 days');
+});
+
+test('a streak reads in a few words: the run going, what today would make it, and the longest behind it', () => {
+  const words = s => wardrobe.streakWords(s);
+  assert.deepEqual(words({ current: 6, today: true, longest: 14 }), { lead: '6 days in a row', tail: 'Longest run: 14 days.' });
+  assert.deepEqual(words({ current: 6, today: true, longest: 6 }), { lead: '6 days in a row', tail: 'Your longest run yet.' });
+  assert.deepEqual(words({ current: 2, today: true, longest: 2 }), { lead: '2 days in a row', tail: '' }, 'two days is no record to speak of');
+  // Still alive until today is over: it says what logging today makes it.
+  assert.deepEqual(words({ current: 4, today: false, longest: 9 }), { lead: '4 days in a row', tail: 'Log today to make it 5.' });
+  assert.deepEqual(words({ current: 1, today: false, longest: 1 }), { lead: '1 day in a row', tail: 'Log today to make it 2.' });
+  assert.deepEqual(words({ current: 1, today: true, longest: 9 }), { lead: 'Logged today', tail: 'Longest run: 9 days.' });
+  assert.deepEqual(words({ current: 1, today: true, longest: 1 }), { lead: 'Logged today', tail: '' });
+  assert.deepEqual(words({ current: 0, today: false, longest: 9 }), { lead: 'No run going', tail: 'Longest: 9 days in a row.' });
+  assert.equal(words({ current: 0, today: false, longest: 1 }), null, 'a single day long ago is nothing to say');
+  assert.equal(words({ current: 0, today: false, longest: 0 }), null);
+  assert.equal(words(null), null);
+
+  // Under the tiles, whatever the span; nothing where there's nothing to say.
+  const stats = { wears: 3, bottles: 1, top: [[mango.id, 3]], lastWorn: new Map([[mango.id, '2026-11-09']]) };
+  const data = { stats, calendar: [], dusty: [], todayISO: '2026-11-09' };
+  const resolve = id => (id === mango.id ? mango : null);
+  const html = wardrobe.wornHTML({ ...data, streak: { current: 6, today: true, longest: 14 } }, resolve);
+  assert.match(html, /<p class="streak"><svg[^>]*aria-hidden="true">.*?<\/svg><b>6 days in a row<\/b><span>Longest run: 14 days\.<\/span><\/p>/);
+  assert.ok(html.indexOf('class="stat-tiles"') < html.indexOf('class="streak"') && html.indexOf('class="streak"') < html.indexOf('journal-summary'));
+  assert.match(wardrobe.wornHTML({ ...data, streak: { current: 2, today: true, longest: 2 } }, resolve), /<b>2 days in a row<\/b><\/p>/, 'no empty tail');
+  assert.doesNotMatch(wardrobe.wornHTML(data, resolve), /class="streak"/);
+  assert.doesNotMatch(wardrobe.wornHTML({ ...data, streak: { current: 0, today: false, longest: 1 } }, resolve), /class="streak"/);
+});
+
+test('the year draws a square a day, a column a week, and says in words what it shows', () => {
+  const today = '2026-11-30'; // a Monday
+  const history = [wear('1', today), wear('1', today, 'night'), wear('1', '2026-11-29'), wear('2', '2026-11-20', 'night'), wear('1', '2026-03-01'), wear('9', '2026-12-02')];
+  const grid = wearGrid(history, today);
+  const html = wardrobe.yearGridHTML(grid, today, { current: 2, today: true, longest: 2 });
+  assert.match(html, /<section aria-labelledby="worn-year-title"><h3 id="worn-year-title">Day by day<\/h3>/);
+  assert.match(html, /<div class="year-grid" role="img" aria-label="Wears a day over the last 12 months: 5 wears on 4 days\. Longest run: 2 days in a row\." style="--weeks:53">/);
+  // 53 weeks of 7: the days gone by carry their wears, the ones ahead are blank.
+  const cells = html.match(/<div class="year-cells" aria-hidden="true">(.*?)<\/div>/s)[1];
+  assert.equal((cells.match(/<span/g) ?? []).length, 53 * 7);
+  assert.equal((cells.match(/data-n="2"/g) ?? []).length, 1);
+  assert.equal((cells.match(/data-n="1"/g) ?? []).length, 3);
+  assert.equal((cells.match(/class="ahead"/g) ?? []).length, 5, 'the rest of this week');
+  assert.equal((cells.match(/data-today/g) ?? []).length, 1);
+  assert.match(cells, /<span data-n="1"><\/span><span data-n="2" data-today><\/span><span class="ahead"><\/span>/, 'Sunday, today, then the days ahead');
+  // Thirteen month names over the weeks their 1sts fall in, each by its initial with the rest for wider columns.
+  const months = [...html.matchAll(/style="grid-column:(\d+)">(\w)<span>(\w+)<\/span>/g)].map(m => [Number(m[1]), m[2] + m[3]]);
+  assert.deepEqual(months.map(m => m[1]), ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  assert.deepEqual([months[0][0], months.at(-1)[0]], [1, 53]);
+  assert.ok(months.every((m, i) => !i || m[0] > months[i - 1][0]), 'in order');
+  assert.match(html, /<span class="end" style="grid-column:53">D<span>ec<\/span><\/span>/, 'the last column’s name reads leftward');
+  assert.match(html, /<p class="year-key" aria-hidden="true"><span data-n="0"><\/span>None<span data-n="1"><\/span>One wear<span data-n="2"><\/span>Day and night<\/p>/);
+  // Nothing logged in the year, or no grid: nothing drawn.
+  assert.equal(wardrobe.yearGridHTML(wearGrid([wear('9', '2026-12-02')], today), today), '');
+  assert.equal(wardrobe.yearGridHTML(null, today), '');
+  // Worn shows it with the year's span, after By month and before the calendar.
+  const stats = { wears: 5, bottles: 2, top: [[mango.id, 4]], lastWorn: new Map([[mango.id, today]]) };
+  const worn = wardrobe.wornHTML({ stats, calendar: [], dusty: [], todayISO: today, span: 365, months: [{ month: '2026-10', wears: 0, bottles: 0 }, { month: '2026-11', wears: 4, bottles: 2 }], year: grid }, id => (id === mango.id ? mango : null));
+  assert.ok(worn.indexOf('By month') < worn.indexOf('worn-year-title') && worn.indexOf('worn-year-title') < worn.indexOf('worn-cal-title'));
+  assert.doesNotMatch(wardrobe.wornHTML({ stats, calendar: [], dusty: [], todayISO: today, span: 30 }, () => mango), /worn-year-title/);
 });
 
 test('wears count by calendar month over the span, a month with none included', () => {

@@ -13,7 +13,7 @@ import { applySkin } from '../skin.js';
 import { foundBy } from '../find.js';
 import { saveMine, shareURL, localMatches, nameMatches, importLines, MAX_IMPORT_LINES } from '../collections.js';
 import { customRecord, MAX_CUSTOM_ACCORDS } from '../custom.js';
-import { clearHistory, journalExport, journalToken, journalStats, praiseStats, pairStats, toggleWear, wornIn, wornIds, partnerOf, shiftISO, loadHistory, MAX_PRAISE } from '../history.js';
+import { clearHistory, journalExport, journalToken, journalStats, praiseStats, pairStats, wearStreak, wearGrid, toggleWear, wornIn, wornIds, partnerOf, shiftISO, loadHistory, MAX_PRAISE } from '../history.js';
 import { routeHash } from '../app/router.js';
 import { backupExport, deviceStores } from '../backup.js';
 import { loadSkin } from '../skin.js';
@@ -335,6 +335,56 @@ export function wornSummary({ stats, span = 30, months = null, praise = [], pair
   return lines.join(' ');
 }
 
+/**
+ * A run of days with a wear logged (wearStreak in src/history.js) in a few
+ * words: { lead ("6 days in a row"), tail ("Longest run: 14 days.") }, or
+ * null with no run going and none of two days or more behind it. A run that
+ * ends yesterday is still going until today is over, and says what today
+ * would make it.
+ */
+export function streakWords(streak) {
+  if (!streak) return null;
+  const { current, today, longest } = streak;
+  const best = longest > current && longest >= 2 ? `Longest run: ${longest} days.` : '';
+  if (current >= 2 && today) return { lead: `${current} days in a row`, tail: best || (current >= 3 ? 'Your longest run yet.' : '') };
+  if (current >= 1 && !today) return { lead: `${plural(current, 'day')} in a row`, tail: `Log today to make it ${current + 1}.` };
+  if (current === 1) return { lead: 'Logged today', tail: best };
+  return longest >= 2 ? { lead: 'No run going', tail: `Longest: ${longest} days in a row.` } : null;
+}
+
+/**
+ * The year at a glance: a square a day over the weeks up to this one
+ * (wearGrid in src/history.js), a column a week, shaded by its wears (none,
+ * one, day and night), with the months along the top. A picture: what it
+ * shows is said once in words (its label), and the calendar under it is
+ * where a day is opened. '' with nothing in the grid.
+ */
+export function yearGridHTML(grid, todayISO, streak = null) {
+  const days = (grid ?? []).flat().filter(c => !c.future);
+  const wears = days.reduce((sum, c) => sum + c.wears, 0);
+  if (!wears) return '';
+  const on = days.filter(c => c.wears).length;
+  const label = `Wears a day over the last 12 months: ${plural(wears, 'wear')} on ${plural(on, 'day')}.${streak?.longest >= 2 ? ` Longest run: ${streak.longest} days in a row.` : ''}`;
+  // A month is named over the week its 1st falls in (the first column takes
+  // the month it starts in, unless the next one's 1st is a week away).
+  const months = grid.map((week, w) => {
+    const first = week.find(c => c.dateISO.slice(8) === '01');
+    const starts = first ?? (w === 0 && !grid[1]?.some(c => c.dateISO.slice(8) === '01') ? week[0] : null);
+    if (!starts) return '';
+    const name = shortDate(`${starts.dateISO.slice(0, 7)}-01`).split(' ')[0];
+    // In the last columns a name reads leftward, so it stays inside the grid.
+    return `<span${w >= grid.length - 2 ? ' class="end"' : ''} style="grid-column:${w + 1}">${esc(name[0])}<span>${esc(name.slice(1))}</span></span>`;
+  }).join('');
+  const cells = grid.flat().map(c => `<span${c.future ? ' class="ahead"' : ` data-n="${c.wears}"`}${c.dateISO === todayISO ? ' data-today' : ''}></span>`).join('');
+  return `<section aria-labelledby="worn-year-title"><h3 id="worn-year-title">Day by day</h3>
+    <div class="year-grid" role="img" aria-label="${esc(label)}" style="--weeks:${grid.length}">
+      <div class="year-months" aria-hidden="true">${months}</div>
+      <div class="year-cells" aria-hidden="true">${cells}</div>
+    </div>
+    <p class="year-key" aria-hidden="true"><span data-n="0"></span>None<span data-n="1"></span>One wear<span data-n="2"></span>Day and night</p>
+  </section>`;
+}
+
 const CAL_WEEKS = 5;
 const YEAR_DAYS = 365; // what the journal keeps
 const weekdayOf = iso => new Date(`${iso}T12:00:00Z`).getUTCDay();
@@ -479,9 +529,11 @@ export function dustWhenText(when, todayISO) {
  * one's By month), Gathering dust stays the last 30 days', and the calendar
  * is page `page` of `pages` back (calendarPage), with Earlier and Later
  * once the journal reaches past today's. `praise` (praiseStats' over the
- * span) lists the bottles that got compliments, once any did.
+ * span) lists the bottles that got compliments, once any did. `streak`
+ * (wearStreak's) says under the tiles how many days in a row have a wear,
+ * and `year` (wearGrid's, with the longest span) draws them day by day.
  */
-export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0, pages = 0, months = null, praise = [], pairs = [] }, resolve, { confirmClear = false, list = null } = {}) {
+export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0, pages = 0, months = null, praise = [], pairs = [], streak = null, year = null }, resolve, { confirmClear = false, list = null } = {}) {
   if (!stats.wears && !stats.lastWorn.size) {
     return messageHTML({ glyph: icon.journal, title: 'Nothing logged yet', body: 'Choose Wear this on a pick and it shows up here, on a calendar with your most-worn bottles.',
       action: `<div class="message-actions">
@@ -498,6 +550,9 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
     <div class="stat"><b>${stats.bottles}</b><span>bottles</span></div>
     <div class="stat wide">${most ? `${img(most[0])}<span><b class="name">${esc(most[0].name)}</b><span>most worn · ${most[1]}×</span></span>` : '<span><b class="name">—</b><span>most worn</span></span>'}</div>
   </div>`;
+  // Days in a row with a wear, whatever the span: the run going now.
+  const run = streakWords(streak);
+  const streakLine = run ? `<p class="streak">${icon.calendar}<b>${esc(run.lead)}</b>${run.tail ? `<span>${esc(run.tail)}</span>` : ''}</p>` : '';
   // A longer span by month: a bar a month, its wears over it, said in full
   // (with its distinct bottles) for screen readers and on hover.
   const busiest = Math.max(1, ...(months ?? []).map(m => m.wears));
@@ -574,8 +629,10 @@ export function wornHTML({ stats, calendar, dusty, todayISO, span = 30, page = 0
     ${list ? '<p class="muted small journal-scope">Every wear logged on this device, from any list.</p>' : ''}
     ${spans}
     ${tiles}
+    ${streakLine}
     ${stats.wears ? `<p class="journal-share"><button class="btn tertiary compact" data-action="journal-summary">${icon.share}Share this summary</button></p>` : ''}
     ${monthBars}
+    ${yearGridHTML(year, todayISO, streak)}
     <section aria-labelledby="worn-cal-title">
       <header class="cal-head"><h3 id="worn-cal-title">Calendar${range ? `<small class="cal-range"><span class="visually-hidden">, </span>${esc(range)}</small>` : ''}</h3>${pager}</header>
       <p class="muted small cal-hint">Choose a day to log a wear you didn’t at the time.</p><div class="calendar">${weekdays}${cells}</div>
@@ -610,6 +667,8 @@ function wornData() {
     ...data, stats, span: days, pages, page: wornPage,
     calendar: wornPage ? calendarPage(state.history, today, wornPage) : data.calendar,
     months: days > 30 ? wearsByMonth(state.history, today, days) : null,
+    streak: wearStreak(state.history, today),
+    year: days === 365 ? wearGrid(state.history, today) : null,
     praise: praiseStats(state.history, today, days),
     pairs: pairStats(state.history, today, days),
   };

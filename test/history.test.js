@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   journalStats, journalCalendar, journalExport, toggleWear, parseJournal, occasionCounts, loadHistory,
   journalToken, journalFromToken, readJournal, isJournalToken, journalFreshness, RECENT_DAYS, shiftISO,
-  wearStamp, stampedWindow, addPraise, praiseStats, MAX_PRAISE,
+  wearStamp, stampedWindow, addPraise, praiseStats, MAX_PRAISE, wearStreak, wearGrid,
 } from '../src/history.js';
 import { ROTATION_PENALTY } from '../src/engine.js';
 import { windowOn, week } from '../src/weather.js';
@@ -333,4 +333,43 @@ test('compliments count by bottle over a span, most first, and the journal’s o
   assert.ok(token.history.length && token.history.every(h => !('praise' in h)));
   assert.equal(parseJournal(journalExport(log, null, [])).history.find(h => h.id === 'b').praise, 2);
   assert.deepEqual(occasionCounts(log), { untagged: 8 }, 'and they change no count of wears');
+});
+
+// ---------- Streaks and the year day by day ----------
+
+const wearsOn = (dates, slot = 'night') => dates.map((date, i) => ({ id: String.fromCharCode(97 + (i % 5)), date, slot }));
+const run = (endISO, days) => Array.from({ length: days }, (_, d) => shiftISO(endISO, -d));
+
+test('a streak is the days in a row with a wear, alive until today is over', () => {
+  const today = '2026-11-30';
+  assert.deepEqual(wearStreak([], today), { current: 0, today: false, longest: 0, longestEnd: null, days: 0 });
+  // Six days up to today, and an older run of three.
+  const log = wearsOn([...run(today, 6), ...run('2026-11-10', 3)]);
+  assert.deepEqual(wearStreak(log, today), { current: 6, today: true, longest: 6, longestEnd: today, days: 9 });
+  // Nothing logged today yet: the run that ended yesterday still stands.
+  assert.deepEqual(wearStreak(wearsOn(run('2026-11-29', 4)), today), { current: 4, today: false, longest: 4, longestEnd: '2026-11-29', days: 4 });
+  // A day missed breaks it; the longest run stays on record.
+  const broken = wearStreak(wearsOn([...run('2026-11-28', 2), ...run('2026-11-10', 9)]), today);
+  assert.deepEqual([broken.current, broken.longest, broken.longestEnd], [0, 9, '2026-11-10']);
+  // A day counts once, by day and at night alike, and a day ahead of today not at all.
+  const twice = [...wearsOn(run(today, 3)), ...wearsOn(run(today, 3), 'day'), { id: 'z', date: '2026-12-01', slot: 'day' }];
+  assert.deepEqual([wearStreak(twice, today).current, wearStreak(twice, today).days], [3, 3]);
+  // Across a month's end and a year's.
+  assert.equal(wearStreak(wearsOn(run('2027-01-02', 5)), '2027-01-02').current, 5);
+  assert.equal(wearStreak(wearsOn(run('2028-03-01', 3)), '2028-03-01').current, 3, 'over a leap day');
+});
+
+test('the year grid is a column a week, Sunday first, ending on this week, with each day’s wears', () => {
+  const today = '2026-11-30'; // a Monday
+  const log = [...wearsOn(run(today, 3)), { id: 'x', date: '2026-11-29', slot: 'day' }, { id: 'y', date: '2026-12-02', slot: 'day' }];
+  const grid = wearGrid(log, today);
+  assert.equal(grid.length, 53);
+  assert.ok(grid.every(week => week.length === 7));
+  assert.equal(grid[0][0].dateISO, '2025-11-30', 'a Sunday, 52 weeks back');
+  const last = grid.at(-1);
+  assert.deepEqual(last.map(c => c.dateISO), ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+  assert.deepEqual(last.map(c => c.wears), [2, 1, 0, 0, 0, 0, 0], 'a wear dated ahead isn’t counted');
+  assert.deepEqual(last.map(c => c.future), [false, false, true, true, true, true, true]);
+  assert.equal(grid.at(-2)[6].wears, 1, 'Saturday the 28th');
+  assert.equal(wearGrid(log, today, 4).length, 4);
 });

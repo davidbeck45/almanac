@@ -102,6 +102,34 @@
 .stat-tiles { display: grid; grid-template-columns: 1fr 1fr 2.2fr; gap: var(--s-2); }
 /* Share this summary sits under the tiles it puts into words. */
 .journal-share { display: flex; justify-content: flex-end; margin: var(--s-1) 0 0; }
+/* Days in a row with a wear, under the tiles: the run in the text's own weight, what's behind it quieter. */
+.streak { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-0) var(--s-2); margin-top: var(--s-3); padding: 0 var(--s-1); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.streak svg { flex: none; width: 16px; height: 16px; color: var(--ambient); }
+.streak b { font-weight: 600; }
+.streak span { color: var(--text-secondary); }
+/* The year day by day: a column a week, a square a day, fuller for a day
+   with two wears. Months along the top, by their initial where the columns
+   are too narrow for names. */
+.year-grid { display: grid; gap: var(--s-1); }
+.year-months, .year-cells { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 1px; }
+.year-months { color: var(--text-tertiary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.year-months > span { grid-row: 1; overflow: visible; white-space: nowrap; }
+.year-months > .end { justify-self: end; }
+.year-months > span > span { display: none; }
+.year-cells { grid-template-columns: none; grid-template-rows: repeat(7, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.year-cells > span { aspect-ratio: 1; border-radius: 1.5px; background: var(--fill); }
+.year-cells > .ahead { background: none; }
+.year-cells > [data-n='1'], .year-key > [data-n='1'] { background: color-mix(in srgb, var(--ambient) 50%, var(--surface-1)); }
+.year-cells > [data-n='2'], .year-key > [data-n='2'] { background: var(--ambient); }
+.year-cells > [data-today] { box-shadow: 0 0 0 1px var(--accent); }
+.year-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: var(--s-2); color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.year-key > span { width: 10px; aspect-ratio: 1; border-radius: 2px; background: var(--fill); }
+.year-key > span:not(:first-child) { margin-left: var(--s-2); }
+@container page (min-width: 560px) {
+  .year-months, .year-cells { gap: 2px; }
+  .year-months > span > span { display: inline; }
+  .year-cells > span { border-radius: 2.5px; }
+}
 .stat {
   display: grid;
   align-content: center;

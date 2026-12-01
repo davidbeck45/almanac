@@ -451,6 +451,45 @@ export function journalStats(history, todayISO, days = 30) {
   return { wears, bottles: counts.size, top, lastWorn, since };
 }
 
+/**
+ * Days in a row with a wear logged, up to today: { current (the run that
+ * ends today, or yesterday while today has nothing logged yet: it's still
+ * alive until today is over), today (whether today has a wear), longest (the
+ * longest run the log holds), longestEnd (its last day, the latest of equal
+ * runs), days (how many days have a wear) }. A day counts once, with a wear
+ * by day, at night or both; days ahead of today don't.
+ */
+export function wearStreak(history, todayISO) {
+  const days = new Set();
+  for (const h of history) if (!h.planned && h.date <= todayISO) days.add(h.date);
+  const today = days.has(todayISO);
+  let current = 0;
+  for (let d = today ? todayISO : shiftISO(todayISO, -1); days.has(d); d = shiftISO(d, -1)) current++;
+  let longest = 0, longestEnd = null, run = 0, prev = null;
+  for (const d of [...days].sort()) {
+    run = prev && shiftISO(prev, 1) === d ? run + 1 : 1;
+    if (run >= longest) [longest, longestEnd] = [run, d];
+    prev = d;
+  }
+  return { current, today, longest, longestEnd, days: days.size };
+}
+
+/**
+ * Wears a day over the `weeks` calendar weeks up to the one today is in,
+ * Sunday first, for a year at a glance: [[{ dateISO, wears (0, 1 or 2: by
+ * day, at night), future }…7]…], oldest week first.
+ */
+export function wearGrid(history, todayISO, weeks = 53) {
+  const counts = new Map();
+  for (const h of history) if (!h.planned) counts.set(h.date, (counts.get(h.date) ?? 0) + 1);
+  const weekday = new Date(`${todayISO}T12:00:00Z`).getUTCDay();
+  const start = shiftISO(todayISO, -weekday - 7 * (weeks - 1));
+  return Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => {
+    const dateISO = shiftISO(start, w * 7 + d), future = dateISO > todayISO;
+    return { dateISO, wears: future ? 0 : Math.min(2, counts.get(dateISO) ?? 0), future };
+  }));
+}
+
 // The last `weeks` calendar weeks up to today, Sunday first:
 // [[{ dateISO, day: entry|null, night: entry|null, future }...7], ...]
 export function journalCalendar(history, todayISO, weeks = 5) {
