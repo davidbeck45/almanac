@@ -88,6 +88,7 @@ const questions = (owned, summary) => ({
   moreLike: [{ owned, seeds: [owned[0].id, owned[1].id] }, { owned, seeds: ['9828'] }, { owned }, { owned, seeds: [owned[3].id], k: 20, filters: { minValue: 3.8 } }],
   notes: [{ owned, query: 'iris leather' }, { owned, query: 'smoky vanilla' }, { owned, query: 'fig' }, { owned, query: 'tonka bean and oud', filters: { slot: 'night' } },
     { owned, query: 'vanila', k: 20 }, { owned, query: 'lavender', filters: { excludeOwned: false } }],
+  trending: [{ owned }, { owned, k: 24, filters: { lean: 'masculine' } }, { owned, preferValue: true }],
   dupes: [{ owned, id: '9828' }, { owned, id: owned[0].id }, { owned, id: '76063' }, { owned, id: '410' }],
   records: [{ ids: ['76063', '12807', '9828'] }, { ids: ['48681'] }],
   warm: [{ summary }],

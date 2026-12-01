@@ -12,7 +12,7 @@ const cli = (...args) => new Promise(resolve => {
 });
 
 test('the CLI answers Discover questions', async () => {
-  const [style, notes, vanila, lavendar, rated, like, dupes, bad, lean, top0, and, comma, likeComma, liked] = await Promise.all([
+  const [style, notes, vanila, lavendar, rated, like, dupes, bad, lean, top0, and, comma, likeComma, liked, hot, hotJSON, hotCity] = await Promise.all([
     cli('--style', 'skin scent,clean', '--all', '--top', '5', '--json'),
     cli('--notes', 'iris leather', '--season', 'winter', '--slot', 'night', '--lean', 'masculine', '--min-value', '3', '--json'),
     cli('--notes', 'vanila', '--top', '2'),
@@ -28,6 +28,9 @@ test('the CLI answers Discover questions', async () => {
     cli('--more-like', ','),
     // "liked" falls back to the wardrobe's own mix when none of the loved styles is left.
     cli('--style', 'liked', '--top', '2', '--exclude', 'Sandalwood & Musk,Meant To Be Seen,Cedrus Blanc,Jake,Shiyaaka Sky'),
+    cli('--trending', '--top', '4'),
+    cli('--trending', '--lean', 'masculine', '--min-value', '3.8', '--top', '5', '--json'),
+    cli('--trending', '--city', 'Paris'),
   ]);
   const styled = JSON.parse(style.stdout);
   assert.deepEqual([styled.styles, styled.mode, styled.results.length], [['skin', 'clean'], 'all', 5]);
@@ -54,6 +57,13 @@ test('the CLI answers Discover questions', async () => {
   assert.match(comma.stderr, /Name a style/);
   assert.match(likeComma.stderr, /Name a bottle/);
   assert.match(liked.stdout, /^More \S/);
+  // What's new and popular: the year it counts from, each pick with how popular it's been and what it smells like.
+  assert.match(hot.stdout, /^New and popular \(released since \d{4}, most popular lately first\):\n 1\. .+ · .+ · \d{4} · \d\.\d\d★ · value \d\.\d · Top \d+% for popularity lately/);
+  assert.equal(hot.stdout.match(/^ {4}[A-Z][^\n]*\.$/gm).length, 4, 'a line a pick');
+  const trend = JSON.parse(hotJSON.stdout);
+  assert.ok(trend.since >= 2024 && trend.results.length === 5);
+  assert.ok(trend.results.every(r => r.year >= trend.since && r.popularity >= 90 && r.value >= 3.8 && r.smells && /^Top \d+% for popularity lately/.test(r.why)));
+  assert.equal(hotCity.stderr, '--city doesn\'t apply to --trending; suggestions don\'t read the weather, so narrow them with --season or --slot\n');
 });
 
 test('--styles, --more-like and --dupes find a bottle as --check does: the famous one, not a 0-vote namesake', async () => {

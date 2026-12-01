@@ -8,7 +8,7 @@ import { similarity } from '../src/similar.js';
 import { performanceRating, steadyShares } from '../src/engine.js';
 import {
   DEMO_LIKED, LEAN_WINDOWS, STORED_MIN, discoverContext, scoresOf, findStyles, likedStyles, moreOfStyles, defaultSeeds, moreLike,
-  parseNotes, searchNotes, dupesOf, originalFromVotes, whyLine, addCloneVotes,
+  parseNotes, searchNotes, dupesOf, originalFromVotes, whyLine, addCloneVotes, trending, trendSince, trendWords, TREND_YEARS, TREND_MIN,
 } from '../src/discover.js';
 import { loadWants, saveWants, addWant, removeWant, hasWant, setWant } from '../src/wishlist.js';
 import { customRecord } from '../src/custom.js';
@@ -324,6 +324,57 @@ test('notes and accords search: every term, forgiving how it’s typed', () => {
   assert.deepEqual(searchNotes('and the notes', ctx).terms, []);
 });
 
+test('trending is the pool’s newest releases by how popular they’ve been lately, never one owned', () => {
+  const newest = Math.max(...ctx.records.map(r => r.year ?? 0));
+  assert.equal(trendSince(ctx), newest - TREND_YEARS);
+  const picks = trending(ctx, { k: 24 });
+  assert.equal(picks.length, 24);
+  const mine = new Set(wardrobe.map(f => String(f.id)));
+  for (const p of picks) {
+    assert.ok(p.record.year >= trendSince(ctx), `${p.record.name}: ${p.record.year}`);
+    assert.ok(p.now >= TREND_MIN && p.now === signalsOf(p.record).now, `${p.record.name}: ${p.now}`);
+    assert.ok(p.heat > 0 && p.heat <= 1 && p.score > 0);
+    assert.ok(!mine.has(p.id), `${p.record.name} is owned`);
+    assert.equal(p.trend, trendWords(p.now));
+    assert.match(whyLine(p), /^Top \d+% for popularity lately(;|$)/);
+    assert.ok(p.record.rating >= 3.8, 'the pool’s rating floor holds');
+  }
+  assert.equal(new Set(picks.map(p => p.id)).size, picks.length, 'no bottle twice');
+  // The classics that are always popular aren't new: none of them here.
+  for (const name of ['Sauvage', 'Black Opium', 'Tobacco Vanille', 'Aventus']) assert.ok(!names(picks).includes(name), name);
+  // His own hits of the last two years are left out as owned, and come up for someone who owns nothing.
+  const anyone = trending(discoverContext(pool, [], { styles, records: ctx.records }), { k: 12 });
+  for (const name of ['Liquid Brun', 'Supremacy Collector\'s Edition Pour Homme']) {
+    assert.ok(!names(picks).includes(name) && names(anyone).includes(name), name);
+  }
+  // With nothing to lean toward, the list is by popularity: no later pick is hotter than the first.
+  assert.ok(anyone.every(p => p.now >= TREND_MIN) && anyone[0].now === 100);
+  assert.ok(anyone.every(p => p.score <= anyone[0].score + 1e-9));
+  // The words: the percentile as a top share, never under 1%.
+  assert.deepEqual([100, 99, 95, 90].map(trendWords), ['top 1% for popularity lately', 'top 2% for popularity lately', 'top 6% for popularity lately', 'top 11% for popularity lately']);
+});
+
+test('trending takes Discover’s filters, and leans the way the wardrobe does unless told', () => {
+  const band = p => (genderLean(p.record, ctx.byId) < -0.25 ? 'f' : genderLean(p.record, ctx.byId) > 0.25 ? 'm' : 'u');
+  const picks = trending(ctx, { k: 24 });
+  const counts = { f: 0, u: 0, m: 0 };
+  for (const p of picks) counts[band(p)]++;
+  assert.ok(counts.m >= counts.f && counts.m >= 6, `a mostly masculine wardrobe: ${JSON.stringify(counts)}`);
+  for (const lean of Object.keys(LEAN_WINDOWS)) {
+    const [lo, hi] = LEAN_WINDOWS[lean];
+    const only = trending(ctx, { k: 12, filters: { lean } });
+    assert.ok(only.length >= 6, `${lean}: ${only.length}`);
+    for (const p of only) assert.ok(genderLean(p.record) >= lo && genderLean(p.record) <= hi, `${lean}: ${p.record.name}`);
+    // Without the turns it's by score alone.
+    assert.ok(only.every((p, i) => !i || p.score <= only[i - 1].score + 1e-9), lean);
+  }
+  for (const p of trending(ctx, { k: 12, filters: { minValue: 4 } })) assert.ok(p.value >= 4, p.record.name);
+  for (const p of trending(ctx, { k: 12, filters: { slot: 'night' } })) assert.ok(steadyShares(p.record).dayNight.night >= 0.45, p.record.name);
+  assert.ok(trending(ctx, { k: 40, filters: { mists: true } }).length >= trending(ctx, { k: 40 }).length);
+  assert.ok(trending(ctx, { k: 60 }).every(p => !p.record.extras.flags.includes('mist')));
+  assert.deepEqual(trending(ctx, { k: 0 }), []);
+});
+
 test('asking for no picks gives none', () => {
   assert.deepEqual(moreOfStyles(['skin'], ctx, { k: 0 }), []);
   assert.deepEqual(moreOfStyles(['skin', 'clean'], ctx, { k: -1 }), []);
@@ -461,6 +512,7 @@ test('each query takes under 50 ms on the loaded pool', () => {
     'style all': () => moreOfStyles(['skin', 'clean', 'intimate'], ctx, { mode: 'all', k: 12 }),
     'more like': () => moreLike([owned('Liquid Brun'), owned('Amber Empire')], ctx, { k: 12 }),
     notes: () => searchNotes('smoky vanilla', ctx, {}, { k: 12 }),
+    trending: () => trending(ctx, { k: 12 }),
     dupes: () => dupesOf(at(9828), ctx),
   };
   for (const run of Object.values(queries)) run(); // vectors, saliences and reverse links, once

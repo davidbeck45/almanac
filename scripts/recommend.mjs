@@ -26,7 +26,8 @@
 //   node scripts/recommend.mjs --more-like "Liquid Brun,Amber Empire"   (bottles to buy that smell like them)
 //   node scripts/recommend.mjs --notes "iris leather" [--season winter] [--slot night] [--lean unisex] [--min-value 3.8] [--min-rating 3.6]
 //   node scripts/recommend.mjs --dupes "Aventus"           (its original, cheaper alternatives and smell-alikes)
-// Suggestions (--gaps, --style, --more-like, --notes) leave out body mists and
+//   node scripts/recommend.mjs --trending [--lean masculine] [--min-value 3.8]   (new releases by how popular they've been lately)
+// Suggestions (--gaps, --style, --more-like, --notes, --trending) leave out body mists and
 // sprays; --mists lets them in. A flag the mode asked for doesn't read stops
 // with what to do instead (MODES, misread), so no answer drops part of the
 // question.
@@ -73,7 +74,7 @@ import { fetchClimate } from '../src/climate.js';
 import { parseUses, sharesFrom } from '../src/uses.js';
 import {
   DEMO_LIKED, LEAN_WINDOWS, discoverContext, findStyles, likedStyles, moreOfStyles, defaultSeeds, moreLike, searchNotes,
-  dupeIds, dupesOf, whyLine, addCloneVotes,
+  dupeIds, dupesOf, whyLine, addCloneVotes, trending, trendSince,
 } from '../src/discover.js';
 
 const SLOTS = ['day', 'night'];
@@ -105,6 +106,7 @@ const MODES = [
   ['style', [...FILTERS, 'all', 'top']],
   ['more-like', [...FILTERS, 'top']],
   ['notes', [...FILTERS, 'top']],
+  ['trending', [...FILTERS, 'top']],
   ['dupes', ['top']],
   ['date', [...PLACE, 'occasion', 'slot', 'events', 'top']],
   ['week', [...PLACE, 'occasion', 'slot', 'events']],
@@ -136,7 +138,7 @@ export function misread(args) {
 // What to do instead of a flag `mode` (named `name`) doesn't read.
 function insteadOf(key, mode, name, args) {
   const off = `--${key} doesn't apply to ${name}`;
-  const suggesting = ['style', 'more-like', 'notes'].includes(mode);
+  const suggesting = ['style', 'more-like', 'notes', 'trending'].includes(mode);
   if (mode === 'why' && WHY_INSTEAD[key]) return WHY_INSTEAD[key];
   switch (key) {
     case 'events': return `--events goes with a plan (today's picks, --week, --date or --pack), not ${name}`;
@@ -153,8 +155,8 @@ function insteadOf(key, mode, name, args) {
     case 'with': return `${off}; it names the second bottle of a pair for --layer NAME`;
     case 'style': return `${off}; --style on its own lists bottles of a style, and with --check names the styles you like`;
     case 'all': return `${off}; it goes with --style`;
-    case 'season': case 'lean': case 'min-value': case 'min-rating': return `${off}; it filters --style, --more-like and --notes`;
-    case 'mists': return `${off}; it lets body mists into --gaps, --check, --style, --more-like and --notes`;
+    case 'season': case 'lean': case 'min-value': case 'min-rating': return `${off}; it filters --style, --more-like, --notes and --trending`;
+    case 'mists': return `${off}; it lets body mists into --gaps, --check, --style, --more-like, --notes and --trending`;
     case 'top': return mode === 'roles' ? `${off}, which lists every bottle you own` : mode === 'week' ? `${off}, which gives each window's pick; --date gives a day's ranking with reasons` : off;
     case 'city': case 'loc':
       if (suggesting) return `${off}; suggestions don't read the weather, so narrow them with --season or --slot`;
@@ -364,6 +366,7 @@ async function main() {
         'more-like': { type: 'string' },
         notes: { type: 'string' },
         dupes: { type: 'string' },
+        trending: { type: 'boolean', default: false },
         season: { type: 'string' },
         lean: { type: 'string' },
         'min-value': { type: 'string' },
@@ -519,7 +522,7 @@ async function main() {
   }
   // Picks rank the bottles switched on; suggestions and checks count the rest as owned (`hidden`).
   const fragrances = wardrobe.filter(f => !off.has(f.id)), hidden = wardrobe.filter(f => off.has(f.id));
-  const suggesting = Boolean(args.gaps || args.check || args.style || args['more-like'] || args.notes || args.dupes);
+  const suggesting = Boolean(args.gaps || args.check || args.style || args['more-like'] || args.notes || args.dupes || args.trending);
   if (!fragrances.length && !suggesting && !args.styles) {
     const by = [args.exclude.trim() && '--exclude', journal?.hidden.length && 'the journal', args.demo && '--demo'].filter(Boolean).join(' and ');
     fail(`Nothing left to rank: ${by} ${by.includes(' and ') ? 'leave' : 'leaves'} out all ${wardrobe.length} bottles`);
@@ -1069,9 +1072,9 @@ async function main() {
     return;
   }
 
-  if (args.style || args['more-like'] || args.notes || args.dupes) {
+  if (args.style || args['more-like'] || args.notes || args.dupes || args.trending) {
     const count = args.top === undefined ? 10 : top;
-    if (count < 1) fail('--top takes 1 or more for --style, --more-like, --notes and --dupes');
+    if (count < 1) fail('--top takes 1 or more for --style, --more-like, --notes, --trending and --dupes');
     await discover(args, fragrances, { slot, count, history, hidden });
     return;
   }
@@ -1358,6 +1361,7 @@ async function discover(args, fragrances, { slot, count, history, hidden }) {
     ...(p.matched && { matched: p.matched }),
     ...(p.shares && { shares: p.shares }),
     ...(p.alsoLiked != null && { alsoLiked: p.alsoLiked }),
+    ...(p.now != null && { popularity: p.now }),
     smellsLike: p.clonesOf && { ...named(p.clonesOf), smellsLikeVotes: p.clonesOf.up == null ? null : [p.clonesOf.up, p.clonesOf.down] },
     closestOwned: p.nearest && { name: p.nearest.name, through: p.nearest.through, similarity: +p.nearest.sim.toFixed(2), shares: p.nearest.traits },
     family: p.family,
@@ -1426,6 +1430,13 @@ async function discover(args, fragrances, { slot, count, history, hidden }) {
     for (const c of corrected) console.error(`Reading "${c.from}" as "${c.to}".`);
     for (const c of suggested) console.error(`Few bottles list "${c.from}"; did you mean "${c.to}"?`);
     await print(`Bottles with ${terms.join(' + ')}:`, results, { query: args.notes, terms, corrected, suggested, filters });
+    return;
+  }
+
+  // What's new and popular: the pool's last couple of years by recent popularity.
+  if (args.trending) {
+    const since = trendSince(ctx);
+    await print(`New and popular (released since ${since}, most popular lately first):`, trending(ctx, { k: count, filters }), { since, filters });
     return;
   }
 
@@ -1549,7 +1560,7 @@ const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,N
        node scripts/recommend.mjs --gaps [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--value | --no-value] [--mists] [--top N] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]
        node scripts/recommend.mjs --roles [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]
        node scripts/recommend.mjs --check NAME|ID|id:ID [--city NAME | --loc LAT,LON[,NAME]] [--uses …] [--value | --no-value] [--style STYLE,STYLE] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--json]
-       node scripts/recommend.mjs (--style STYLE,STYLE|liked [--all] | --more-like NAME,NAME|favorites | --notes "NOTE NOTE") [--season S,S] [--slot day|night] [--lean feminine|unisex|masculine] [--min-value V] [--min-rating R] [--mists] [--top N] [--exclude NAME,NAME] [--json]
+       node scripts/recommend.mjs (--style STYLE,STYLE|liked [--all] | --more-like NAME,NAME|favorites | --notes "NOTE NOTE" | --trending) [--season S,S] [--slot day|night] [--lean feminine|unisex|masculine] [--min-value V] [--min-rating R] [--mists] [--top N] [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --dupes NAME [--top N] [--json]`;
 
 if (import.meta.main) await main();

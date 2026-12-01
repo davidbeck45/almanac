@@ -41,7 +41,7 @@ test('the pool loads once, says so, and every question is listed', async () => {
   assert.equal(count, pool.count);
   await ask('warm');
   assert.deepEqual(statuses, ['loading', 'ready']);
-  assert.deepEqual(POOL_TASKS.sort(), ['check', 'dupes', 'liked', 'moreLike', 'notes', 'records', 'report', 'styles', 'warm']);
+  assert.deepEqual(POOL_TASKS.sort(), ['check', 'dupes', 'liked', 'moreLike', 'notes', 'records', 'report', 'styles', 'trending', 'warm']);
 });
 
 test('the worker notes the climate the latest question named, for a bare warm to work out', async () => {
@@ -158,6 +158,13 @@ test('styles, more like and notes come back as picks with records, value preferr
   assert.equal(worn.from, 'worn');
   assert.deepEqual(worn.seeds.map(s => s.name), ['Jake']);
   assert.match(await failure('moreLike', { owned, seeds: ['my:none'] }), /None of those bottles/);
+
+  // What's new and popular: the year it counts from, and picks with their popularity in words.
+  const hot = await ask('trending', { owned, k: 6, preferValue: false });
+  assert.ok(hot.since >= 2024 && hot.picks.length === 6 && hot.preferValue === false);
+  assert.ok(hot.picks.every(p => isRecord(p.record) && p.record.year >= hot.since && !ownedIds.has(p.id) && /^top \d+% for popularity lately$/.test(p.trend) && p.why.startsWith('Top ')));
+  const valued = await ask('trending', { owned, k: 6, preferValue: true });
+  assert.ok(valued.picks.every(p => p.value >= PREFER_VALUE), 'Prefer great value is a floor here too');
 
   const notes = await ask('notes', { owned, query: 'iris leather', k: 6 });
   assert.deepEqual(notes.terms, ['iris', 'leather']);

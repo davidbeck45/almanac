@@ -1,7 +1,8 @@
 // Discover's state lives in its URL (#/discover?…), so Back, a reload and a
 // shared link all come back to the same lists: the search (q, and `by` when
 // someone picked names or notes over the guess), the list on show (`tab`:
-// styles, or like for "more like these bottles"), the chosen styles and how
+// styles, like for "more like these bottles", or trending for what's new and
+// popular), the chosen styles and how
 // they combine (`mode`), the seed bottles, and the filters. Pure: it reads
 // and writes the query object src/app/router.js keeps (its DISCOVER_KEYS
 // must list every key here), and turns the filters into src/discover.js
@@ -19,6 +20,8 @@ export const PROJECTION = [{ value: null, label: 'Any' }, { value: 7.4, label: '
 // "Safe blind buys only": bottles more voters love than the pool's median (the `safe` percentile).
 export const SAFE_MIN = 50;
 export const SEED_MAX = 5;
+// The lists Discover shows, by their `tab`; the first is where it opens.
+export const TABS = ['styles', 'like', 'trending'];
 
 // A style id as src/scent-styles.js names them ("skin", "whiteFloral"); the
 // view keeps the ones STYLES has (it loads on demand).
@@ -46,7 +49,7 @@ export function readQuery(query = {}) {
   return {
     q: String(query.q ?? '').trim(),
     by: query.by === 'names' || query.by === 'notes' ? query.by : null,
-    tab: query.tab === 'like' ? 'like' : 'styles',
+    tab: TABS.includes(query.tab) ? query.tab : TABS[0],
     styles: query.styles == null ? null : query.styles === NONE ? [] : listOf(query.styles, id => STYLE_ID.test(id) && id !== NONE),
     mode: query.mode === 'all' ? 'all' : 'any',
     seeds: query.seeds == null ? null : query.seeds === NONE ? [] : listOf(query.seeds, () => true).slice(0, SEED_MAX),
@@ -69,7 +72,7 @@ export function writeQuery(d) {
   const out = {
     q: d.q || null,
     by: d.q && d.by ? d.by : null,
-    tab: d.tab === 'like' ? 'like' : null,
+    tab: TABS.includes(d.tab) && d.tab !== TABS[0] ? d.tab : null,
     styles: d.styles == null ? null : d.styles.length ? d.styles.join(',') : NONE,
     mode: d.mode === 'all' ? 'all' : null,
     seeds: d.seeds == null ? null : d.seeds.length ? d.seeds.slice(0, SEED_MAX).join(',') : NONE,

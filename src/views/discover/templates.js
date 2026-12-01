@@ -99,10 +99,14 @@ export const smellLine = r => {
  * bottles, the nearest owned bottle and what they share, what voters say it
  * copies, a cheaper twin, twins folded into it, its link to the wardrobe,
  * and whether fans of the seeds like it. The seeds are "these bottles", not
- * "your picks": picks are what the app recommends.
+ * "your picks": picks are what the app recommends. `seeds`: their ids; when
+ * the nearest owned bottle is one of them, the line before has said what the
+ * pick shares with it, so this one only names it.
  */
-export function whyLines(pick, { max = 4 } = {}) {
+export function whyLines(pick, { max = 4, seeds = [] } = {}) {
   const lines = [];
+  // A trending pick: how popular it's been lately ("top 2% for popularity lately", src/discover.js trendWords).
+  if (pick.trend) lines.push(`In the ${esc(pick.trend)}.`);
   // (What a notes search matched shows as its tags.)
   if (pick.shares?.length) lines.push(`Shares ${esc(listed(pick.shares))} with these bottles.`);
   const near = pick.nearest;
@@ -110,7 +114,8 @@ export function whyLines(pick, { max = 4 } = {}) {
     const who = near.record ? named(near.record, near.name) : esc(near.name);
     // The owned bottle is a dupe of the bottle this one is near.
     const through = near.through ? ` (${/^[aeiou]/i.test(near.through) ? 'an' : 'a'} ${esc(near.through)} dupe)` : '';
-    const traits = near.traits?.length ? `, sharing ${esc(listed(near.traits))}` : '';
+    const seed = pick.shares?.length && seeds.map(String).includes(String(near.record?.id ?? near.id));
+    const traits = near.traits?.length && !seed ? `, sharing ${esc(listed(near.traits))}` : '';
     lines.push(`Nearest you own: ${who}${through}${traits}.`);
   }
   const copy = pick.clonesOf;
@@ -135,7 +140,7 @@ const wantButton = (r, wanted) => `<button class="icon-btn want-btn" data-action
  * `selected`: the style ids asked for (their chips light up); `key` the
  * list it's in.
  */
-export function pickCardHTML(pick, { owned = null, wanted = false, selected = [], key = 'c' } = {}) {
+export function pickCardHTML(pick, { owned = null, wanted = false, selected = [], key = 'c', seeds = [] } = {}) {
   const r = pick.record;
   // A notes search's matches lead, lit: the note or accord as the bottle names it ("orris root").
   const matched = [...new Set((pick.matched ?? []).map(m => m.name).filter(Boolean))];
@@ -161,7 +166,7 @@ export function pickCardHTML(pick, { owned = null, wanted = false, selected = []
     meta: metaOf(r),
     marks: marksOf(pick),
     tags,
-    lines: [smellLine(r), ...whyLines(pick)].filter(Boolean),
+    lines: [smellLine(r), ...whyLines(pick, { seeds })].filter(Boolean),
     corner: wantButton(r, wanted),
     actions: own + dupes,
   });
@@ -175,9 +180,10 @@ export function pickCardHTML(pick, { owned = null, wanted = false, selected = []
  * and "Show more". `slot` = { status: 'idle' | 'loading' | 'done' | 'error',
  * result: { picks }, error }; `k` how many were asked for; `name` the list
  * ('styles', 'like', 'notes'); `ownedOf(id)` and `wantedOf(id)` mark cards;
- * `empty` the message for no picks; `poolLoading` says the library is on its way.
+ * `empty` the message for no picks; `poolLoading` says the library is on its
+ * way; `seeds` the ids of the bottles a "more like" list starts from.
  */
-export function picksHTML(slot, { name, k = PAGE, ownedOf = () => null, wantedOf = () => false, selected = [], empty, poolLoading = false, insert = '' }) {
+export function picksHTML(slot, { name, k = PAGE, ownedOf = () => null, wantedOf = () => false, selected = [], seeds = [], empty, poolLoading = false, insert = '' }) {
   const picks = slot.result?.picks ?? [];
   if (slot.status === 'error' && !slot.result) {
     return `${messageHTML({
@@ -194,7 +200,7 @@ export function picksHTML(slot, { name, k = PAGE, ownedOf = () => null, wantedOf
   if (!picks.length) return `${empty}${insert}`;
   const loading = slot.status === 'loading';
   const more = picks.length >= k && k < MAX_PICKS;
-  const cards = picks.map(p => pickCardHTML(p, { owned: ownedOf(p.id), wanted: wantedOf(p.id), selected, key: name }));
+  const cards = picks.map(p => pickCardHTML(p, { owned: ownedOf(p.id), wanted: wantedOf(p.id), selected, key: name, seeds }));
   // A module (the gap teaser) after the first INSERT_AT cards: seen without scrolling far.
   if (insert) cards.splice(Math.min(INSERT_AT, cards.length), 0, insert);
   return `${slot.status === 'error' ? `<p class="disc-count error">${esc(slot.error)}</p>` : ''}
@@ -218,6 +224,14 @@ export function stylesTitle(labels, mode = 'any') {
 
 /** "Prefer great value" is on: a line over the list that says so, and the way to every bottle. */
 export const valueFloorHTML = () => `<p class="disc-floor">${icon.check}<span>Great value only</span><button class="link-btn" data-action="disc-value" data-value="off">Show all<span class="visually-hidden"> bottles, not only great value</span></button></p>`;
+
+// ---------- Trending ----------
+
+/** Trending's title and the line under it; `since`: the first release year it counts (the answer's), null before it lands. */
+export const trendHead = since => ({
+  title: 'New and popular',
+  line: `${since ? `Released since ${since}` : 'The newest releases'}, by how popular they’ve been with Fragrantica members lately. Never one you own, or its twin.`,
+});
 
 // ---------- By style ----------
 
@@ -392,7 +406,7 @@ export function fitLine(n, k) {
 export function filterSheetHTML(filters, { preferValue, valueDefault = false, status }) {
   const n = filterCount(filters, { value: Boolean(preferValue) });
   return `<h2 class="sheet-title" id="disc-filters-title">Filters</h2>
-    <p class="lede muted">For the bottles by style, by bottle and by notes.</p>
+    <p class="lede muted">For every list here.</p>
     <div data-part="filters">${filtersHTML(filters, { preferValue, valueDefault, prefix: 'dfx' })}</div>
     <div class="sheet-bar spread">
       <button class="btn tertiary" data-part="filters-reset" data-action="disc-filters-reset"${n ? '' : ' disabled'}>Reset</button>

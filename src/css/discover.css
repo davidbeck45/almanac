@@ -73,9 +73,16 @@ body[data-route='discover'] .page > :is(#main, #foot) { --disc-col: 1120px; max-
 .disc-panel-head h2 { font-family: var(--display); font-size: var(--fs-title-3); line-height: var(--lh-title-3); font-weight: 600; }
 .disc-panel-head h2:focus { outline: none; }
 
-/* The tabs (By style, By bottle) or a search's two readings, and Filters. */
+/* The tabs (By style, By bottle, Trending) or a search's two readings, and Filters. */
 .disc-bar { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .disc-tabs, .disc-modes { flex: 1 1 auto; min-width: 0; }
+/* On a phone three tabs take the row: they give some padding back, and
+   Filters goes by its icon (its label is still its name). */
+@container disc (max-width: 440px) {
+  .disc-tabs button { padding-inline: var(--s-2); }
+  .disc-bar:has(.disc-tabs) .filter-btn { justify-content: center; min-width: var(--hit); padding: 0 var(--s-3); }
+  .disc-bar:has(.disc-tabs) .filter-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 @container disc (min-width: 560px) { .disc-tabs, .disc-modes { flex: 0 1 320px; } .disc-bar { justify-content: space-between; } }
 .disc-modes button { min-width: 0; }
 .disc-title { overflow-wrap: anywhere; font-family: var(--display); font-size: var(--fs-title-3); line-height: var(--lh-title-3); font-weight: 600; letter-spacing: -0.01em; }
@@ -83,6 +90,9 @@ body[data-route='discover'] .page > :is(#main, #foot) { --disc-col: 1120px; max-
 .disc-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-control); }
 /* A list's title, and the line that says only great value shows. */
 .disc-list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); margin-top: var(--s-1); }
+/* Under a list's title: what the list is (Trending's "Released since…"). */
+.disc-trend { display: grid; gap: var(--s-1); }
+.disc-lede { max-width: 60ch; margin-top: 0; text-wrap: pretty; }
 .disc-floor {
   display: inline-flex;
   align-items: center;

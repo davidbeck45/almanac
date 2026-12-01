@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { parseRoute, routeHash } from '../src/app/router.js';
 import {
-  KEYS, readQuery, writeQuery, poolFilters, filterCount, searchMode, namedToCheck, WELL_KNOWN, NO_FILTERS, SAFE_MIN, SEED_MAX,
+  KEYS, readQuery, writeQuery, poolFilters, filterCount, searchMode, namedToCheck, WELL_KNOWN, NO_FILTERS, SAFE_MIN, SEED_MAX, TABS,
 } from '../src/views/discover/query.js';
 import * as T from '../src/views/discover/templates.js';
 import { bottleCardHTML } from '../src/ui/components.js';
@@ -47,6 +47,11 @@ test('every choice survives the URL, through the router', () => {
     filters: { seasons: ['winter', 'fall'], time: 'night', lean: 'masculine', longevity: 8, projection: 7.4, safe: true, discontinued: true, mists: true },
   };
   assert.deepEqual(viaURL(d), d);
+  // Each list is a tab the URL keeps: the first by leaving it out, the rest by name.
+  assert.deepEqual(TABS, ['styles', 'like', 'trending']);
+  for (const tab of TABS) assert.equal(viaURL({ ...readQuery({}), tab }).tab, tab);
+  assert.deepEqual([writeQuery({ ...readQuery({}), tab: 'styles' }).tab, writeQuery({ ...readQuery({}), tab: 'trending' }).tab], [undefined, 'trending']);
+  assert.equal(readQuery(parseRoute('#/discover?tab=trending', PANES).query).tab, 'trending');
   // Nothing chosen is a choice too: none, not "start on the liked ones".
   assert.deepEqual(viaURL({ ...readQuery({}), styles: [], seeds: [] }).styles, []);
   assert.deepEqual(viaURL({ ...readQuery({}), styles: [], seeds: [] }).seeds, []);
@@ -186,6 +191,12 @@ test('a notes pick leads with what it matched; a more-like pick with what it sha
   // The seeds are "these bottles": "picks" are what the app recommends.
   assert.equal(like[0], 'Shares vanilla, amber and sweet with these bottles.');
   assert.equal(like.at(-1), 'Fans of these bottles like it too.');
+  // A trending pick leads its why with how popular it's been lately.
+  const hot = T.whyLines(pick('p6', { trend: 'top 2% for popularity lately', now: 99 }), { max: 9 });
+  assert.equal(hot[0], 'In the top 2% for popularity lately.');
+  assert.ok(!T.whyLines(pick('p7')).some(l => /popularity/.test(l)), 'only where the list says so');
+  assert.deepEqual(T.trendHead(2024), { title: 'New and popular', line: 'Released since 2024, by how popular they’ve been with Fragrantica members lately. Never one you own, or its twin.' });
+  assert.match(T.trendHead(null).line, /^The newest releases, by how popular/);
   // Bare picks still render.
   clean(T.pickCardHTML({ id: 'b', record: record('b', 'Bare', { rating: 0, year: null }), styles: [], close: false, nearest: null, risk: { level: 'low', reasons: [] } }), 'bare card');
   // A card leads its lines with what the bottle smells like, when its record has anything to read.
@@ -461,6 +472,7 @@ test('real answers render as cards, every one of them', async () => {
     await ask('styles', { styles: ['skin', 'clean', 'intimate'], k: 12, filters: poolFilters(NO_FILTERS) }),
     await ask('moreLike', { k: 12, filters: poolFilters({ ...NO_FILTERS, time: 'night' }) }),
     await ask('notes', { query: 'iris leather', k: 12, filters: poolFilters(NO_FILTERS) }),
+    await ask('trending', { k: 12, filters: poolFilters(NO_FILTERS) }),
   ];
   for (const r of lists) {
     assert.ok(r.picks.length >= 6);

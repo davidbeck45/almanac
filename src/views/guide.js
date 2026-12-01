@@ -48,6 +48,7 @@ export const GUIDE = [
       { name: 'Search', href: '#/discover', text: 'Type a name, or notes and accords (“iris leather”, “smoky vanilla”) to find bottles that have them.' },
       { name: 'By style', href: '#/discover', text: 'Pick the styles you like (skin scents, clean, vanilla, oud…) and get more of them that you don’t own, each card saying what the bottle smells like and which of yours it’s nearest. Heart the styles you love on Insights and Discover starts there.' },
       { name: 'By bottle', href: '#/discover', text: 'More like the bottles you choose, starting from your most worn. Filters narrow any list by season, day or night, lean, longevity, projection, value and blind-buy safety.' },
+      { name: 'Trending', href: '#/discover?tab=trending', text: 'What’s new and popular: bottles from the last couple of years that Fragrantica’s members have been looking at most lately, leaning the way your wardrobe does. Never one you own, or its twin.' },
     ],
   },
   {

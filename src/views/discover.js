@@ -1,6 +1,7 @@
 // Discover: bottles to buy that give more of what someone loves, by scent
 // style ("more skin scents"), by example ("more like these bottles") and by
-// notes ("iris leather"), any bottle by name, and the gap finder's top picks.
+// notes ("iris leather"), what's new and popular (Trending), any bottle by
+// name, and the gap finder's top picks.
 // The lists come from the suggestion pool through src/app/pool.js (its
 // worker does the work); the name search from the dataset's index
 // (findBottles). Every choice lives in the URL (src/views/discover/query.js),
@@ -75,8 +76,8 @@ function saveStyles(ids) {
 // keeps the old answer on screen, dimmed, until the new one lands; another
 // wardrobe clears it. `pins`: cards owned from the list (below).
 const slot = () => ({ key: null, owner: null, status: 'idle', result: null, error: '', ticket: null, pins: [] });
-const slots = { styles: slot(), like: slot(), notes: slot(), report: slot() };
-const ks = { styles: T.PAGE, like: T.PAGE, notes: T.PAGE };
+const slots = { styles: slot(), like: slot(), trending: slot(), notes: slot(), report: slot() };
+const ks = { styles: T.PAGE, like: T.PAGE, trending: T.PAGE, notes: T.PAGE };
 // "I own it" from a card keeps the lists as they are (the card says In Mine)
 // rather than asking again, while the same list is ranked. When owning it
 // switched lists (David's to Mine), the lists are asked again for the new
@@ -138,6 +139,8 @@ const valueDefault = () => state.preferValue == null && slots.report.result?.pre
 const discoverRoute = () => (state.base?.dest === 'discover' ? state.base : null);
 const current = () => readQuery(discoverRoute()?.query ?? {});
 const searching = d => d.q.length >= MIN_QUERY;
+// The list of picks on screen, by its slot's name: the search's, else the tab's.
+const listName = d => (searching(d) ? 'notes' : d.tab);
 const filtersFor = d => poolFilters(d.filters);
 
 // What the wardrobe likes, worked out once per wardrobe: the chips it starts
@@ -184,6 +187,7 @@ const wardrobeIn = () => (state.shared ? !state.shared.loading : state.active ==
 const notesKey = (d, filters) => JSON.stringify(['notes', d.q, filters, ks.notes, valueOn()]);
 const likeKey = (d, filters) => JSON.stringify(['like', d.seeds, d.seeds ? 0 : state.history.length, d.seeds ? '' : skinStamp(), filters, ks.like, valueOn()]);
 const stylesKey = (d, styles, filters) => JSON.stringify(['styles', styles, d.mode, filters, ks.styles, valueOn()]);
+const trendingKey = filters => JSON.stringify(['trending', filters, ks.trending, valueOn()]);
 const reportKey = () => JSON.stringify(['report', state.preferValue, state.loc?.lat ?? null, state.loc?.lon ?? null, lib.loadUses(), occasionCounts(state.history)]);
 // What every list asks with: the wardrobe, and Discover's value setting.
 const inputs = async () => ({ ...(await poolInputs()), preferValue: valueOn() });
@@ -210,6 +214,10 @@ function ensure(app, d) {
       load(app, 'like', likeKey(d, filters), async () =>
         askPool('moreLike', { ...(await inputs()), ...seeds, filters, k }, { channel: 'disc-like' }));
     }
+  } else if (d.tab === 'trending') {
+    const k = ks.trending;
+    load(app, 'trending', trendingKey(filters), async () =>
+      askPool('trending', { ...(await inputs()), filters, k }, { channel: 'disc-trending' }));
   } else {
     const styles = selectedStyles(d), k = ks.styles;
     if (styles.length) {
@@ -326,6 +334,7 @@ function emptyHTML(d, what) {
     all: ['No bottle is all of these', 'Few bottles are every style at once. Try any of them, or fewer styles.'],
     styles: ['Nothing new in these styles', 'Every bottle that fits is one you own or a twin of one. Try another style.'],
     like: ['Nothing close enough', 'Try other bottles to start from.'],
+    trending: ['Nothing new you don’t have', 'Every recent hit is one you own or a twin of one.'],
     notes: ['Nothing has all of these', 'No bottle in the library carries every one of these notes strongly. Try fewer.'],
   };
   const [title, body] = bodies[what];
@@ -358,6 +367,7 @@ function listHTML(d, name, empty, { teaser = false } = {}) {
     ownedOf: ownedLabel,
     wantedOf: wantedOf(),
     selected: name === 'styles' ? selectedStyles(d) : [],
+    seeds: name === 'like' ? seedIds(d) : [],
     empty,
     poolLoading: poolStatus() === 'loading',
   });
@@ -419,6 +429,7 @@ function browseHTML(d) {
   const tabs = segHTML([
     { value: 'styles', label: 'By style', on: d.tab === 'styles' },
     { value: 'like', label: 'By bottle', on: d.tab === 'like' },
+    { value: 'trending', label: 'Trending', on: d.tab === 'trending' },
   ], { action: 'disc-tab', label: 'Find bottles', cls: 'disc-tabs' });
   let head, list;
   if (d.tab === 'like') {
@@ -435,6 +446,11 @@ function browseHTML(d) {
     } else {
       list = listHTML(d, 'like', emptyHTML(d, 'like'), { teaser: true });
     }
+  } else if (d.tab === 'trending') {
+    // What's new and popular: no choice to make above it, only what it lists.
+    const lede = T.trendHead(slots.trending.result?.since ?? null);
+    head = `<div class="disc-trend">${listHeadHTML(lede.title)}<p class="disc-lede muted small">${esc(lede.line)}</p></div>`;
+    list = listHTML(d, 'trending', emptyHTML(d, 'trending'), { teaser: true });
   } else {
     const labels = selected.map(id => lib.STYLES.find(x => x.id === id)?.label ?? id);
     head = `${T.stylePickerHTML({ styles: lib.STYLES, order: chipOrder(d), selected, mode: d.mode, owned: t.owned, all: allStyles })}${selected.length ? listHeadHTML(T.stylesTitle(labels, d.mode)) : ''}`;
@@ -510,9 +526,9 @@ function spoken(d) {
     return T.statusHTML(state.discover).replace(/<[^>]+>/g, '');
   }
   if (!lib || !wardrobeIn()) return '';
-  const like = d.tab === 'like', s = slots[like ? 'like' : 'styles'];
+  const like = d.tab === 'like', s = slots[listName(d)];
   // Nothing to start from (no bottles, no styles): no list was asked for, so no count.
-  if (like ? (d.seeds ? !d.seeds.length : s.result?.seeds?.length === 0) : !selectedStyles(d).length) return '';
+  if (like ? (d.seeds ? !d.seeds.length : s.result?.seeds?.length === 0) : d.tab === 'styles' && !selectedStyles(d).length) return '';
   if (s.status === 'loading') return 'Finding bottles…';
   if (s.status === 'error') return s.error;
   return s.result ? `${plural(shownPicks(s).length, 'bottle')}${valueOn() ? ', great value only' : ''}` : '';
@@ -984,7 +1000,7 @@ export const actions = {
     // Owning it can switch the ranked list (to Mine), whose liked styles and
     // most worn bottles differ: pin the ones on screen, so the list stays.
     const d = current();
-    const list = searching(d) ? 'notes' : d.tab === 'like' ? 'like' : 'styles';
+    const list = listName(d);
     const shown = shownPicks(slots[list]), at = shown.findIndex(p => p.id === id);
     update(app, { styles: d.styles ?? selectedStyles(d), seeds: d.seeds ?? (d.tab === 'like' ? seedIds(d) : null) }, { paint: false });
     adopting = true;
@@ -1213,7 +1229,7 @@ export function seedSheetHTML(sheet, { owned, chosen, picked = [], loading = fal
 // The filters sheet's live line: what the list on screen holds now.
 function filterStatus() {
   const d = current();
-  const name = searching(d) ? 'notes' : d.tab === 'like' ? 'like' : 'styles';
+  const name = listName(d);
   const s = slots[name];
   if (s.status === 'loading') return 'Finding bottles…';
   const n = s.result?.picks?.length;

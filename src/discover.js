@@ -381,9 +381,13 @@ const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
 const upper = text => text.charAt(0).toUpperCase() + text.slice(1);
 const listed = items => (items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
+/** How popular a trending pick has been lately, from its `now` percentile: "top 1% for popularity lately". */
+export const trendWords = now => `top ${Math.max(1, 101 - Math.round(now))}% for popularity lately`;
+
 /** One line on why a pick is here, for the CLI and a card's subtitle. */
 export function whyLine(pick) {
   const parts = [];
+  if (pick.now != null) parts.push(trendWords(pick.now));
   if (pick.matched) parts.push(listed([...new Set(pick.matched.map(m => m.name))]));
   else if (pick.shares?.length) parts.push(`Shares ${listed(pick.shares)}`);
   else if (pick.styles.length || pick.close) parts.push(chips(pick).map(lower).join(', '));
@@ -695,6 +699,52 @@ export function moreLike(seeds, ctx, { k = 10, filters = {}, alsoLiked = ALSO_LI
       extra: { sim: simOf.get(record), shares: sharedTraits(record, target, 4), alsoLiked: liked.get(record.id) ?? 0 },
     });
   });
+}
+
+// --------------------------------------------------------------- trending
+
+// "Trending" is the new bottles everyone is looking at: released in the
+// pool's last TREND_YEARS years, counted back from its newest release, with
+// a recent popularity (`now`, the pool's percentile over about two years) of
+// TREND_MIN or more. By recent popularity alone the list is the classics
+// that are always popular: Sauvage, Black Opium and Tobacco Vanille all sit
+// at 100.
+export const TREND_YEARS = 2;
+export const TREND_MIN = 90;
+
+/** The first release year Trending counts: the pool's newest, less TREND_YEARS. */
+export function trendSince(ctx) {
+  ctx.memo.newest ??= ctx.records.reduce((max, r) => Math.max(max, r.year ?? 0), 0);
+  return ctx.memo.newest - TREND_YEARS;
+}
+
+/**
+ * What's new and popular, most popular first: pool bottles released since
+ * trendSince whose recent popularity is TREND_MIN or more, by that
+ * percentile, the more voted first within one (about 96 bottles share each)
+ * × √quality. Owned bottles, their twins and versions and anything over
+ * MAX_OWNED_SIM alike to one stay out, a bottle voters link to an owned one
+ * counts its family multiplier, and the lean bands take turns toward the
+ * wardrobe's shares (mergeTurns) unless a lean filter is set, as By style's
+ * do. -> picks as describe() makes them, plus `now` (the percentile), `heat`
+ * (its popularity among them, 0..1) and `trend` (trendWords' for it).
+ */
+export function trending(ctx, { k = 10, filters = {} } = {}) {
+  if (!(k >= 1)) return [];
+  const since = trendSince(ctx), admits = admitter(ctx, filters);
+  const shares = filters.lean ? null : ctx.leanShares;
+  const hot = ctx.records.filter(r => r.year >= since && signalsOf(r).now >= TREND_MIN && admits(r));
+  // Within one percentile, a bottle's place among them by votes (0..1).
+  const place = new Map([...hot].sort((a, b) => (a.ratingVotes ?? 0) - (b.ratingVotes ?? 0)).map((r, i) => [r, i / hot.length]));
+  const heatOf = r => (signalsOf(r).now - TREND_MIN + 1 + place.get(r)) / (102 - TREND_MIN);
+  const scored = hot.map(record => ({ record, bound: heatOf(record) * qualityOf(ctx, record) }));
+  const lists = bandLists(ctx, scored, k, (record, bound) => {
+    const nov = novelty(record, ctx.vecs, ctx.family);
+    if ((nov.dupe?.mult ?? 1) < FAMILY_FLOOR || nov.sim > MAX_OWNED_SIM) return null;
+    const now = signalsOf(record).now;
+    return describe(ctx, record, { score: bound * (nov.dupe?.mult ?? 1), nov, extra: { now, heat: Math.round(1000 * heatOf(record)) / 1000, trend: trendWords(now) } });
+  }, shares);
+  return mergeTurns(ctx, lists.map(picks => ({ picks, group: 0, fits: null })), k, shares);
 }
 
 // --------------------------------------------------------------- notes and accords

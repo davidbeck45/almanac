@@ -33,6 +33,7 @@
 //   moreLike { owned, exclude?, seeds? (ids or records; else the most worn: history, todayISO), k?, filters?, preferValue?, cloneVotes? }
 //            -> { seeds, from: 'given' | 'worn' | 'rated', picks }
 //   notes    { owned, exclude?, query, filters?, k?, preferValue?, cloneVotes? } -> searchNotes' fields, its results as `picks`
+//   trending { owned, exclude?, k?, filters?, preferValue?, cloneVotes? } -> { since (the first release year counted), picks }
 //   dupes    { owned, exclude?, id | record, about? (the bottle's, when the asker has it; null: none) }
 //            -> { record, original, cheaper, siblings }
 //   records  { ids, poolOnly? } -> { records (pool rows once the pool is in, else r/), missing }; poolOnly
@@ -51,7 +52,7 @@ import { gapContext, gapReport, buyCheck, checkJSON, warmPoolTable, DEFAULT_CLIM
 import { bottleRoles, rolesJSON } from './roles.js';
 import { sharesFrom } from './uses.js';
 import {
-  discoverContext, likedStyles, moreOfStyles, defaultSeeds, moreLike, searchNotes, dupeIds, dupesOf, whyLine, addCloneVotes, scoresOf,
+  discoverContext, likedStyles, moreOfStyles, defaultSeeds, moreLike, searchNotes, trending, trendSince, dupeIds, dupesOf, whyLine, addCloneVotes, scoresOf,
 } from './discover.js';
 import { STYLES, STYLE_MIN, styleMix, topOf, closeOf } from './scent-styles.js';
 
@@ -378,6 +379,13 @@ const TASKS = {
     const { results, ...found } = await timed(ms, 'task', () => searchNotes(query, ctx, valueFilters(p.filters, preferValue), { k: p.k ?? 10 }));
     const picks = await timed(ms, 'task', () => finish(cache, results, finishing(p)));
     return { query, ...found, picks, preferValue };
+  },
+
+  async trending(p, cache, ms) {
+    const { ctx, preferValue } = await discoverFor(cache, p, ms);
+    const filters = valueFilters(p.filters, preferValue);
+    const picks = await timed(ms, 'task', () => finish(cache, trending(ctx, { k: p.k ?? 10, filters }), finishing(p)));
+    return { since: trendSince(ctx), picks, preferValue };
   },
 
   async dupes(p, cache, ms) {

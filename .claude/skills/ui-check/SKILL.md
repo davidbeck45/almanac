@@ -41,7 +41,7 @@ Wait on content, never on a container: skeletons share class names (Discover's s
 | Wishlist | `#/wardrobe/wishlist` | `.wish-reasons, .message` |
 | Worn | `#/wardrobe/worn` | `.calendar` |
 | Insights | `#/wardrobe/insights` | `.ins-pick` |
-| Discover | `#/discover?styles=skin,clean,intimate` or `?q=iris%20leather` | `.bcard-name` |
+| Discover | `#/discover?styles=skin,clean,intimate`, `?q=iris%20leather` or `?tab=trending` | `.bcard-name` |
 | An owned bottle | `#/bottle/70748` | `.bp-head` |
 | A bottle to buy | `#/bottle/124649` | `.bc-verdict` |
 | Compare | `#/compare/70748,85097` | `.cmp-table` |
