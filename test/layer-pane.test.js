@@ -75,7 +75,7 @@ test('the pairs card: each pair with the bottle sprayed first before the plus, i
   const html = clean(layer.pairsHTML(rows, { win, hour: 9, count: fragrances.length }));
   assert.equal(html.match(/<li class="pair">/g).length, rows.length);
   assert.match(html, /<h2 id="layer-title">.*<span>Pairs for today<\/span><\/h2>/s);
-  assert.match(html, /Two of your 29 bottles worn together/);
+  assert.match(html, /Two of your 32 bottles worn together/);
   rows.forEach(({ base, pair }, i) => {
     const card = html.split('<li class="pair">')[i + 1];
     const [first, second] = pair.first.id === base.id ? [base, pair.fragrance] : [pair.fragrance, base];

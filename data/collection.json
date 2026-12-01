@@ -2047,6 +2047,151 @@
       }
     },
     {
+      "id": 115330,
+      "name": "Florilegium",
+      "brand": "Extra Virgo",
+      "year": 2025,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Extra-Virgo/Florilegium-115330.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.115330.2x.webp",
+      "rating": 4.0556,
+      "ratingVotes": 18,
+      "accords": {
+        "animalic": 100,
+        "white floral": 99,
+        "tuberose": 90,
+        "warm spicy": 85,
+        "amber": 83,
+        "musky": 80,
+        "honey": 68,
+        "smoky": 67
+      },
+      "seasonVotes": {
+        "winter": 10,
+        "spring": 10,
+        "summer": 4,
+        "fall": 9
+      },
+      "timeVotes": {
+        "day": 3,
+        "night": 9
+      },
+      "season": {
+        "winter": 0.303,
+        "spring": 0.303,
+        "summer": 0.121,
+        "fall": 0.273
+      },
+      "dayNight": {
+        "day": 0.25,
+        "night": 0.75
+      },
+      "notes": {
+        "all": [
+          "Tuberose",
+          "Civet",
+          "Chinese Oud",
+          "Incense",
+          "Spices",
+          "Honey",
+          "Gardenia",
+          "Rum",
+          "Vanilla"
+        ]
+      },
+      "noteVotes": {
+        "Tuberose": 1000,
+        "Civet": 952,
+        "Chinese Oud": 904,
+        "Incense": 848,
+        "Spices": 848,
+        "Honey": 752,
+        "Gardenia": 551,
+        "Rum": 503,
+        "Vanilla": 199
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/extra-virgo/florilegium",
+        "longevity": 8,
+        "sillage": 7.4,
+        "votes": 21,
+        "occasion": {
+          "Night Out": 0.27,
+          "Evening": 0.27,
+          "Leisure": 0.23,
+          "Daily": 0.14,
+          "Business": 0.09
+        },
+        "occasionVotes": 22
+      },
+      "performance": {
+        "longevity": 4.375,
+        "sillage": 3.0,
+        "votes": 8
+      },
+      "sentiment": {
+        "hate": 0,
+        "dislike": 0,
+        "ok": 4,
+        "like": 9,
+        "love": 5
+      },
+      "about": {
+        "value": {
+          "avg": 3.0,
+          "votes": 8
+        },
+        "owners": {
+          "have": 16,
+          "had": 2,
+          "want": 84
+        },
+        "crowdGender": {
+          "lean": 0.02,
+          "votes": 13
+        },
+        "popularity": {
+          "all": 161,
+          "recent": 161
+        },
+        "perfumers": [
+          "Alex Postiglione",
+          "Michele Marin"
+        ],
+        "line": "Les Fleurs du Mal",
+        "pros": [],
+        "cons": [],
+        "smellsLike": [],
+        "alsoLiked": [
+          115329,
+          46650,
+          40884,
+          43954,
+          4514,
+          41083,
+          51499,
+          71828,
+          49910,
+          13462
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 3.07,
+        "safe": 50,
+        "keep": -0.001,
+        "lean": 0.02,
+        "now": 6,
+        "like": [],
+        "family": [],
+        "alt": [],
+        "flags": [],
+        "owners": 16,
+        "reach": 0.06,
+        "clones": []
+      }
+    },
+    {
       "id": 107711,
       "name": "Barakkat Satin Oud",
       "brand": "Fragrance World",
@@ -6710,6 +6855,216 @@
       }
     },
     {
+      "id": 114885,
+      "name": "Madagascar Le Baume Vanille",
+      "brand": "Parfum d'Empire",
+      "year": 2025,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Parfum-d-Empire/Madagascar-Le-Baume-Vanille-114885.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.114885.2x.webp",
+      "rating": 4.0184,
+      "ratingVotes": 326,
+      "accords": {
+        "warm spicy": 100,
+        "vanilla": 70,
+        "rum": 67,
+        "woody": 58,
+        "sweet": 50,
+        "cinnamon": 50,
+        "powdery": 48,
+        "fresh spicy": 47
+      },
+      "seasonVotes": {
+        "winter": 139,
+        "spring": 45,
+        "summer": 17,
+        "fall": 126
+      },
+      "timeVotes": {
+        "day": 72,
+        "night": 115
+      },
+      "season": {
+        "winter": 0.425,
+        "spring": 0.138,
+        "summer": 0.052,
+        "fall": 0.385
+      },
+      "dayNight": {
+        "day": 0.385,
+        "night": 0.615
+      },
+      "notes": {
+        "top": [
+          "Rum",
+          "Black and Pink Pepper"
+        ],
+        "mid": [
+          "Cloves",
+          "Cinnamon",
+          "Cacao",
+          "Cedarwood",
+          "Coconut"
+        ],
+        "base": [
+          "Vanille",
+          "Musk"
+        ]
+      },
+      "noteVotes": {
+        "Rum": 1000,
+        "Black and Pink Pepper": 383,
+        "Cloves": 632,
+        "Cinnamon": 447,
+        "Cacao": 367,
+        "Cedarwood": 319,
+        "Coconut": 239,
+        "Vanille": 808,
+        "Musk": 199
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/Parfums_d_Empire/madagascar-le-baume-vanille",
+        "longevity": 8.1,
+        "sillage": 7.4,
+        "votes": 115,
+        "occasion": {
+          "Evening": 0.337,
+          "Night Out": 0.297,
+          "Leisure": 0.188,
+          "Daily": 0.109,
+          "Business": 0.069
+        },
+        "occasionVotes": 152
+      },
+      "like": {
+        "season": {
+          "winter": 0.331,
+          "spring": 0.16,
+          "summer": 0.145,
+          "fall": 0.365
+        },
+        "night": 0.425
+      },
+      "performance": {
+        "longevity": 3.7077,
+        "sillage": 2.3101,
+        "votes": 129
+      },
+      "sentiment": {
+        "hate": 13,
+        "dislike": 27,
+        "ok": 46,
+        "like": 95,
+        "love": 145
+      },
+      "about": {
+        "value": {
+          "avg": 3.09,
+          "votes": 116
+        },
+        "owners": {
+          "have": 341,
+          "had": 59,
+          "want": 1115
+        },
+        "crowdGender": {
+          "lean": 0.12,
+          "votes": 136
+        },
+        "popularity": {
+          "all": 2523,
+          "recent": 2523
+        },
+        "perfumers": [
+          "Marc-Antoine Corticchiato"
+        ],
+        "line": null,
+        "pros": [
+          {
+            "text": "Exceptional boozy rum opening",
+            "up": 20,
+            "down": 1
+          },
+          {
+            "text": "Expertly crafted, multi-faceted dry down",
+            "up": 17,
+            "down": 0
+          },
+          {
+            "text": "Long-lasting performance on skin",
+            "up": 15,
+            "down": 0
+          }
+        ],
+        "cons": [
+          {
+            "text": "Not for sweet gourmand lovers",
+            "up": 12,
+            "down": 7
+          },
+          {
+            "text": "Potentially overwhelming alcohol presence",
+            "up": 8,
+            "down": 4
+          }
+        ],
+        "smellsLike": [
+          {
+            "id": 6745,
+            "up": 6,
+            "down": 2
+          },
+          {
+            "id": 57088,
+            "up": 2,
+            "down": 1
+          },
+          {
+            "id": 130554,
+            "up": 2,
+            "down": 1
+          },
+          {
+            "id": 28984,
+            "up": 1,
+            "down": 0
+          },
+          {
+            "id": 71111,
+            "up": 1,
+            "down": 0
+          }
+        ],
+        "alsoLiked": [
+          62615,
+          1801,
+          63395,
+          1825,
+          5347,
+          10464,
+          90980,
+          30529,
+          54720,
+          61036
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 3.1,
+        "safe": 20,
+        "keep": -0.034,
+        "lean": 0.12,
+        "now": 78,
+        "like": [],
+        "family": [],
+        "alt": [],
+        "flags": [],
+        "owners": 341,
+        "reach": 0.55,
+        "clones": []
+      }
+    },
+    {
       "id": 99060,
       "name": "Rifaaqat",
       "brand": "Paris Corner",
@@ -8215,6 +8570,179 @@
         "clones": [
           115548
         ]
+      }
+    },
+    {
+      "id": 80333,
+      "name": "Pheromones",
+      "brand": "Reinvented",
+      "year": 2023,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Reinvented/Pheromones-80333.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.80333.2x.webp",
+      "rating": 3.8533,
+      "ratingVotes": 75,
+      "accords": {
+        "aromatic": 100,
+        "warm spicy": 99,
+        "woody": 92,
+        "musky": 87,
+        "powdery": 78,
+        "balsamic": 68,
+        "amber": 64,
+        "vanilla": 62
+      },
+      "seasonVotes": {
+        "winter": 38,
+        "spring": 24,
+        "summer": 7,
+        "fall": 36
+      },
+      "timeVotes": {
+        "day": 22,
+        "night": 29
+      },
+      "season": {
+        "winter": 0.362,
+        "spring": 0.229,
+        "summer": 0.067,
+        "fall": 0.343
+      },
+      "dayNight": {
+        "day": 0.431,
+        "night": 0.569
+      },
+      "notes": {
+        "top": [
+          "Pink Pepper",
+          "Saffron",
+          "Bergamot"
+        ],
+        "mid": [
+          "Elemi",
+          "Cardamom",
+          "Jasmine",
+          "Rose",
+          "Orris Root"
+        ],
+        "base": [
+          "Labdanum",
+          "Musk",
+          "Vanilla",
+          "Sandalwood",
+          "Vetiver",
+          "Cypriol Oil or Nagarmotha"
+        ]
+      },
+      "noteVotes": {
+        "Pink Pepper": 690,
+        "Saffron": 630,
+        "Bergamot": 320,
+        "Elemi": 1000,
+        "Cardamom": 750,
+        "Jasmine": 389,
+        "Rose": 260,
+        "Orris Root": 139,
+        "Labdanum": 750,
+        "Musk": 750,
+        "Vanilla": 690,
+        "Sandalwood": 570,
+        "Vetiver": 260,
+        "Cypriol Oil or Nagarmotha": 260
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/reinvented/pheromones-eau-de-parfum",
+        "longevity": 7.5,
+        "sillage": 7.1,
+        "votes": 52,
+        "occasion": {
+          "Night Out": 0.28,
+          "Evening": 0.25,
+          "Leisure": 0.23,
+          "Business": 0.13,
+          "Daily": 0.11
+        },
+        "occasionVotes": 53
+      },
+      "like": {
+        "season": {
+          "winter": 0.365,
+          "spring": 0.188,
+          "summer": 0.079,
+          "fall": 0.368
+        },
+        "night": 0.6
+      },
+      "performance": {
+        "longevity": 3.8,
+        "sillage": 2.5758,
+        "votes": 33
+      },
+      "sentiment": {
+        "hate": 1,
+        "dislike": 11,
+        "ok": 10,
+        "like": 29,
+        "love": 24
+      },
+      "about": {
+        "value": {
+          "avg": 2.6,
+          "votes": 35
+        },
+        "owners": {
+          "have": 88,
+          "had": 21,
+          "want": 270
+        },
+        "crowdGender": {
+          "lean": 0.11,
+          "votes": 48
+        },
+        "popularity": {
+          "all": 765,
+          "recent": 378
+        },
+        "perfumers": [
+          "Cristian Calabro"
+        ],
+        "line": null,
+        "pros": [],
+        "cons": [],
+        "smellsLike": [
+          {
+            "id": 43204,
+            "up": 2,
+            "down": 0
+          }
+        ],
+        "alsoLiked": [
+          1801,
+          54785,
+          57038,
+          97924,
+          39314,
+          84109,
+          17786,
+          70789,
+          78656,
+          62615
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 2.78,
+        "safe": 35,
+        "keep": -0.013,
+        "lean": 0.11,
+        "now": 19,
+        "like": [],
+        "family": [],
+        "alt": [],
+        "flags": [],
+        "owners": 88,
+        "reach": 0.75,
+        "clones": []
       }
     }
   ]

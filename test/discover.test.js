@@ -79,8 +79,9 @@ test('the chips start on the styles David loves, which his wardrobe holds; other
   assert.deepEqual(likedStyles(demo, { stated: DEMO_LIKED }).find(s => s.id === 'intimate').bottles, ['Shiyaaka Sky'], 'the demo, without Jake');
   // A stated style the wardrobe has no bottle of stays off.
   assert.deepEqual(likedStyles(wardrobe, { stated: ['tobacco', 'skin'] }).map(s => s.id), ['skin']);
-  // By the mix alone David leans warm and sweet; Brooke gourmand.
-  assert.equal(likedStyles(wardrobe)[0].id, 'vanilla');
+  // By the mix alone David leans warm and sweet (spicy first since Madagascar Le Baume Vanille and Pheromones,
+  // vanilla a bottle behind); Brooke gourmand.
+  assert.deepEqual(likedStyles(wardrobe).slice(0, 2).map(s => s.id), ['spicy', 'vanilla']);
   const hers = likedStyles(brooke).map(s => s.id);
   assert.ok(hers.includes('gourmand') || hers.includes('vanilla'), hers.join());
   assert.ok(likedStyles(brooke).every(s => s.count >= 2));

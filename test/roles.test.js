@@ -110,16 +110,16 @@ test('David’s wardrobe: workhorses lead a large share, and the bottles daily p
   }
   const backups = roles.bottles.filter(b => b.role === 'backup');
   assert.equal(backups[0].bottle.name, 'Glorious Oud Royal Blanc', 'the backup least in the mix leads the list of what could go');
-  assert.deepEqual(backups.slice(-4).map(b => b.bottle.name), ['Terra', 'Animal Cafe', 'Atlantis Extrait', 'Jake'], 'the ones that lead something by a hair come last, most led last');
+  assert.deepEqual(backups.slice(-4).map(b => b.bottle.name), ['Guidance 46', 'Atlantis Extrait', 'Jake', 'Florilegium'], 'the ones that lead something by a hair come last, most led last');
   // Animal Cafe leads his date nights in the cold, a third of a point over Amber Empire: a backup's lead.
   assert.match(roles.bottles.find(b => b.bottle.name === 'Animal Cafe').text, /^Leads 3% of what you wear: Date Night on cold nights\. Amber Empire is right behind, so little would be lost without it\./);
-  // Guidance 46 leads his date nights from cool to mild with Amber Empire about a point behind, under a tenth
-  // of what he wears: right at CLEAR_LEAD on average, so its role turns on a hair. It read 0.97 points and a
-  // backup until the accord refit Animal Cafe and Barakkat Satin Oud brought (rose 0.1 to 0.2), 1.01 and a workhorse since.
+  // Florilegium took his cool nights, daily and date, by under a point each (Détour Noir and Guidance 46 sit
+  // right behind): 8% of what he wears, a backup's lead. Guidance 46, a workhorse by a hair at 7% before it,
+  // keeps Night Out on cool nights and Date Night on mild ones, Terra right behind.
+  assert.match(roles.bottles.find(b => b.bottle.name === 'Florilegium').text, /^Leads 8% of what you wear: Daily picks on cool nights and Date Night on cool nights\. Détour Noir is right behind, so little would be lost without it\./);
   const guidance = roles.bottles.find(b => b.bottle.name === 'Guidance 46');
-  assert.ok(guidance.leadShare >= WORKHORSE_SHARE && guidance.leadShare < SURE_SHARE && Math.abs(guidance.loss / guidance.leadShare - CLEAR_LEAD) < 0.001);
-  assert.equal(guidance.role, 'workhorse');
-  assert.match(guidance.text, /^Leads 7% of what you wear: Date Night on cool and mild nights and Night Out on cool nights\./);
+  assert.ok(guidance.leadShare < WORKHORSE_SHARE && guidance.loss / guidance.leadShare < CLEAR_LEAD);
+  assert.match(guidance.text, /^Leads 4% of what you wear: Night Out on cool nights and Date Night on mild nights\. Terra is right behind/);
   // Amber Empire gave Animal Cafe its cold date nights and leads only Cozy on cold ones, by a point: a specialist.
   assert.equal(roleOf(roles, 'Amber Empire'), 'specialist');
   // A lead that seldom comes up, a point ahead, isn't a specialist's: Sauvage's one is about four nights a year.
@@ -133,8 +133,8 @@ test('David’s wardrobe: workhorses lead a large share, and the bottles daily p
   assert.equal(radio.text, 'Leads 1% of what you wear: Outdoors on cold days (6 points ahead of Cedrus Blanc).');
   // The short forms a card shows beside the name and under it.
   const detour = roles.bottles.find(b => b.bottle.name === 'Détour Noir');
-  assert.equal(detour.headline, 'Leads 20%');
-  assert.equal(detour.text, `Leads 20% of what you wear: ${detour.detail}`);
+  assert.equal(detour.headline, 'Leads 15%');
+  assert.equal(detour.text, `Leads 15% of what you wear: ${detour.detail}`);
   assert.match(backups[0].headline, /^In the mix for \d+%$/);
   assert.equal(bench[0]?.headline ?? 'On the bench', 'On the bench');
 });
@@ -235,12 +235,12 @@ test('Insights’ card groups the bottles by role, a few to a group, each row op
   assert.deepEqual([...html.matchAll(/data-role="(\w+)"/g)].map(m => m[1]), ['workhorse', 'specialist', 'backup', 'bench']);
   const rows = h => (h.match(/class="row wrap role-row/g) ?? []).length;
   assert.equal(rows(html), 3 + 3 + 3 + 1);
-  assert.match(html, /<p class="muted small role-sum">7 of your 29 bottles lead 70% of what you wear\./);
-  assert.match(html, /data-action="ins-roles-all" data-value="workhorse" aria-controls="ins-roles-workhorse" aria-expanded="false">[^]*?Show 4 more<span class="visually-hidden"> workhorses<\/span>/);
+  assert.match(html, /<p class="muted small role-sum">6 of your 32 bottles lead 57% of what you wear\./);
+  assert.match(html, /data-action="ins-roles-all" data-value="workhorse" aria-controls="ins-roles-workhorse" aria-expanded="false">[^]*?Show 3 more<span class="visually-hidden"> workhorses<\/span>/);
   assert.ok(!/data-value="bench"/.test(html), 'a short group has no toggle');
   // Every row is one button that opens the bottle, with its share as words beside the bar.
   assert.equal((html.match(/<button class="row-main" data-action="open" data-ctx="" data-id="\d+">/g) ?? []).length, rows(html));
-  assert.match(html, /<b>Détour Noir<\/b><small><span class="role-share"><span class="role-bar" aria-hidden="true" style="--lead:0\.\d+;--mix:0\.\d+"><\/span><span class="role-lead">Leads 20%<\/span>/);
+  assert.match(html, /<b>Détour Noir<\/b><small><span class="role-share"><span class="role-bar" aria-hidden="true" style="--lead:0\.\d+;--mix:0\.\d+"><\/span><span class="role-lead">Leads 15%<\/span>/);
   // A benched bottle draws no bar: its group's name says it.
   assert.match(html, /<b>Zahri Amara<\/b><small><span class="role-detail">Your Aristo outdoes it even for Casual on mild days, where it comes closest\.<\/span>/);
   // How far ahead a specialist is sits beside the situation it's ahead in.
@@ -248,7 +248,7 @@ test('Insights’ card groups the bottles by role, a few to a group, each row op
   for (const m of html.matchAll(/--lead:([\d.]+);--mix:([\d.]+)/g)) assert.ok(+m[1] <= +m[2] + 1e-9 && +m[2] <= 1, m[0]);
   // A role shown whole lists every bottle and offers the way back.
   const open = rolesHTML(plain, { open: new Set(['backup']) });
-  assert.equal(rows(open), 3 + 3 + 16 + 1);
+  assert.equal(rows(open), 3 + 3 + 20 + 1);
   assert.match(open, /data-value="backup"[^>]*aria-expanded="true">[^]*?Show fewer/);
   assert.ok(!/°|\d\s*F\b|undefined|NaN/.test(open), 'no temperature, nothing unfilled');
   // Bottles that cover nothing close the card; with no roles there is no card.

@@ -327,14 +327,15 @@ test('David starts on the styles he says he loves; liking some replaces them, an
 });
 
 test('the wishlist puts the best fits first and says what each would add', async () => {
-  // Kayaan Classic, the strong fit among his gap finder's picks; an Althaïr clone and Althaïr itself, twins of his Liquid Brun.
-  const { checks } = await ask('check', { owned, records: ['82472', '98242', '9828', 'nope'], liked: discover.DEMO_LIKED });
+  // Givenchy's Gentleman EDT Intense, a strong fit (Kayaan Classic was one until Pheromones came in); an
+  // Althaïr clone and Althaïr itself, twins of his Liquid Brun.
+  const { checks } = await ask('check', { owned, records: ['65051', '98242', '9828', 'nope'], liked: discover.DEMO_LIKED });
   const wants = checks.map((c, i) => ({ id: String(c.id), added: `2026-10-0${i + 1}` }));
   const items = wishlist.sortWants([
     { want: { id: 'loading', added: '2026-10-09' }, record: null, check: undefined },
     ...checks.map((check, i) => ({ want: wants[i], record: check.record ?? null, check })),
   ]);
-  assert.equal(items[0].check.name, 'Kayaan Classic', 'the strong fit leads');
+  assert.equal(items[0].check.name, 'Gentleman Eau de Toilette Intense', 'the strong fit leads');
   const ranks = items.filter(i => i.check && !i.check.missing).map(i => verdictRank(i.check.verdict));
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
   assert.deepEqual(items.slice(-2).map(i => i.want.id), ['loading', 'nope'], 'unchecked and unknown ones wait at the end, as added');

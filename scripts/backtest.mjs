@@ -549,6 +549,9 @@ export const CONSENSUS = {
   'Guidance 46': { range: [25, 65], kind: 'warm' }, // the extrait: rose, pear and hazelnut over amber woods, loud; fall to spring evenings
   'Animal Cafe': { range: [20, 55], kind: 'warm' }, // coffee and civet over clove, cinnamon and oud: fall and winter evenings
   'Barakkat Satin Oud': { range: [20, 58], kind: 'warm' }, // Oud Satin Mood clone: rose, oud, violet and vanilla, dense; fall and winter
+  'Florilegium': { range: [25, 60], kind: 'warm' }, // animalic tuberose over civet, oud, incense and honey: cool to cold nights
+  'Pheromones': { range: [25, 62], kind: 'warm' }, // elemi, cardamom and labdanum over musk and vanilla: fall to early spring
+  'Madagascar Le Baume Vanille': { range: [15, 55], kind: 'warm' }, // rum, clove and cinnamon over vanilla: winter
 };
 
 /** How far (°F) feelsF sits outside the bottle's consensus range: 0 inside, null without one. */

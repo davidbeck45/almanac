@@ -127,19 +127,23 @@ test('a plan nudges at most once every three days, and keeps logged wears', () =
 
 test('a bottle saved for an event is never the one nudged before it', () => {
   const formal = occasionById('formal');
-  const dates = Array.from({ length: 8 }, (_, i) => shiftISO(TODAY, i));
+  const dates = Array.from({ length: 12 }, (_, i) => shiftISO(TODAY, i));
   const windows = dates.flatMap(d => [mildDay(d, 'day'), mildDay(d, 'night')]);
-  // The eighth night: left alone, the plan's nights reach the event's best on
-  // the seventh (the sixth until Animal Cafe took an S slot that night, leaving
-  // Sticky Fingers an A the nudge won't trade for).
-  const at = 15;
-  const event = { ...windows[at], occasion: formal };
-  const best = rank(fragrances, event, 'night', { occasion: formal })[0].fragrance;
+  const best = rank(fragrances, { ...windows.at(-1), occasion: formal }, 'night', { occasion: formal })[0].fragrance;
   // Everything worn lately but the event's best, which has sat since August.
   const history = journal({ recent: '2026-09-25', last: { [best.name]: '2026-08-20' } });
+  // Left alone, the plan brings it back on some night, once it shares the
+  // top's tier there (the nudge never trades an S for an A): the sixth, then
+  // the seventh once Animal Cafe took an S slot, the eighth since Florilegium.
+  // The event goes on the night after.
   const plain = planWindows(fragrances, windows, { history, nudge: true });
-  assert.ok(plain.slice(0, at).some(p => p.pick.nudged && p.pick.fragrance.id === best.id), 'without the event the plan brings it back early');
-  const plan = planWindows(fragrances, windows.map((w, i) => (i === at ? event : w)), { history, nudge: true });
+  const back = plain.findIndex(p => p.pick.nudged && p.pick.fragrance.id === best.id);
+  assert.ok(back >= 0, 'without the event the plan brings it back');
+  const at = back + (windows[back].slot === 'night' ? 2 : 1);
+  assert.ok(at < windows.length, `brought back on ${windows[back].dateISO}, the last night`);
+  const event = { ...windows[at], occasion: formal };
+  assert.equal(rank(fragrances, event, 'night', { occasion: formal })[0].fragrance.id, best.id);
+  const plan = planWindows(fragrances, windows.slice(0, at + 1).map((w, i) => (i === at ? event : w)), { history, nudge: true });
   assert.equal(plan[at].pick.fragrance.id, best.id);
   for (const p of plan.slice(0, at)) {
     assert.notEqual(p.pick.fragrance.id, best.id);

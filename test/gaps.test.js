@@ -223,23 +223,25 @@ test('David’s gaps name real situations, gaps before room to grow, and his str
   assert.ok(office.every(g => g.slot === 'day' && g.bands.join() === 'cold' && g.status === 'room'), office.map(g => g.title).join('; '));
   assert.ok(report.strengths.some(s => s.use === 'office' && s.bands.includes('cool') && s.bands.includes('hot')), 'the office is a strength');
   assert.match(report.overview.text, /^Your wardrobe covers every situation well; here’s where it could go further\./);
-  // Cold days: Cream Velvet leads, CH Men Prive and Animal Cafe close behind (the cold forgives their night
-  // lean; Animal Cafe took Rifaaqat's place), and with Guidance 46 a fifth strong bottle it's plenty, not thin.
+  // Cold days: Cream Velvet leads, Madagascar Le Baume Vanille and CH Men Prive close behind (the cold
+  // forgives their night lean; Rifaaqat, then Animal Cafe, sat third before), and it's plenty, not thin.
   const cold = ctx.cov.find(c => c.cell.id === 'daily:day:cold');
   assert.equal(cold.status, 'plenty');
-  assert.deepEqual(cold.top.map(t => t.bottle.name), ['Cream Velvet', 'CH Men Prive', 'Animal Cafe']);
+  assert.deepEqual(cold.top.map(t => t.bottle.name), ['Cream Velvet', 'Madagascar Le Baume Vanille', 'CH Men Prive']);
   // A runner-up just under the strong line is depth too: thin needs the next best under the 85th percentile.
   const q = ctx.ref[ctx.cc.cells.indexOf(cold.cell)];
   const statusWith = second => coverage([{ name: 'a' }, { name: 'b' }], Float32Array.of(q[99], second), [cold.cell], [q])[0].status;
   assert.notEqual(statusWith(q[88]), 'thin');
   assert.equal(statusWith(q[60]), 'thin');
   // The report names four strengths, most strong bottles first: Date Night's run reaches mild nights with
-  // Guidance 46, and with Animal Cafe leading its cold nights and Barakkat Satin Oud third on cool ones it
-  // leads the list (8 or more, from 6), and Night Out's (6 or more) takes the fourth place from Formal's.
+  // Guidance 46, and with Animal Cafe leading its cold nights and Florilegium its cool ones it leads the
+  // list (10 or more, from 6); Office's 7 come next, then Daily picks' nights (6: the three unisex bottles
+  // of late November narrowed his lean range, and the reference it draws on reads mild nights stricter),
+  // and Night Out's (6 or more) takes the fourth place from Formal's.
   const date = strengths(ctx.cov, { limit: 8 }).find(s => s.use === 'date');
   assert.ok(date?.bands.includes('cold'), 'date nights in the cold are a strength');
   assert.match(date.text, /^Date Night on cold to mild nights: \d+ or more strong bottles, led by Animal Cafe on cold nights and Guidance 46 on mild ones\.$/);
-  assert.deepEqual(report.strengths.map(s => s.use), ['date', 'daily', 'office', 'nightout']);
+  assert.deepEqual(report.strengths.map(s => s.use), ['date', 'office', 'daily', 'nightout']);
   // A run whose leader changes names both ends.
   const nights = report.strengths.find(s => s.use === 'daily' && s.slot === 'night');
   assert.match(nights.text, /led by CH Men Prive on cold nights and .+ on warm ones\.$/);
@@ -463,10 +465,17 @@ test('the buy check calls twins redundant, gap fillers good and divisive bottles
   assert.equal(kouros.verdict, 'Risky');
   assert.ok(kouros.reasons.includes('It divides people: more voters hate it than most.'));
 
-  const kayaan = verdict('82472'); // Al Wataniah Kayaan Classic
-  assert.equal(kayaan.verdict, 'Strong fit');
+  // Al Wataniah Kayaan Classic, the gap finder's first pick, fills both its cells, but since Pheromones
+  // became a strong second for formal wear on cool nights its real gain is 0.001499, a hair under
+  // STRONG_GAIN (0.00155 before): Good. Givenchy's Gentleman EDT Intense, which value keeps out of his
+  // picks, is a strong fit by more.
+  const kayaan = verdict('82472');
+  assert.equal(kayaan.verdict, 'Good');
   assert.equal(kayaan.reasons[0], 'It would be your best for Office on cold days and Formal on cool nights.');
   assert.ok(kayaan.fills.every(f => f.matters && f.real));
+  const gentleman = verdict('65051');
+  assert.equal(gentleman.verdict, 'Strong fit');
+  assert.equal(gentleman.reasons[0], 'It would be your best for Office on cold and cool days and Formal on cool nights.');
   // Riiffs Zenith was one until Guidance 46 took his mild date nights off the list: it still betters them,
   // but only its Cozy and warm date nights cut a listed gap, so it's Good.
   const zenith = verdict('124649');
@@ -488,11 +497,11 @@ test('the buy check calls twins redundant, gap fillers good and divisive bottles
   assert.equal(red.risk.level, 'high');
   assert.equal(red.reasons[0], red.risk.reasons[0]);
 
-  for (const c of [althair, sibling, kayaan, zenith, tonka, red, dior, encre, kouros]) {
+  for (const c of [althair, sibling, kayaan, gentleman, zenith, tonka, red, dior, encre, kouros]) {
     assert.ok(c.reasons.length >= 2 && c.reasons.length <= 3);
     for (const r of c.reasons) assert.doesNotMatch(r, /°|\d+ ?F\b|undefined|null|NaN/);
   }
-  assert.equal(JSON.parse(JSON.stringify(checkJSON(byId.get('82472'), kayaan))).verdict, 'Strong fit');
+  assert.equal(JSON.parse(JSON.stringify(checkJSON(byId.get('65051'), gentleman))).verdict, 'Strong fit');
   const json = checkJSON(byId.get('124649'), zenith);
   assert.equal(JSON.parse(JSON.stringify(json)).verdict, 'Good');
   // Its own value for money, and null for a bottle nobody valued (quality's reads the pool's median then).
@@ -535,7 +544,7 @@ test('the buy check knows what he likes: more of a style he’s thin on is good,
   assert.match(check('210').reasons[0], /^Your .+ outdoes it even for .+, where it comes closest\.$/);
   // Risky and strong fit stand whatever he likes.
   assert.equal(check(records.find(r => r.name === 'Kouros')).verdict, 'Risky');
-  assert.equal(check('82472').verdict, 'Strong fit', 'Al Wataniah Kayaan Classic');
+  assert.equal(check('65051').verdict, 'Strong fit', 'Givenchy Gentleman EDT Intense');
   // A low-rated skin scent is risky, at its real rating.
   const nap = check(named('Not A Perfume', 'Juliette Has A Gun'));
   assert.equal(nap.verdict, 'Risky');

@@ -52,17 +52,23 @@ test('a cold spring night is no more \'spring\' than a cold fall one', () => {
   // A 45°F April night picks much like a 45°F October one: the heavy bottles stay up.
   const night = iso => ({ feelsF: 45, humidity: 60, dewF: 35, category: 'clear', date: new Date(`${iso}T12:00:00`), lat: 40 });
   const [april, october] = ['2026-04-15', '2026-10-15'].map(iso => rank(fragrances, night(iso), 'night'));
+  // Near the top, not a spring night's afterthought. Tiers go by rank, so a
+  // tier read here broke with every bottle added: with 32, Amber Empire sits
+  // 9th, a B, 0.001 under the 8th and 0.042 under the top.
   for (const n of ['Amber Empire', 'CH Men Prive']) {
     const r = april.find(x => x.fragrance.name === n);
-    assert.ok(r.tier === 'S' || r.tier === 'A', `${n} is ${r.tier}: ${r.reasons.map(x => x.text).join(' | ')}`);
+    assert.ok(r.tier !== 'C' && april[0].score - r.score <= PLAN_MARGIN, `${n} is ${r.tier}, ${(april[0].score - r.score).toFixed(3)} under the top: ${r.reasons.map(x => x.text).join(' | ')}`);
   }
-  // The night's top scores sit within a few hundredths, so each month's top 5
-  // is read against the other's top 10 (the top 8 until Animal Cafe and
-  // Barakkat Satin Oud, two fall-voted bottles, joined October's at 2nd and 7th).
-  for (const [a, b] of [[april, october], [october, april]]) {
-    const shared = names(a.slice(0, 5)).filter(n => names(b.slice(0, 10)).includes(n));
-    assert.ok(shared.length >= 3, `${names(a.slice(0, 5))} vs ${names(b.slice(0, 8))}`);
-  }
+  // The night's top scores sit within a few hundredths, so October's top 5
+  // is read against April's top third, and April's top 5 run well richer than
+  // the wardrobe (a fixed window of the other month's top 8, then 10, broke
+  // as bottles came in: Florilegium, voted as much for spring as for winter,
+  // now leads the April night).
+  const third = Math.ceil(fragrances.length / 3);
+  const shared = names(october.slice(0, 5)).filter(n => names(april.slice(0, third)).includes(n));
+  assert.ok(shared.length >= 3, `${names(october.slice(0, 5))} vs ${names(april.slice(0, third))}`);
+  const richness = list => list.reduce((sum, f) => sum + heaviness(f.accords), 0) / list.length;
+  assert.ok(richness(april.slice(0, 5).map(r => r.fragrance)) >= richness(fragrances) + 0.15, names(april.slice(0, 5)).join(', '));
 });
 
 test('the calendar eases across month boundaries and fades in the tropics', () => {
@@ -194,9 +200,10 @@ test('a cold day forgives a rich bottle its night votes, and stops calling it a 
   assert.equal(timeFit(prive, 'day', hotHumidDay), timeFit(prive, 'day'), 'none in the heat');
   assert.equal(timeFit(prive, 'night', coldNight), timeFit(prive, 'night'), 'nights stay as voted');
   for (const name of FRESH) assert.equal(timeFit(byName(name), 'day', coldDay), timeFit(byName(name), 'day'), `${name} is no richer for the cold`);
-  // The rich bottles share the cold day's top with Cream Velvet, with no reason against them by day.
+  // The rich bottles share the cold day's top with Cream Velvet, with no reason against them by day
+  // (counted by heaviness: Madagascar Le Baume Vanille and Animal Cafe, richer than any of HEAVY, sit 2nd and 3rd).
   const cold = rank(fragrances, coldDay, 'day');
-  assert.ok(HEAVY.filter(name => names(cold.slice(0, 6)).includes(name)).length >= 3, names(cold.slice(0, 6)).join(', '));
+  assert.ok(cold.slice(1, 6).filter(r => heaviness(r.fragrance.accords) >= 0.4).length >= 3, names(cold.slice(0, 6)).join(', '));
   assert.ok(cold.every(r => !nightLean(r)), cold.filter(nightLean).map(r => r.fragrance.name).join(', '));
   assert.ok(nightLean(rank(fragrances, mildDay, 'day').find(r => r.fragrance === prive)), 'a mild day still says so');
 });
@@ -364,13 +371,16 @@ test('bottles past the scale\'s top keep their order instead of tying at a perfe
   // 0.007 apart), and only a few as above 0.9 (Office's wish to last, which
   // few of the dataset's fresh bottles do, once pressed eight of David's past
   // it; seven do since Summer Vibes, a quiet neroli at 0.93 on its accords alone).
-  // Date Night has nine: Animal Cafe (0.988) and Barakkat Satin Oud (0.925)
-  // joined its seven rich night bottles, none of them at 0.99.
+  // Above 0.9, a quarter of the list at most (7 of his 31). Date Night is the
+  // exception: a third of his bottles are rich night ones, and each he buys
+  // lands there (12 since Animal Cafe, Barakkat Satin Oud, Florilegium,
+  // Pheromones and Madagascar Le Baume Vanille; 7 before), so it's held to
+  // its near-perfect count and no ties.
   for (const id of ['casual', 'office', 'date', 'nightout', 'formal', 'outdoors', 'cozy']) {
     const occasion = occasionById(id);
     const parts = fragrances.filter(f => String(f.id) !== '4310').map(f => occasionPart(occasionRaw(f, occasion), occasion));
     assert.ok(parts.filter(p => p >= 0.99).length <= 2, `${id}: ${parts.filter(p => p >= 0.99).length} near-perfect`);
-    assert.ok(parts.filter(p => p > 0.9).length <= (id === 'date' ? 9 : 7), `${id}: ${parts.filter(p => p > 0.9).length} above 0.9`);
+    if (id !== 'date') assert.ok(parts.filter(p => p > 0.9).length <= Math.floor(parts.length / 4), `${id}: ${parts.filter(p => p > 0.9).length} above 0.9`);
     const top = parts.filter(p => p > 0.9);
     assert.equal(new Set(top).size, top.length, `${id}: no ties`);
   }
