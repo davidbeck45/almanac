@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { OCCASIONS } from '../src/occasions.js';
 
 const script = fileURLToPath(new URL('../scripts/recommend.mjs', import.meta.url));
 const mock = fileURLToPath(new URL('./mock-fetch.mjs', import.meta.url));
@@ -18,7 +19,7 @@ test('--describe says what a bottle smells like, how it wears and what it\'s for
   assert.equal(run.status, 0, run.stderr);
   assert.equal(run.stdout, [
     'Cream Velvet (Khadlaj Perfumes)',
-    '  Smells  Sweet and warm. Leads with vanilla and caramel, backed by butter and honey.',
+    '  Smells  Sweet, creamy and warm. Leads with vanilla and caramel, backed by butter and honey.',
     '  Wears   Opens on caramel and butter, then dries down to vanilla, musk and amber.',
     '  For     Made for a night in or a date, at its best in fall and winter.',
     '',
@@ -33,12 +34,12 @@ test('--describe says what a bottle smells like, how it wears and what it\'s for
   assert.deepEqual([json.name, json.source, json.feel], ['Liquid Brun', 'collection', ['warm', 'spicy', 'sweet']]);
   assert.equal(json.carries, 'Carries a long way and lasts for hours.');
   assert.deepEqual(json.for.best.map(f => f.id), ['date', 'nightout']);
-  assert.equal(json.for.occasions.length, 7);
+  assert.equal(json.for.occasions.length, OCCASIONS.length);
   assert.doesNotMatch(JSON.stringify(json), /\d\s?°/);
   // A bottle outside the wardrobe comes from the dataset, and says so.
   const aventus = cli('--describe', 'Aventus');
-  assert.match(aventus.stdout, /^Aventus \(Creed\), from the Fragrantica dataset\n {2}Smells {2}Fruity/);
-  assert.doesNotMatch(aventus.stdout, /Fades early/, 'the pool\'s votes read low: a famous performer isn\'t a fader');
+  assert.match(aventus.stdout, /^Aventus \(Creed\), from the Fragrantica dataset\n {2}Smells {2}Smoky, fruity and sweet\./);
+  assert.doesNotMatch(aventus.stdout, /Fades early/, 'the middle is the wardrobe\'s, high for the pool: a famous performer isn\'t a fader');
   // Every pick carries the same sentence, so an answer can say what it smells like.
   const picks = JSON.parse(cli('--loc', '40.7,-74', '--json').stdout).slots.map(s => s.pick);
   assert.ok(picks.length >= 1);

@@ -259,9 +259,10 @@ test('a long list works its pairs out after the pane paints: Try any two waits f
   assert.match(then, /role="status">[^<]+: Cream Velvet and Rifaaqat, \d+%\.</);
   assert.equal(drawn, 1, 'and no more work queued');
 
-  // Wear › Trip, on another long list (the four, and forty copies of fresh
-  // bottles the week doesn't call for): the pack draws at once, its layers join it after.
-  const fresh = ['Atlantis Extrait', 'Shiyaaka Sky', 'Essence de Blanc', 'Legacy'].map(named);
+  // Wear › Trip, on another long list (the four, and forty copies of fresher
+  // bottles, one of which the mild days call for and layers with Liam, the
+  // nights' pick): the pack draws at once, its layers join it after.
+  const fresh = ['Aristo', 'Cedrus Blanc', 'Jake', 'Legacy'].map(named);
   const list = [...kinds.map((f, i) => ({ ...f, id: `b${i}` })), ...Array.from({ length: 40 }, (_, i) => ({ ...fresh[i % 4], id: `bf${i}`, name: `${fresh[i % 4].name} ${Math.floor(i / 4) + 1}` }))];
   state.demo = { fetched: '2026-11-02', fragrances: list };
   computeToday();

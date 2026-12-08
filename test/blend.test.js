@@ -115,6 +115,11 @@ test('the description says what both bring when they\'re alike, and what one doe
   assert.match(apart.wear.text, /^Opens on .+, then dries down to .+\.$/);
   // A feel takes one word a group and three at most.
   assert.ok(kin.feel.length <= 3 && !(kin.feel.includes('fresh') && kin.feel.includes('bright')));
+  // How far a pair carries is said where a bottle's page would say it: two that only sit under the middle
+  // aren't a skin scent together.
+  assert.equal(kin.loud, 'Carries a long way');
+  assert.equal(describeBlend(named('Jake'), named('Shiyaaka Sky')).loud, 'Stays close to the skin');
+  assert.equal(describeBlend(named('CH Men Prive'), gorb).loud, null);
   // The whole paragraph is its parts in order.
   assert.equal(apart.text, [apart.smell, apart.change.text, apart.wear.text, apart.for.text, apart.sprays.text].join(' '));
 });
@@ -154,13 +159,15 @@ test('every pair in the wardrobe and the catalog reads clean', () => {
 
 test('each bottle of a pair takes about half what it would alone, the louder giving way', () => {
   for (const [first, second] of [[brun, gorb], [cream, cedrus], [sticky, terra], [essence, named('Jake')]]) {
-    for (const occasion of [null, 'office', 'date', 'nightout']) {
+    // One of each where it's worn quiet, four where people sit close, else five.
+    const most = { office: 2, interview: 2, flight: 2, gym: 2, bedtime: 2, date: 4, wedding: 4, festive: 4 };
+    for (const occasion of [null, 'nightout', 'beach', ...Object.keys(most)]) {
       for (const conditions of [null, hotHumidDay, coldNight]) {
         const sprays = blendSprays(first, second, conditions, occasion);
         const alone = [first, second].map(f => sprayGuide(f, conditions, occasion).sprays[1]);
         assert.ok(sprays.first.count >= 1 && sprays.second.count >= 1);
         assert.ok(sprays.first.count <= Math.max(1, alone[0]) && sprays.second.count <= Math.max(1, alone[1]), `${first.name} + ${second.name}: ${sprays.text}`);
-        assert.ok(sprays.first.count + sprays.second.count <= (occasion === 'office' ? 2 : occasion === 'date' ? 4 : 5), sprays.text);
+        assert.ok(sprays.first.count + sprays.second.count <= (most[occasion] ?? 5), `${occasion}: ${sprays.text}`);
         assert.match(sprays.text, /^\d sprays? of .+ first, then \d of .+ on top\.$/);
       }
     }
@@ -224,11 +231,51 @@ test('any two bottles get a verdict, however they\'d rank', () => {
   assert.equal(layerPicks(cream, wardrobe, Infinity).some(p => p.fragrance === atlantis), false, 'not one of its partners');
   assert.deepEqual(poor.reasons.filter(r => r.tone === 'bad').map(r => r.text), ['They peak in different seasons', 'Airy notes fight the caramel']);
   assert.ok(poor.blend.smell && poor.blend.sprays.text);
-  // One that is a partner gets the score its list gives it.
+  // One that is a partner goes on in the order its list gives.
   const good = checkPair(brun, rifaaqat, null, { collection: wardrobe });
   const listed = layerPicks(brun, wardrobe, Infinity).find(p => p.fragrance === rifaaqat);
-  assert.ok(Math.abs(good.score - listed.score) < 1e-9 && good.first === listed.first);
+  assert.ok(good.score >= 0.75 && good.first === listed.first);
   assert.equal(checkPair(brun, rifaaqat, null, { collection: wardrobe, occasion: 'office' }).offOccasion, true);
+});
+
+test('a pair\'s verdict is its own: the same whichever bottle is named first, and what the list of best pairs says', () => {
+  const side = (a, b, conditions = null) => layerPicks(a, wardrobe, Infinity, conditions, { all: true }).find(p => p.fragrance === b);
+  // From one side, a list takes the partner's all-round pairing off its rank, so the two sides differ:
+  // Amber Empire goes with most of the wardrobe, Animal Cafe with little of it.
+  const [animal, amber] = [named('Animal Cafe'), named('Amber Empire')];
+  assert.ok(side(amber, animal).rank - side(animal, amber).rank > 0.1, 'the two lists rank the pair apart');
+  // Asked of the two, neither is the partner: each counts half, in any weather, in a window and for an occasion.
+  let differing = 0;
+  for (let i = 0; i < wardrobe.length; i++) {
+    for (let j = i + 1; j < wardrobe.length; j++) {
+      const [a, b] = [wardrobe[i], wardrobe[j]];
+      const [ab, ba] = [checkPair(a, b, null, { collection: wardrobe }), checkPair(b, a, null, { collection: wardrobe })];
+      assert.ok(Math.abs(ab.rank - ba.rank) < 1e-9 && ab.score === ba.score, `${a.name} + ${b.name}: ${ab.score} and ${ba.score}`);
+      assert.ok(ab.first === ba.first && ab.tooAlike === ba.tooAlike && ab.offWeather === ba.offWeather, `${a.name} + ${b.name}`);
+      const [here, there] = [side(a, b).rank, side(b, a).rank];
+      assert.ok(ab.rank >= Math.min(here, there) - 1e-9 && ab.rank <= Math.max(here, there) + 1e-9, `${a.name} + ${b.name}: between its two sides`);
+      if (Math.abs(here - there) > 0.05) differing++;
+      // The description still reads from the bottle asked about: what the other changes in it.
+      assert.equal(ab.blend.smell, ba.blend.smell);
+    }
+  }
+  assert.ok(differing > 100, `${differing} pairs whose two sides sit 5 points apart or more`);
+  for (const [a, b] of [[animal, amber], [named('Pheromones'), named('Florilegium')], [cream, atlantis], [brun, rifaaqat], [essence, gorb]]) {
+    for (const conditions of [coldNight, hotHumidDay]) {
+      for (const occasion of [null, 'date', 'office', 'gym']) {
+        const [ab, ba] = [checkPair(a, b, conditions, { collection: wardrobe, occasion }), checkPair(b, a, conditions, { collection: wardrobe, occasion })];
+        assert.ok(Math.abs(ab.rank - ba.rank) < 1e-9 && ab.score === ba.score && ab.offOccasion === ba.offOccasion, `${a.name} + ${b.name} for ${occasion}: ${ab.score} and ${ba.score}`);
+        assert.equal(ab.blend.for.text, ba.blend.for.text);
+      }
+    }
+  }
+  // And the list of a wardrobe's best pairs gives each the score asking about the two gives.
+  for (const [conditions, occasion] of [[null, null], [coldNight, null], [coldNight, 'date'], [hotHumidDay, 'office']]) {
+    for (const { base, pair } of bestPairs(wardrobe, 10, conditions, { occasion })) {
+      const asked = checkPair(pair.fragrance, base, conditions, { collection: wardrobe, occasion });
+      assert.ok(Math.abs(asked.rank - pair.rank) < 1e-9, `${base.name} + ${pair.fragrance.name}: listed at ${pair.score}, ${asked.score} asked about`);
+    }
+  }
 });
 
 test('a description travels as plain data', () => {
@@ -264,7 +311,7 @@ const BAD_WORDS = /undefined|NaN|\d\s?°|\s{2,}|\bwith and\b|\band and\b|, \.|\.
 
 test('one bottle reads in the words a pair does: what it smells like, how it wears, what it\'s for', () => {
   const said = describeBottle(cream);
-  assert.equal(said.smell, 'Sweet and warm. Leads with vanilla and caramel, backed by butter and honey.');
+  assert.equal(said.smell, 'Sweet, creamy and warm. Leads with vanilla and caramel, backed by butter and honey.');
   assert.equal(said.wear.text, 'Opens on caramel and butter, then dries down to vanilla, musk and amber.');
   assert.equal(said.for.text, 'Made for a night in or a date, at its best in fall and winter.');
   assert.equal(said.text, [said.smell, said.wear.text, said.for.text].join(' '));
@@ -278,10 +325,89 @@ test('one bottle reads in the words a pair does: what it smells like, how it wea
   assert.match(describeBottle(brun).text, /Carries a long way and lasts for hours\./);
   assert.match(describeBottle(named('Jake')).text, /Stays close to the skin and fades early\./);
   assert.doesNotMatch(describeBottle(named('Liam')).text, /Carries|Stays close|Fades|Lasts/);
+  // It lasts for hours from a fifth of a level over the middle (Rifaaqat, a third over): Fragrantica members
+  // praise a bottle's longevity as often there as anywhere above it. A tenth over says nothing yet, and a
+  // bottle under the middle fades early only by its own votes (CH Men Prive, most of a level under, doesn't).
+  assert.match(describeBottle(rifaaqat).text, /Carries a long way and lasts for hours\./);
+  const lasts = longevity => describeBottle({ ...cream, parfumo: { longevity, sillage: 7.4, votes: 1000 }, performance: undefined }).lasts;
+  assert.deepEqual([7.95, 8.1, 9].map(lasts), [null, 'Lasts for hours', 'Lasts for hours']);
+  assert.deepEqual([6.0, 6.6, 7.2].map(lasts), ['Fades early', null, null]);
+  assert.doesNotMatch(describeBottle(named('CH Men Prive')).text, /Carries|Stays close|Fades|Lasts/);
   // His own skin's word wins over the crowd's.
   const onHim = describeBottle({ ...brun, personal: { rating: null, longevity: -1, sillage: 0 } });
   assert.match(onHim.text, /Carries a long way, though it fades faster on you\./);
   assert.equal(describeBottle({ ...named('Liam'), personal: { rating: 4, longevity: 1, sillage: 1 } }).carries, 'Projects more on you and lasts longer on you.');
+});
+
+test('a bottle\'s own words name the broad occasions; a specific one when asked, or when it\'s made for one and no broad one suits', async () => {
+  const specific = new Set(OCCASIONS.filter(o => o.specific).map(o => o.id));
+  // Never a specific occasion beside its broad twin ("Made for the office or an interview").
+  for (const f of [...wardrobe, ...catalog, ...load('originals')]) {
+    const said = describeBottle(f).for;
+    assert.equal(said.fits.length, OCCASIONS.length, 'every occasion is fitted');
+    assert.ok(!said.best.some(b => specific.has(b.occasion.id)), `${f.name}: ${said.text}`);
+  }
+  // Asked about one, the page answers for it.
+  assert.equal(describeBottle(cedrus, { occasion: 'flight' }).for.text, 'Made for a flight, at its best on spring and summer days.');
+  assert.match(describeBottle(named('Animal Cafe'), { occasion: 'interview' }).for.text, /^Not one for an interview\. Better for a date or a night out/);
+  assert.match(describeBottle(cream, { occasion: 'bedtime' }).for.text, /^Made for bedtime/);
+  assert.match(describeBottle(terra, { occasion: 'festive' }).for.text, /^Made for the holidays/);
+  assert.match(describeBottle(terra, { occasion: 'gym' }).for.text, /^Not one for the gym\. Better for /);
+  assert.match(describeBottle(named('Infini Rose'), { occasion: 'wedding' }).for.text, /^Made for a wedding/);
+  // In the pool, a white floral no broad occasion suits is made for a wedding, a spiced amber for the
+  // holidays; an all-rounder a specific occasion merely suits stays an everyday scent.
+  const file = async path => readFileSync(new URL(`../data/fragrantica/${path}`, import.meta.url), 'utf8');
+  const pool = await loadPool(file);
+  const said = id => describeBottle(fromPool(pool, pool.index.get(id))).for;
+  assert.equal(said('6501').text, 'Made for a wedding, at its best on spring and summer days.', 'Do Son');
+  assert.equal(said('2056').text, 'Made for the holidays, at its best on fall and winter nights.', 'The One for Men');
+  // Voted 0.38–0.42 by night: worn either way, so no time of day.
+  assert.equal(said('9828').text, 'An everyday scent, not made for one occasion, at its best in spring and summer.', 'Aventus');
+  let named_ = 0;
+  for (let i = 0; i < pool.count; i += 2) {
+    const d = describeBottle(fromPool(pool, i)).for;
+    if (!d.best.some(b => specific.has(b.occasion.id))) continue;
+    named_++;
+    assert.equal(d.strength, 'made', d.text);
+    assert.ok(d.fits.filter(x => !specific.has(x.occasion.id)).every(x => x.part < 0.6) && d.best.every(b => b.part >= 0.75), d.text);
+  }
+  assert.ok(named_ > 20 && named_ < pool.count / 2 * 0.05, `${named_} of ${pool.count / 2} are named by a specific occasion`);
+});
+
+test('one bottle\'s feel is sized on what members call a bottle, and a blend\'s stays as it was', () => {
+  const feel = name => smellOf(named(name)).feel;
+  // Creamy and boozy are said from a smaller share of a bottle than warm or woody: members use them so.
+  assert.deepEqual(feel('Cream Velvet'), ['sweet', 'creamy', 'warm']);
+  assert.deepEqual(feel('CH Men Prive'), ['boozy', 'warm', 'aromatic']);
+  // Powdery and musky share no family, so neither keeps the other out.
+  assert.deepEqual(feel('Sandalwood & Musk'), ['powdery', 'fresh', 'musky']);
+  // Patchouli alone doesn't make a bottle woody.
+  assert.ok(!feel('Meant To Be Seen').includes('woody'), `${feel('Meant To Be Seen')}`);
+  // Still three words at most, none twice, and one of each two whose rows share families.
+  for (const f of [...wardrobe, ...catalog]) {
+    const words = smellOf(f).feel;
+    assert.ok(words.length <= 3 && new Set(words).size === words.length, `${f.name}: ${words}`);
+    for (const [x, y] of [['fresh', 'bright'], ['dark', 'smoky'], ['green', 'aromatic']]) assert.ok(!(words.includes(x) && words.includes(y)), `${f.name}: ${words}`);
+  }
+  // A blend reads the rows as they stand: these two aren't creamy together, and whiskey under Cream Velvet isn't boozy.
+  assert.deepEqual(describeBlend(named('Hawas Elixir'), named('Détour Noir')).feel, ['sweet', 'fresh', 'spicy']);
+  assert.deepEqual(describeBlend(named('CH Men Prive'), cream).feel, ['sweet', 'warm']);
+});
+
+test('a bottle is the day\'s or the night\'s where members call it so', () => {
+  // The band where it's neither sits under an even split (NIGHT_LEAN): the
+  // night's from 0.54 of its steadied votes, the day's to 0.38. The time is
+  // left out for the occasions a line names, never said inside the band.
+  let nights = 0;
+  for (const f of [...wardrobe, ...catalog]) {
+    const { night } = steadyShares(f).dayNight, { time, text } = describeBottle(f).for;
+    if (night > 0.38 && night < 0.54) assert.equal(time, null, `${f.name} (${night.toFixed(2)}): ${text}`);
+    if (time === 'night') assert.ok(night >= 0.54, `${f.name}: ${night}`);
+    if (time === 'day') assert.ok(night <= 0.38, `${f.name}: ${night}`);
+    if (time === 'night' && night < 0.58) nights++;
+  }
+  // Infini Rose, Guidance 46 and Pheromones, voted 54–56% by night.
+  assert.ok(nights >= 1, 'a bottle voted just over half by night reads as the night\'s');
 });
 
 test('a bottle with few notes, or none, still reads', () => {
@@ -334,11 +460,14 @@ test('every bottle in the wardrobe, the catalog and the pool reads clean, and th
       if (d.for.strength === 'everyday') everyday++;
     }
   }
-  // The pool's Fragrantica votes read low for longevity (half of it under the
-  // middle by a third of a level), so the words keep to its ends.
+  // The level's middle is the wardrobe's, a third of a level over half the
+  // pool for longevity, so the words keep to the pool's ends: a tenth fades
+  // early and a sixth lasts for hours (an eighth, and a band of 5–15%, until
+  // the line moved from a level of 0.35 to 0.2, where Fragrantica members
+  // praise a bottle's longevity as often as anywhere above it).
   const share = phrase => said[phrase] / sample.length;
   assert.ok(share('Fades early') > 0.05 && share('Fades early') < 0.15, `fades ${share('Fades early')}`);
-  assert.ok(share('Lasts for hours') > 0.05 && share('Lasts for hours') < 0.15, `lasts ${share('Lasts for hours')}`);
+  assert.ok(share('Lasts for hours') > 0.1 && share('Lasts for hours') < 0.2, `lasts ${share('Lasts for hours')}`);
   assert.ok(share('Stays close to the skin') > 0.08 && share('Stays close to the skin') < 0.2, `close ${share('Stays close to the skin')}`);
   assert.ok(share('Carries a long way') > 0.1 && share('Carries a long way') < 0.25, `carries ${share('Carries a long way')}`);
   assert.ok(everyday / sample.length < 0.35, `${everyday} of ${sample.length} are made for nothing`);
@@ -365,7 +494,7 @@ test('a suggestion\'s card and its page say the same thing: the pool\'s row and 
   assert.equal(feel, n);
   assert.ok(leads / n > 0.98, `leads ${leads} of ${n}`);
   assert.ok(same / n > 0.97, `${same} of ${n} the same`);
-  assert.equal(scentWords(cream), 'sweet and warm');
+  assert.equal(scentWords(cream), 'sweet, creamy and warm');
   assert.equal(scentWords({ id: 'x', name: 'Blank', accords: {} }), '');
 });
 

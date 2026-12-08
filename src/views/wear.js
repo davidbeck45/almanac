@@ -669,9 +669,11 @@ export function weekAfter(app, route) {
 // A radio group: one tab stop, arrow keys move the choice (the shell's
 // roving keys). Compact tiles, a glyph over a name, so the picks below lead
 // the page; each blurb is the tile's tooltip, which screen readers give as
-// its description (its name is the label alone).
+// its description (its name is the label alone). Wide, they stand in two
+// rows, the broad occasions over the specific ones (--n a row); on a phone
+// one strip that scrolls sideways.
 export function occasionPickerHTML(activeId) {
-  return `<div class="occasions" role="radiogroup" aria-label="Occasion" data-keep-scroll="occasions" style="--n:${OCCASIONS.length}">
+  return `<div class="occasions" role="radiogroup" aria-label="Occasion" data-keep-scroll="occasions" style="--n:${Math.ceil(OCCASIONS.length / 2)}">
     ${OCCASIONS.map(o => `<button class="occ${o.id === activeId ? ' on' : ''}" role="radio" aria-checked="${o.id === activeId}" tabindex="${o.id === activeId ? 0 : -1}" data-action="occasion" data-value="${o.id}" title="${esc(o.blurb)}">
       <span class="occ-icon">${icon[o.icon] ?? icon.sparkle}</span>
       <span class="occ-label">${esc(o.label)}</span>
@@ -883,7 +885,8 @@ function occasionPane(app, route) {
   // A nudged pick isn't the best for it (that one leads Also good).
   const kicker = ranked[0].nudged ? 'Due a wear' : `Best for ${phraseOf(occasion)}`;
   // The bottles that suit it as well: none once he's wearing one, and only
-  // for an occasion where a tie is news (TIE_OCCASIONS: formal wear).
+  // for an occasion where a tie is news (TIE_OCCASIONS: formal wear, the
+  // office, a night in, the beach, bedtime and the holidays).
   const ties = rankedTies(ranked, win, { history: state.history, event: planned, occasion });
   return `${head}
     <section class="card slot" aria-labelledby="occ-title">

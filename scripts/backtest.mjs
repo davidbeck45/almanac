@@ -257,6 +257,9 @@ export function useWeight(use, slot, band) {
   return (use.slots[slot] ?? 0) * (use.bands?.[band] ?? 1);
 }
 
+/** An occasion's use: the gap finder's (USES), or for a specific occasion, which it doesn't count, its own slot's windows alike. */
+export const useFor = occasion => USES.find(u => u.occasion === occasion.id) ?? { id: occasion.id, occasion: occasion.id, slots: { [occasion.slot]: 1 } };
+
 // The replay runs in worker threads, a city and a task (daily picks, or one
 // occasion) at a time: occasions on both slots are most of the work.
 function serve() {
@@ -414,10 +417,12 @@ export function figures({ daily, occasions }, wardrobe, { latOf = () => 45 } = {
   const byId = new Map(wardrobe.map(f => [f.id, f]));
   const kind = new Map(wardrobe.map(f => [f.id, kindOf(f)]));
   // Windows (with any weight) where the pick is warm at BLATANT_WARM_F or
-  // fresh at BLATANT_FRESH_F, and the weighted share they make.
-  const blatant = (rows, pickOf, weight = () => 1) => {
+  // fresh at BLATANT_FRESH_F, and the weighted share they make. A fresh
+  // bottle in the cold is no misfit where the occasion keeps its own air
+  // (`sealed`: the gym, a cabin).
+  const blatant = (rows, pickOf, weight = () => 1, { sealed = false } = {}) => {
     const misfit = r => (kind.get(pickOf(r)) === 'warm' && r.feelsF >= BLATANT_WARM_F) ? 'warm'
-      : (kind.get(pickOf(r)) === 'fresh' && r.feelsF <= BLATANT_FRESH_F) ? 'fresh' : null;
+      : (!sealed && kind.get(pickOf(r)) === 'fresh' && r.feelsF <= BLATANT_FRESH_F) ? 'fresh' : null;
     const hits = rows.filter(r => weight(r) > 0 && misfit(r));
     const show = r => `${r.city} ${r.dateISO} ${r.slot} ${Math.round(r.feelsF)}°F ${byId.get(pickOf(r)).name}`;
     return {
@@ -428,7 +433,7 @@ export function figures({ daily, occasions }, wardrobe, { latOf = () => 45 } = {
   const drops = (rows, occasion, weight = () => 1) => Object.fromEntries(weighedParts(occasion)
     .map(part => [part, share(rows, r => r.drop[part] !== r.top[0], weight)]));
   const fourSeasons = daily.filter(r => Math.abs(latOf(r.city)) >= FOUR_SEASONS_LAT);
-  const useOf = o => USES.find(u => u.occasion === o.id);
+  const useOf = useFor;
   const weighs = o => r => useWeight(useOf(o), r.slot, bandOf(r.feelsF));
   const raw = r => r.top[0], now = r => r.now;
   const inTop3 = new Set(daily.flatMap(r => r.top));
@@ -492,7 +497,7 @@ export function figures({ daily, occasions }, wardrobe, { latOf = () => 45 } = {
       margin: quantile(rows, r => r.margin, 0.5, weight),
       flips: (flips.day.flips + flips.night.flips) / ((flips.day.steady + flips.night.steady) || 1),
       drops: drops(rows, o, weight),
-      blatant: blatant(rows, raw, weight),
+      blatant: blatant(rows, raw, weight, o),
       warmTop3Hot: share(hot, r => r.top.some(id => kind.get(id) === 'warm'), weight),
       unweighted,
     };
@@ -585,7 +590,7 @@ function consensusCheck({ daily, occasions }, wardrobe) {
     now: { off5: off(daily, r => r.now, 5), off10: off(daily, r => r.now, 10) },
     raw: { off5: off(daily, r => r.top[0], 5), off10: off(daily, r => r.top[0], 10) },
     occasions: Object.fromEntries(OCCASIONS.map(o => {
-      const use = USES.find(u => u.occasion === o.id);
+      const use = useFor(o);
       return [o.id, off(occasions[o.id], r => r.top[0], 10, r => useWeight(use, r.slot, bandOf(r.feelsF)))];
     })),
     comfort: {

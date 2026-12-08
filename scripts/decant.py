@@ -19,6 +19,7 @@ Its season and day/night shares match our own scrapes to a fraction of a point.
   python3 scripts/decant.py dupes             check data/dupes.json, suggest originals for the rest
   python3 scripts/decant.py add originals 9828 ...   lines for data/<stem>.jsonl, no browser
   python3 scripts/decant.py refresh           newer vote counts into data/*.jsonl, note votes a line lacks, and extras
+  python3 scripts/decant.py labels            data/fragrantica/occasion-labels.json: what members' summaries say a bottle is for
 
 `download` needs a Kaggle API token in ~/.kaggle/access_token (kaggle.com,
 Settings, API, Create New Token). The raw dump stays in .cache/ (ignored).
@@ -981,6 +982,105 @@ def refresh() -> None:
     print("then: npm run build:data, npm run fit, npm test")
 
 
+# ---------- What members say a bottle is for ----------
+
+# Occasion statements in the AI summaries' pros and cons ("Safe for office and
+# school wear", "Too heavy for gym environments"), for checking the engine's
+# occasion fits against (scripts/check-occasions.mjs). A point counts when at
+# least as many members agree with it as not. Each set's pattern names the
+# occasion; LABEL_NOT drops look-alikes (a date accord, a jazz club's
+# atmosphere, a travel-friendly bottle).
+LABEL_SETS = {
+    "office": r"\boffice\b|workplace|professional(?! (?:blend|perfum|quality|craft|grade|nose))|corporate|business (?:setting|meeting|wear|casual|attire)|\bwork ?wear\b|for work\b|at work\b|work environments?|work days?|work settings?",
+    "casual": r"casual|everyday|every day\b|daily (?:wear|use|driver|fragrance|scent|signature)|day[- ]to[- ]day|errands|weekends?\b|laid[- ]back|easy[- ]?going|easy to wear|effortless",
+    "date": r"date[- ]nights?|(?:for|on) (?:\w+[ ,]+){0,4}dates?\b|\bdates?(?:,| and| or) (?:night|evening|special|formal|office|party|parties|romantic|intimate|casual|professional|nightlife|weddings?|dinners?|outdoor|beach|summer|winter|cold|clubbing)|romantic (?:evenings?|occasions?|dates?|dinners?|nights?|moments?|settings?|encounters?|getaways?)|\bdating\b",
+    "nightout": r"night[- ]?outs?\b|night outings?|nightlife|\bclub(?:bing|s)?\b|nightclubs?|\bpart(?:y|ies|ying)\b|going out",
+    "formal": r"(?<!in)formal\b|formal(?:wear| wear)|black[- ]tie|special (?:occasions?|events?)|\bgala\b|suit and tie|dress(?:ed|ing)?[- ]up|elegant (?:evenings?|occasions?|events?)|red carpet|\bopera\b",
+    "outdoors": r"outdoor|\bhik(?:e|es|ing)\b|camping|fresh air|nature walks?|active (?:lifestyle|days?|wear)|picnic|garden part(?:y|ies)",
+    "cozy": r"cozy|cosy|comforting|comfort (?:scent|fragrance)|snuggl|cuddl|sweater|blanket|fireplace|hygge|loung(?:e|ing)|at home|staying in|nights? in\b|movie night",
+    "gym": r"\bgym\b|workouts?\b|working out|exercis|post[- ](?:shower|gym|workout)|after[- ](?:a |the )?(?:shower|gym|workout)|out of the shower|\bsport(?:y|s)?\b(?! (?:bottle|packaging|moniker|name|car|line|flanker))|athletic",
+    "beach": r"beach(?! hut)|vacation|resort|pool(?:side)?\b(?! of| water)|seaside(?! (?:bakery|distillery))|sunscreen|sun ?tan|tropical (?:getaway|holiday|paradise|escape|island)|island (?:getaway|vacation|holiday)|summer holidays?|cruise",
+    "wedding": r"wedding|bridal|\bbrides?\b",
+    "bedtime": r"bedtime|\bbed\b(?! of| linen)|sleep|pillow|pajama|pyjama|before bed",
+    "festive": r"christmas|festive|holiday (?:season|part(?:y|ies)|gatherings?|wear|vibes?|spirit|atmosphere|scent|fragrance)|thanksgiving|new year|winter holidays?|autumn holidays|yuletide|holiday(?:s)?[- ]inspired",
+    # Not occasions: what a seat neighbour would say. An interview and a flight are checked against them.
+    "safe": r"inoffensive|non[- ]offensive|crowd[- ]pleas|mass[- ]appeal|universally (?:liked|appealing|loved)|easy to wear|easy[- ]to[- ]like",
+    "loud": r"overpower|too (?:loud|strong|intense|potent)|cloying|headache|nause|suffocat|offensive|obnoxious|room[- ]filling|invasive|intrusive",
+    "divisive": r"polariz|divisive|love[- ]it[- ]or[- ]hate|challenging|acquired taste|not for everyone",
+    "close": r"close quarters|enclosed (?:spaces?|areas?|environments?)|confined (?:spaces?|areas?)|crowded (?:spaces?|places?|rooms?|environments?|settings?|areas?)|public transport|public spaces?|small spaces?|tight spaces?|elevators?|air ?planes?|air travel|\bflights?\b|\bcommut",
+}
+LABEL_NOT = {
+    "nightout": r"tea part|garden part|beach part|party girl|dinner part|jazz club|country club|book club|evocative|evokes|atmospher|aesthetic",
+    "beach": r"holiday (?:season|atmosphere)|festive|beach wedding",
+    "cozy": r"uncomfort|discomfort",
+    "festive": r"tropical|beach|mediterranean|summer|sunny|vacation|champagne|italian|riviera|island",
+    "office": r"chemistry|post[- ]work|office suppl",
+    "gym": r"transport",
+    "formal": r"formaldehyde|formula",
+    "casual": r"reapplication|blind buy|casual (?:users?|wearers?|noses?|fans?)",
+    "date": r"date (?:accord|notes?|aroma|fruit|palm|syrup|sugar)|out of date|up to date|dated\b",
+}
+# Said only as a complaint: every match counts for the set, none against.
+LABEL_COMPLAINT = {"loud", "divisive"}
+# The occasion's own word after "too" says the bottle is that, whatever the sentence complains of.
+LABEL_ITSELF = {"casual": r"(?:too|overly|very|strictly) casual", "formal": r"(?:too|overly|very|strictly) formal|formal (?:scent )?profile",
+                "gym": r"too sporty", "beach": r"too beachy", "cozy": r"too cozy", "festive": r"too festive|too christmas"}
+# Words before the occasion that turn the point against it ("Unsuitable for
+# office or close quarters"), and the ones a con praises it by ("Best suited
+# for formal occasions"): in a con, whichever comes last decides.
+LABEL_AGAINST = re.compile(r"\bnot\b|\bnon[- ](?!offensive|intrusive|invasive|cloying|overpowering|polariz)|\bun(?:suitable|suited|fit)\b|inappropriate"
+                           r"|\black(?:s|ing)?\b|limited|\blow\b|\bpoor\b|too \w+(?: (?:and|or) \w+)? for\b|\bless\b|doesn't|isn't|may not|might not"
+                           r"|restricted|out of place|wrong for|struggles|without|avoids?\b|rather than|instead of|more than", re.I)
+LABEL_PRAISE = re.compile(r"(?:best|better|more|only|mostly|primarily|strictly|exclusively) (?:suited|suitable|for)\b|best for\b"
+                          r"|limited (?:primarily |mostly |only )?to\b|restricted to\b|suited (?:only )?(?:for|to)\b|confined to\b", re.I)
+
+
+def label_side(key: str, kind: str, text: str) -> str | None:
+    """Which way a summary point (`kind`: pros or cons) speaks of a set: 'pro', 'con' or None."""
+    m = re.search(LABEL_SETS[key], text, re.I)
+    if not m or (key in LABEL_NOT and re.search(LABEL_NOT[key], text, re.I)):
+        return None
+    before = text[:m.start()]
+    if key in LABEL_COMPLAINT:
+        return "pro" if kind == "cons" else None
+    if key in LABEL_ITSELF and re.search(LABEL_ITSELF[key], text, re.I):
+        return "pro"
+    if kind == "pros":
+        return "con" if LABEL_AGAINST.search(before) else "pro"
+    praise = max((x.end() for x in LABEL_PRAISE.finditer(before)), default=-1)
+    against = max((x.end() for x in LABEL_AGAINST.finditer(before)), default=-1)
+    return "pro" if praise > against and not re.match(r"(?:not|un)", text, re.I) else "con" if against >= 0 else None
+
+
+def labels() -> None:
+    sets = {key: {"pro": set(), "con": set()} for key in LABEL_SETS}
+    bottles = []
+    for r in records():
+        ai = r.get("ai_summary") or {}
+        if not r.get("accords") or not (ai.get("pros") or ai.get("cons")):
+            continue
+        bottles.append(r["id"])
+        for kind in ("pros", "cons"):
+            for point in ai.get(kind) or []:
+                if point["up_votes"] < point["down_votes"]:
+                    continue
+                for key in LABEL_SETS:
+                    side = label_side(key, kind, point["text"])
+                    if side:
+                        sets[key][side].add(r["id"])
+    out = OUT / "occasion-labels.json"
+    write_json(out, {
+        "license": LICENSE,
+        "version": int(latest_dump().parent.name[1:]),
+        "source": "What Fragrantica members' AI summaries call each bottle good or wrong for, a point counted when more agree with it than not",
+        "bottles": sorted(bottles),
+        "sets": {key: {side: sorted(ids) for side, ids in both.items()} for key, both in sets.items()},
+    })
+    print(f"{len(bottles)} bottles with a summary -> {out.relative_to(ROOT)} ({gz_size(out) // 1024} KB gzipped)")
+    for key, both in sets.items():
+        print(f"  {key:9} {len(both['pro']):5} for, {len(both['con']):4} against")
+
+
 def main(args: list[str]) -> None:
     cmd, rest = (args[0], args[1:]) if args else ("", [])
     if cmd == "download":
@@ -995,6 +1095,8 @@ def main(args: list[str]) -> None:
         add(rest[0], [int(x) for x in rest[1:]])
     elif cmd == "refresh":
         refresh()
+    elif cmd == "labels":
+        labels()
     elif cmd in ("pool", "about", "extras"):
         {"pool": pool, "about": about, "extras": extras}[cmd](Signals(dataset()))
     else:

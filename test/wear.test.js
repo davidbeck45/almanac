@@ -303,7 +303,7 @@ test('a trip under way updates from the form: the open event is added, the days 
     trip.actions['trip-edit'](null, ui);
     trip.actions['trip-ev-add'](null, ui);
     trip.changes['trip-ev-date']({ value: shiftISO(today, 1) });
-    trip.changes['trip-ev-occ']({ value: 'date' });
+    trip.changes['trip-ev-occ']({ value: 'date' }, ui);
     await trip.forms['trip-pack'](null, ui);
     assert.equal(asked.length, 0);
     assert.deepEqual(trip.loadTrip().events.map(e => `${e.dateISO} ${e.slot} ${e.occasion}`), [`${today} night formal`, `${shiftISO(today, 1)} night date`]);
@@ -314,6 +314,36 @@ test('a trip under way updates from the form: the open event is added, the days 
     state.history = [];
     wear.actions.wear({ dataset: { ctx: `trip:${today}:night`, id: tonight.ranked[0].fragrance.id } }, { keepingFocus() {} });
     assert.deepEqual([state.history[0].lat, state.history[0].lon, state.history[0].occasion], [38.7, -9.1, 'formal']);
+    // A new event's Day or Night follows the occasion picked (an interview by
+    // day), until he picks one himself, and never onto a window that's taken.
+    const said = [];
+    const app = { ...ui, announce: text => said.push(text) };
+    const shown = () => /data-action="trip-ev-slot" data-value="(day|night)" aria-pressed="true"/.exec(trip.renderTrip())?.[1];
+    const after = shiftISO(today, 2);
+    trip.actions['trip-edit'](null, app);
+    trip.actions['trip-ev-add'](null, app);
+    trip.changes['trip-ev-date']({ value: after });
+    assert.equal(shown(), 'night', 'a new event starts on formal wear, at night');
+    trip.changes['trip-ev-occ']({ value: 'interview' }, app);
+    assert.equal(shown(), 'day');
+    assert.deepEqual(said, ['Day chosen, the usual for an interview.']);
+    trip.changes['trip-ev-occ']({ value: 'bedtime' }, app);
+    assert.equal(shown(), 'night', 'and back for a night occasion');
+    trip.changes['trip-ev-occ']({ value: 'date' }, app);
+    assert.equal(said.length, 2, 'nothing to say when the slot stands');
+    trip.actions['trip-ev-slot']({ dataset: { value: 'day' } }, app);
+    trip.changes['trip-ev-occ']({ value: 'nightout' }, app);
+    assert.equal(shown(), 'day', 'a slot he picked himself stays');
+    trip.changes['trip-ev-occ']({ value: 'interview' }, app);
+    trip.actions['trip-ev-save'](null, app);
+    trip.actions['trip-ev-add'](null, app);
+    trip.changes['trip-ev-date']({ value: after });
+    trip.changes['trip-ev-occ']({ value: 'gym' }, app);
+    assert.equal(shown(), 'night', 'the day there holds the interview, which adding would replace');
+    assert.equal(said.length, 2);
+    trip.actions['trip-ev-cancel'](null, app);
+    await trip.forms['trip-pack'](null, app);
+    assert.deepEqual(trip.loadTrip().events.map(e => `${e.dateISO} ${e.slot} ${e.occasion}`), [`${today} night formal`, `${shiftISO(today, 1)} night date`, `${after} day interview`]);
   } finally {
     state.history = [];
     globalThis.fetch = realFetch;
@@ -447,7 +477,8 @@ test('the Occasion card names the bottles that suit formal wear, the office or a
   const base = { forecast: live, wx: summarize(live), loc: { name: 'Here', lat: 40.7, lon: -74 }, shared: null, active: 'demo', history: [], occasionSlot: null };
   const pane = wear.wear.panes.find(p => p.id === 'occasion');
   // Each occasion's pick with a twin of it beside it: a toss-up every time,
-  // named only where a tie is news (TIE_OCCASIONS: formal wear, the office, a night in).
+  // named only where a tie is news (TIE_OCCASIONS: formal wear, the office,
+  // a night in, the beach, bedtime and the holidays).
   const tossUp = o => {
     Object.assign(state, { ...base, demo: { fetched: today, fragrances } });
     pane.render({}, { dest: 'wear', pane: 'occasion', arg: o.id });

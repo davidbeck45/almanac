@@ -11,7 +11,7 @@
 // function that reads them takes `byId` (the pool) and reads the bottle's pool
 // row instead, else its `about` (loadAbout). A bottle with none of these
 // (hand-entered, newer than the dataset) reads as unknown, never as bad.
-import { performanceRating } from './engine.js';
+import { fadesEarly } from './engine.js';
 import { normalize, sameBottle } from './collections.js';
 import { scentVector, similarity } from './similar.js';
 
@@ -74,9 +74,9 @@ const VALUE_SLOPE_RANGE = [0.05, 0.25];
 export const PREFER_VALUE = 3.8;
 
 // Risk: a safety percentile under SAFE_LOW (SAFE_VERY_LOW counts double),
-// owners parting with it (keep under KEEP_LOW, the pool's bottom tenth),
-// longevity under WEAK_LONGEVITY on Parfumo's scale (the pool's bottom tenth)
-// from WEAK_VOTES votes. RISK_HIGH points or more is high, RISK_MEDIUM medium:
+// owners parting with it (keep under KEEP_LOW, the pool's bottom tenth), a
+// bottle voters say fades early (weakLongevity: the engine's fadesEarly, the
+// pool's bottom tenth). RISK_HIGH points or more is high, RISK_MEDIUM medium:
 // one minor reason (reformulated, hard to find) is still low, and says so.
 // The AI summary's "not a safe blind buy" counts double unless the crowd's own
 // votes disagree: from a safety percentile of SAFE_TRUSTED (Terre d'Hermès
@@ -85,8 +85,6 @@ const SAFE_LOW = 20;
 const SAFE_TRUSTED = 65;
 const SAFE_VERY_LOW = 8;
 const KEEP_LOW = -0.085;
-const WEAK_LONGEVITY = 6.2;
-const WEAK_VOTES = 30;
 const RISK_HIGH = 3;
 const RISK_MEDIUM = 2;
 
@@ -435,10 +433,13 @@ export function cheaperTwin(record, byId, ctx = null) {
   return twin ? { record: twin, value: signalsOf(twin).value, owned: false, text: `${twin.name} by ${twin.brand} smells like it, for far less.` } : null;
 }
 
-/** Whether voters say a bottle fades fast: longevity under WEAK_LONGEVITY from WEAK_VOTES votes. */
+/**
+ * Whether voters say a bottle fades fast: the engine's fadesEarly, so a
+ * blind buy's risk, the gap finder's guard, a page, the spray guide and an
+ * occasion's reasons all call the same bottles faders.
+ */
 export function weakLongevity(record) {
-  const p = performanceRating(record);
-  return p?.longevity != null && p.votes.longevity >= WEAK_VOTES && p.longevity < WEAK_LONGEVITY;
+  return fadesEarly(record);
 }
 
 /**

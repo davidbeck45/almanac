@@ -13,16 +13,16 @@
 //   oud, citrus + amber), less any that clash (aquatic + caramel);
 // - base: a skin scent (musks, Iso E Super, ambroxan) sits under anything.
 // The weights are fitted on what Parfumo's members layer (data/layering.jsonl,
-// 85 bottles' "Good to layer" lists, 1,437 entries of which the dataset has
-// 1,394; scripts/fit-layering.mjs): a listed partner against the other
+// 86 bottles' "Good to layer" lists, 1,467 entries of which the dataset has
+// 1,424; scripts/fit-layering.mjs): a listed partner against the other
 // lists' partners, and among the listed, the members' consensus. The model
 // before it (half complement, a quarter bridge and a quarter one heavy
 // bottle with one light) ranked a listed partner over an unlisted one 41% of
 // the time, worse than a coin: members layer bottles that are alike in
 // families, weight and season far more than opposites, and rate two sweet
-// bottles together no lower. This one ranks them right 69% of the time, and
-// agrees with the consensus (rho 0.13, from -0.01). Molecule 01 is in 51 of
-// the 85 lists, which is what `base` is for. CLAUDE.md's Layering has the rest.
+// bottles together no lower. This one ranks them right 70% of the time, and
+// agrees with the consensus (rho 0.11, from -0.01). Molecule 01 is in 52 of
+// the 86 lists, which is what `base` is for. CLAUDE.md's Layering has the rest.
 // Reasons name the actual notes behind the bridge and the best complement.
 // Pairs Parfumo voters layer (`layeredWith`, from data/parfumo.jsonl, a dupe
 // standing in for its original) score higher by the voters' consensus, less
@@ -412,9 +412,17 @@ const COMPLEMENT_SPAN = 0.18;
 // What each part of a pair's score counts (they add up to 1), fitted on
 // Parfumo's lists (scripts/fit-layering.mjs prints each part's own figures):
 // alike and the two "when" parts each rank a listed partner over an unlisted
-// one about two times in three on their own; complement doesn't (50%) but
-// goes with the members' consensus among listed pairs, as base does.
-export const PART = Object.freeze({ alike: 0.4, time: 0.2, season: 0.1, complement: 0.2, base: 0.1 });
+// one about two times in three on their own; complement doesn't (50%), and
+// what it and base add among listed pairs is Molecule 01's (without that
+// one bottle, rho 0.02 and -0.01). So alike counts half and complement a
+// tenth: at 0.4 and 0.2 the model ranked a listed partner right 69.1% of the
+// time (70.3% now) and the wardrobe's own voted pairs at 0.68 (0.69), and
+// agreed less with what Fragrantica members' summaries say a bottle layers
+// with (the kind they name, 0.55 to 0.57; the partners they name outright,
+// the 73rd to the 77th percentile of a bottle's pairs), which it was never
+// fitted on. Members layer like with like, and a family never complements
+// itself.
+export const PART = Object.freeze({ alike: 0.5, time: 0.2, season: 0.1, complement: 0.1, base: 0.1 });
 // The shared share of two profiles (the sum of each family's smaller share)
 // that reads as fully alike. Listed pairs share 0.40 on average, the rest 0.31.
 const ALIKE_FULL = 0.6;

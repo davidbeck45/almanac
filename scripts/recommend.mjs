@@ -151,7 +151,12 @@ function insteadOf(key, mode, name, args) {
     case 'from': case 'to': return `${off}; --from and --to give --pack its dates${mode === 'date' ? '' : ' (for one day\'s picks, use --date)'}`;
     case 'max': return `${off}; it's how many bottles --pack packs`;
     case 'occasion':
-      if (mode === 'gaps' || mode === 'check' || mode === 'roles' || mode === 'score') return `${off}; say how often you dress for it with --uses "${findOccasion(args.occasion)?.id ?? 'OCCASION'}=often"`;
+      if (mode === 'gaps' || mode === 'check' || mode === 'roles' || mode === 'score') {
+        // A specific occasion (the gym, a wedding) isn't a use those weigh: its picks are the answer.
+        const asked = findOccasion(args.occasion);
+        if (asked?.specific) return `${off}, which weighs the broad uses only; for ${asked.phrase}, ask for its picks with --occasion ${asked.id} and a place`;
+        return `${off}; say how often you dress for it with --uses "${asked?.id ?? 'OCCASION'}=often"`;
+      }
       if (suggesting) return `${off}; narrow suggestions with --season or --slot`;
       return off;
     case 'value': case 'no-value': return suggesting ? `${off}; for value picks, set a floor with --min-value 3.8` : mode === 'roles' ? `${off}, which reads only the bottles you own; it goes with --gaps and --check` : `${off}; it goes with --gaps and --check`;

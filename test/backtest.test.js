@@ -11,12 +11,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
-  cityDays, dewForecast, dryTrace, fetchCity, Journal, loadWardrobe, replayDaily, replayOccasion, useWeight,
+  cityDays, dewForecast, dryTrace, fetchCity, Journal, loadWardrobe, replayDaily, replayOccasion, useFor, useWeight,
   worstStretch, distinctPer, steadyFlips, kindOf, diffWindows, snapshotWindows, figures, outside,
 } from '../scripts/backtest.mjs';
 import { windowOn } from '../src/weather.js';
 import { cellsFor, USES } from '../src/gaps.js';
-import { OCCASIONS, occasionById } from '../src/occasions.js';
+import { OCCASIONS, BROAD_OCCASIONS, occasionById } from '../src/occasions.js';
 
 const script = fileURLToPath(new URL('../scripts/backtest.mjs', import.meta.url));
 const cli = (...args) => new Promise(resolve => {
@@ -105,7 +105,16 @@ test('occasion windows weigh as the gap finder weighs its cells', () => {
     own.forEach((c, i) => assert.ok(Math.abs(c.weight / total - weights[i] / sum) < 1e-9, `${c.id}`));
   }
   assert.equal(useWeight(USES.find(u => u.id === 'office'), 'night', 'mild'), 0, 'Office has no share at night');
-  for (const o of OCCASIONS) assert.ok(USES.some(u => u.occasion === o.id), `${o.id} has a use`);
+  for (const o of BROAD_OCCASIONS) assert.ok(USES.some(u => u.occasion === o.id), `${o.id} has a use`);
+  // A specific occasion isn't one of the gap finder's uses: its windows count alike, in its own slot.
+  for (const o of OCCASIONS.filter(o => o.specific)) {
+    assert.ok(!USES.some(u => u.occasion === o.id), `${o.id} is no use of the gap finder's`);
+    const use = useFor(o), other = o.slot === 'day' ? 'night' : 'day';
+    assert.equal(useWeight(use, o.slot, 'cold'), 1, o.id);
+    assert.equal(useWeight(use, o.slot, 'hot'), 1, o.id);
+    assert.equal(useWeight(use, other, 'mild'), 0, o.id);
+  }
+  assert.equal(useFor(OCCASIONS.find(o => o.id === 'office')), USES.find(u => u.id === 'office'));
 });
 
 test('the figures count runs, rotation and flips', () => {
@@ -199,4 +208,9 @@ test('a month of Chicago replays end to end', { skip: !cached && 'no archive cac
   assert.equal(fig.windows, 92);
   assert.ok(names[fig.now.worst.id] && fig.now.worst.count <= fig.raw.worst.count);
   assert.equal(fig.raw.blatant.fresh, 0, 'no fresh bottle on a Chicago winter day');
+  // The gym keeps its own air: its winter pick is a fresh bottle all the same, and no misfit for it.
+  const gym = fig.occasions.gym;
+  assert.ok(['Cedrus Blanc', 'Jake', 'Essence de Blanc'].includes(names[gym.byBand.cold.id]), names[gym.byBand.cold.id]);
+  assert.deepEqual([gym.blatant.warm, gym.blatant.fresh], [0, 0]);
+  assert.ok(!fig.kinds.fresh.includes(names[fig.occasions.outdoors.byBand.cold.id]), 'the outdoors still wants a bottle that carries');
 });

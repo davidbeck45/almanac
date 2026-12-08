@@ -53,8 +53,27 @@ const CASES = [
   ['Sauvage on a mild day', byName('Sauvage'), MILD, null, 2, 3],
   ['Jake, a faint cologne, on a mild day', byName('Jake'), MILD, null, 4, 6],
   ['Shiyaaka Sky, a skin scent, outdoors', byName('Shiyaaka Sky'), MILD, 'outdoors', 4, 6],
-  // A skin scent 11 Parfumo voters rate as most do, which its 23 on Fragrantica say fades.
+  // A quiet musk 11 Parfumo voters rate as most do, which its 23 on Fragrantica
+  // put under the middle for lasting: the count follows them, and no word
+  // calls it a fader.
   ['Sandalwood & Musk, a quiet powdery musk, on a mild day', byName('Sandalwood & Musk'), MILD, null, 4, 5],
+  // The specific occasions. Close quarters keep it to one or two whatever the bottle,
+  ['an average EDP on a flight', MIDDLE, MILD, 'flight', 1, 1],
+  ['a light cologne on a flight', BREEZE, HOT_DRY, 'flight', 1, 1],
+  ['a room filler at an interview', LOUD, COOL, 'interview', 1, 1],
+  ['an average EDP at an interview', MIDDLE, MILD, 'interview', 1, 2],
+  ['an average EDP at the gym', MIDDLE, MILD, 'gym', 1, 2],
+  ['Sauvage at the gym', byName('Sauvage'), MILD, 'gym', 1, 1],
+  ['a skin scent at bedtime', SKIN, COOL, 'bedtime', 2, 2],
+  ['a room filler at bedtime', LOUD, COOL, 'bedtime', 1, 1],
+  // a wedding's seats and a holiday table to restraint,
+  ['an average EDP at a wedding', MIDDLE, MILD, 'wedding', 2, 3],
+  ['a light cologne at a wedding', BREEZE, MILD, 'wedding', 3, 4],
+  ['a room filler at a holiday party on a cold night', LOUD, COLD, 'festive', 1, 2],
+  ['a light cologne at a holiday party', BREEZE, COOL, 'festive', 3, 4],
+  // and sea air takes more, unless the heat is sticky.
+  ['an average EDP at the beach', MIDDLE, MILD, 'beach', 3, 4],
+  ['Atlantis Extrait at the beach on a hot sticky day', byName('Atlantis Extrait'), HOT_STICKY, 'beach', 2, 2],
 ];
 
 test('spray counts a fragrance enthusiast would agree with', () => {
@@ -80,6 +99,36 @@ test('heat and the office keep it low and under a shirt; a date by the neck; col
     const g = sprayGuide(record, conditions, occasion);
     assert.ok(g.where.length >= 1 && g.where.length <= g.sprays[1], g.text);
   }
+});
+
+test('the specific occasions say where and why: under a shirt in close quarters, on the chest for bed, on clothes by the sea', () => {
+  for (const id of ['flight', 'interview', 'gym']) {
+    for (const c of [HOT_STICKY, MILD, COLD]) {
+      const g = sprayGuide(MIDDLE, c, id);
+      assert.match(g.text, /under your shirt/, `${id}: ${g.text}`);
+      assert.ok(g.sprays[1] <= 2 && !g.where.includes('neck') && !g.where.includes('collar or scarf'), `${id}: ${g.text}`);
+    }
+  }
+  assert.deepEqual(sprayGuide(BEAST, COLD, 'flight').sprays, [1, 1], 'one on a flight, whatever the bottle');
+  assert.match(sprayGuide(MIDDLE, MILD, 'flight').text, /^1 spray, on the chest, under your shirt\. Close seats for hours: one is plenty\.$/);
+  assert.match(sprayGuide(MIDDLE, MILD, 'interview').text, /An interview wants it barely there\.$/);
+  assert.match(sprayGuide(MIDDLE, MILD, 'gym').text, /A workout warms it up\.$/);
+  const bed = sprayGuide(SKIN, COLD, 'bedtime');
+  assert.deepEqual(bed.where, ['chest', 'wrists']);
+  assert.doesNotMatch(bed.text, /under your shirt|cold air/, bed.text);
+  const sea = sprayGuide(MIDDLE, MILD, 'beach');
+  assert.deepEqual(sea.where, ['neck', 'chest', 'clothes']);
+  assert.match(sea.text, /Sea air thins it out\.$/);
+  // A wedding and a holiday party never take more than four, and say why when that's what held it.
+  for (const id of ['wedding', 'festive']) {
+    for (const f of [BREEZE, SKIN, MIDDLE, LOUD, BEAST]) for (const c of [HOT_STICKY, MILD, COLD]) assert.ok(sprayGuide(f, c, id).sprays[1] <= 4, `${id} ${f.name}`);
+  }
+  assert.match(sprayGuide(MIDDLE, MILD, 'festive').text, /A full room wants restraint\.$/);
+  assert.equal(sprayGuide(BREEZE, MILD, 'festive').why[0], 'A full room wants restraint', 'the cap is the occasion’s doing');
+  // A perfume oil in close quarters is one dab.
+  const oil = { ...MIDDLE, name: 'Amber Perfume Oil' };
+  for (const id of ['flight', 'interview', 'gym', 'bedtime']) assert.deepEqual(sprayGuide(oil, MILD, id).sprays, [1, 1], id);
+  assert.deepEqual(sprayGuide(oil, MILD, 'wedding').sprays, [1, 2]);
 });
 
 test('cold counts for the time spent outside: indoors the coat comes off', () => {
@@ -171,6 +220,33 @@ test('notes: top up what fades, by the crowd or on you; close-wearing only when 
   assert.equal(close.note, 'It wears close, so this many won’t crowd anyone.', close.text);
 });
 
+test('quiet words are said of the bottles members say them of, and the count moves with or without the word', () => {
+  const quiet = g => g.why.filter(w => /close to the skin|less than most|Fades early/.test(w));
+  // Jake is the wardrobe's one fader by the votes, and one of the two that wear close.
+  const jake = sprayGuide(byName('Jake'), MILD);
+  assert.deepEqual(quiet(jake), ['Stays close to the skin', 'Fades early']);
+  assert.equal(jake.note, 'Take it along to top up.');
+  // CH Men Prive sits under the wardrobe's middle on both, as most bottles do: quieter than most, neither a skin
+  // scent nor a fader (Fragrantica members praise the longevity of bottles rated as it is more often than they
+  // fault it). It keeps the sprays its votes ask for.
+  const prive = sprayGuide(byName('CH Men Prive'), MILD);
+  assert.deepEqual(prive.sprays, [4, 5]);
+  assert.deepEqual(quiet(prive), ['Projects less than most']);
+  assert.doesNotMatch(`${prive.text} ${prive.note ?? ''}`, /fades|top up/i);
+  // A shade quieter than the middle is where half of all bottles sit: no word for it.
+  assert.deepEqual(quiet(sprayGuide(byName('Cream Velvet'), MILD)), []);
+  assert.deepEqual(quiet(sprayGuide({ ...SKIN, parfumo: { ...SKIN.parfumo, sillage: 6.9 } }, MILD)), ['Projects less than most']);
+  // One bottle, a fader or not by its votes: the same count, the word and the top-up note only for the fader.
+  const [lasting, fader] = [6.6, 6.0].map(longevity => sprayGuide({ ...SKIN, parfumo: { ...SKIN.parfumo, longevity } }, MILD));
+  assert.deepEqual(lasting.sprays, fader.sprays);
+  assert.deepEqual(quiet(lasting), ['Stays close to the skin']);
+  assert.equal(lasting.note, 'It wears close, so this many won’t crowd anyone.');
+  assert.deepEqual(quiet(fader), ['Stays close to the skin', 'Fades early']);
+  assert.equal(fader.note, 'Take it along to top up.');
+  // On his skin it's his word, whatever the votes.
+  assert.ok(sprayGuide(SKIN, MILD, null, { longevity: -1 }).why.includes('Fades faster on you'));
+});
+
 test('plain sentences, never a temperature', () => {
   const situations = [HOT_STICKY, HOT_DRY, MILD, COOL, COLD];
   for (const f of [...fragrances, BEAST, BREEZE, MIDDLE, SKIN, LOUD]) {
@@ -191,7 +267,7 @@ test('plain sentences, never a temperature', () => {
 
 test('why reads the way the count went: a reason pushing against it says "though", never "and"', () => {
   // Clauses that add sprays; the rest take them off.
-  const RAISES = /^(it stays close to the skin|it projects less than most|it sits closer on you|it fades early|it fades faster on you|cold air mutes it|a night out can take more|open air thins it out|it’s (cologne strength|an eau de toilette|a light body mist))$/;
+  const RAISES = /^(it stays close to the skin|it projects less than most|it sits closer on you|it fades early|it fades faster on you|cold air mutes it|a night out can take more|open air thins it out|sea air thins it out|it’s (cologne strength|an eau de toilette|a light body mist))$/;
   const catalog = JSON.parse(readFileSync(new URL('../data/catalog.json', import.meta.url))).fragrances;
   let though = 0;
   for (const f of [...fragrances, ...catalog, BEAST, BREEZE, MIDDLE, SKIN, LOUD]) {

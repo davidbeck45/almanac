@@ -2,21 +2,21 @@
 // Wardrobe › Owned's filter and the CLI's --find. "vanilla" finds the bottles
 // with a vanilla accord or note, "skin scent" the ones a card shows that
 // style on, "summer" the ones that wear best then, "night" the night scents,
-// "office" the ones their page calls made or good for it, "dark" or "creamy"
-// the ones their page's first words call so, and several words
-// together the bottles that are all of them ("vanilla winter", "for a date
-// in summer"). Pure.
+// "office" the ones their page calls made or good for it, "gym" or "wedding"
+// the ones it would call so when asked, "dark" or "creamy" the ones their
+// page's first words call so, and several words together the bottles that
+// are all of them ("vanilla winter", "for a date in summer"). Pure.
 import { steadyShares, SEASONS } from './engine.js';
 import { topStyles, wearsClose } from './scent-styles.js';
 import { sayNote } from './layering.js';
 import { SYNONYMS } from './similar.js';
-import { describeBottle, smellOf } from './blend.js';
+import { describeBottle, smellOf, SUITS } from './blend.js';
 
 // A season is a bottle's from this share of its steadied votes (its best
 // season always is), and it's a day or a night scent outside NIGHT_LEAN, as a
 // blend's description reads them (src/blend.js).
 const SEASON_OWN = 0.27;
-const NIGHT_LEAN = [0.42, 0.58];
+const NIGHT_LEAN = [0.38, 0.54]; // src/blend.js says why there
 // An accord counts from this bar width (30 is no strength at all, 100 the
 // bottle's strongest): under it it's a trace nobody would call the bottle by.
 const ACCORD_MIN = 40;
@@ -30,9 +30,16 @@ const OCCASION_WORDS = {
   office: { words: ['office', 'work'], phrases: [] },
   date: { words: ['date', 'dates'], phrases: ['date night'] },
   nightout: { words: ['party', 'club', 'clubbing'], phrases: ['night out', 'nights out', 'going out'] },
-  formal: { words: ['formal', 'wedding'], phrases: ['formal wear', 'black tie'] },
-  outdoors: { words: ['outdoors', 'outdoor', 'outside'], phrases: [] },
+  formal: { words: ['formal'], phrases: ['formal wear', 'black tie'] },
+  outdoors: { words: ['outdoors', 'outdoor', 'outside', 'hiking'], phrases: [] },
   cozy: { words: ['cozy', 'home'], phrases: ['night in', 'nights in', 'staying in'] },
+  gym: { words: ['gym', 'workout', 'workouts', 'sport', 'sports'], phrases: ['working out'] },
+  beach: { words: ['beach', 'pool', 'vacation'], phrases: [] },
+  wedding: { words: ['wedding', 'weddings'], phrases: [] },
+  bedtime: { words: ['bedtime', 'bed', 'sleep'], phrases: ['winding down'] },
+  festive: { words: ['festive', 'holiday', 'holidays', 'christmas'], phrases: ['holiday party'] },
+  interview: { words: ['interview', 'interviews'], phrases: ['job interview'] },
+  flight: { words: ['flight', 'flights', 'plane', 'travel'], phrases: ['road trip'] },
 };
 // Words a question carries that say nothing about a bottle ("for the office").
 const FILLER = new Set(['for', 'the', 'a', 'an', 'my', 'and', 'with', 'of', 'in', 'on', 'wear', 'scent', 'scents', 'bottle', 'bottles', 'ones']);
@@ -55,8 +62,9 @@ const facets = new WeakMap();
  * 'accord' | 'style' | 'note', label: as a row says it, words: what a typed word is
  * tried against, exact: a word has to be one of them whole }]. An occasion
  * (with its `id`) is one its page names (the For
- * line of describeBottle: "Made for the office", "Good for a date"), so the
- * filter and the page agree. Kept per record.
+ * line of describeBottle: "Made for the office", "Good for a date"), or a
+ * specific one (the gym, a wedding) its page would call made or good for it
+ * when asked (SUITS), so the filter and the page agree. Kept per record.
  */
 export function facetsOf(record) {
   if (facets.has(record)) return facets.get(record);
@@ -70,9 +78,12 @@ export function facetsOf(record) {
     if (dayNight.night >= NIGHT_LEAN[1]) add('time', 'night', ALSO.night);
     else if (dayNight.night <= NIGHT_LEAN[0]) add('time', 'day', ALSO.day);
     if (accords.length) {
-      for (const { occasion } of describeBottle(record).for.best) {
-        out.push({ kind: 'occasion', id: occasion.id, label: `for ${occasion.phrase}`, exact: true, words: OCCASION_WORDS[occasion.id].words });
-      }
+      const said = describeBottle(record).for;
+      const occasion = ({ id, phrase }) => out.some(f => f.id === id) || out.push({ kind: 'occasion', id, label: `for ${phrase}`, exact: true, words: OCCASION_WORDS[id].words });
+      for (const fit of said.best) occasion(fit.occasion);
+      // A specific occasion (the gym, a wedding) is rarely in a page's For
+      // line: it's found from the fit a page asked about it would call good.
+      for (const fit of said.fits) if (fit.occasion.specific && fit.part >= SUITS) occasion(fit.occasion);
     }
   }
   // The feel its page gives it ("dark", "creamy", "warm"), so the words read there find it here.

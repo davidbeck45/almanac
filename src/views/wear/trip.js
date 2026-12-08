@@ -446,6 +446,7 @@ const ui = {
   draft: null, // the form: { place, fromISO, toISO, events, max, auto }
   editing: false, // the form open over a packed trip
   adding: null, // an event being added: { dateISO, slot, occasion }
+  slotPicked: false, // he chose that event's Day or Night himself, so it stops following the occasion
   busy: false, // fetching the weather for a new place or dates
   error: '',
   updating: false, // refreshing an old trip's weather in the background
@@ -859,12 +860,14 @@ export const actions = {
     const taken = new Set(d.events.map(e => `${e.dateISO}:${e.slot}`));
     const free = days.find(iso => !taken.has(`${iso}:night`)) ?? days[0];
     ui.adding = { dateISO: free, slot: 'night', occasion: 'formal' };
+    ui.slotPicked = false;
     app.renderPage();
     document.querySelector('[data-field="trip-ev-date"]')?.focus();
   },
   'trip-ev-slot'(el, app) {
     if (!ui.adding) return;
     ui.adding.slot = el.dataset.value === 'day' ? 'day' : 'night';
+    ui.slotPicked = true;
     app.keepingFocus(el, '#app', app.renderPage);
   },
   'trip-ev-save'(el, app) {
@@ -924,7 +927,19 @@ export const changes = {
   'trip-ev-date'(el) {
     if (ui.adding) ui.adding.dateISO = el.value;
   },
-  'trip-ev-occ'(el) {
-    if (ui.adding && occasionById(el.value)) ui.adding.occasion = el.value;
+  // The row's Day or Night follows the occasion picked (an interview by day, a
+  // date at night: the slot `--events` gives one named without it) until he
+  // picks one himself, and never onto a window that holds an event already,
+  // which adding would replace.
+  'trip-ev-occ'(el, app) {
+    const occ = ui.adding && occasionById(el.value);
+    if (!occ) return;
+    ui.adding.occasion = occ.id;
+    if (ui.slotPicked || ui.adding.slot === occ.slot) return;
+    if (draft().events.some(e => e.dateISO === ui.adding.dateISO && e.slot === occ.slot)) return;
+    ui.adding.slot = occ.slot;
+    app.keepingFocus(el, '#app', app.renderPage);
+    // The choice sits before the select, so a screen reader has passed it.
+    app.announce?.(`${occ.slot === 'day' ? 'Day' : 'Night'} chosen, the usual for ${occ.phrase}.`);
   },
 };

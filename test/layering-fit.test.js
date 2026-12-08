@@ -83,8 +83,9 @@ test('the model ranks what members layer over what they don\'t, and goes with th
   const pairs = listPairs({ rows });
   assert.ok(pairs.length >= 70 && pairs.every(p => p.listed.size >= 3 && p.pool.length > 600), `${pairs.length} bases`);
   const out = await report(pairs);
-  // Fitted at 69% and rho 0.13 (November 2026); the model before it, at 41% and -0.01.
-  assert.ok(out.model.auc >= 0.67, `a listed partner over an unlisted one ${(100 * out.model.auc).toFixed(1)}% of the time`);
+  // Fitted at 70.3% and rho 0.11 (December 2026, alike at half and complement a tenth; 69.1% and 0.12 at
+  // 0.4 and 0.2); the model before it, at 41% and -0.01.
+  assert.ok(out.model.auc >= 0.69, `a listed partner over an unlisted one ${(100 * out.model.auc).toFixed(1)}% of the time`);
   assert.ok(out.model.rho >= 0.1, `rho ${out.model.rho.toFixed(3)} against the consensus`);
   assert.ok(out.model.pairs >= 1300);
   // What each part says alone: alike and the two "when" parts rank them, complement and base go with the consensus.

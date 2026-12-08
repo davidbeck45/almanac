@@ -120,21 +120,38 @@ test('David’s wardrobe: workhorses lead a large share, and the bottles daily p
   const guidance = roles.bottles.find(b => b.bottle.name === 'Guidance 46');
   assert.ok(guidance.leadShare < WORKHORSE_SHARE && guidance.loss / guidance.leadShare < CLEAR_LEAD);
   assert.match(guidance.text, /^Leads 4% of what you wear: Night Out on cool nights and Date Night on mild nights\. Terra is right behind/);
-  // Amber Empire gave Animal Cafe its cold date nights and leads only Cozy on cold ones, by a point: a specialist.
-  assert.equal(roleOf(roles, 'Amber Empire'), 'specialist');
-  // A lead that seldom comes up, a point ahead, isn't a specialist's: Sauvage's one is about four nights a year.
+  // Amber Empire gave Animal Cafe its cold date nights, and since a night in leans quiet (Cozy's wish,
+  // December 2026) it leads Cozy on cold nights by half a point over Cream Velvet, and Casual's by a hair:
+  // 4% of what he wears, a backup's lead. It was a specialist, a point ahead on nights in.
+  const amber = roles.bottles.find(b => b.bottle.name === 'Amber Empire');
+  assert.equal(amber.role, 'backup');
+  assert.match(amber.text, /^Leads 4% of what you wear: Cozy on cold nights and Casual on cold nights\. Cream Velvet is right behind, so little would be lost without it\./);
+  // A lead that seldom comes up isn't a specialist's: Sauvage's one is about four nights a year, and by
+  // under half a point since Casual leans quiet too (a point over Supremacy before).
   const sauvage = roles.bottles.find(b => b.bottle.name === 'Sauvage');
   assert.equal(sauvage.role, 'backup');
   assert.ok(sauvage.leadShare > 0 && sauvage.leadShare < SPECIALIST_SHARE);
-  assert.match(sauvage.text, /^Leads 1% of what you wear: Casual on mild nights\. That comes up rarely, and .+ is 1 point behind\.$/);
-  // However rare, a wide lead is: Vintage Radio is the one real pick for the outdoors in the cold.
+  assert.match(sauvage.text, /^Leads 1% of what you wear: Casual on mild nights\. .+ is right behind, so little would be lost without it\.$/);
+  // One a point ahead says how seldom it comes up: Pheromones, once Meant To Be Seen is gone, leads
+  // formal wear on cool days alone.
+  const spare = bottleRoles(contextOf(wardrobe.filter(f => f.name !== 'Meant To Be Seen'))).bottles.find(b => b.bottle.name === 'Pheromones');
+  assert.equal(spare.role, 'backup');
+  assert.ok(spare.leadShare > 0 && spare.leadShare < SPECIALIST_SHARE && spare.leads[0].lead >= CLEAR_LEAD);
+  assert.match(spare.text, /^Leads 1% of what you wear: Formal on cool days\. That comes up rarely, and .+ is 1 point behind\.$/);
+  // Vintage Radio is the one real pick for the outdoors in the cold, and leads Casual's cool days by a hair.
   const radio = roles.bottles.find(b => b.bottle.name === 'Vintage Radio');
-  assert.ok(radio.leadShare < SPECIALIST_SHARE && radio.leads[0].lead >= WIDE_LEAD);
-  assert.equal(radio.text, 'Leads 1% of what you wear: Outdoors on cold days (6 points ahead of Cedrus Blanc).');
+  assert.ok(radio.leads.some(s => s.title === 'Outdoors on cold days' && s.lead >= WIDE_LEAD));
+  assert.equal(radio.text, 'Leads 2% of what you wear: Casual on cool days and Outdoors on cold days (6 points ahead of Cedrus Blanc).');
+  // However rare, a wide lead is a specialist's: with Casual set to Never the outdoors in the cold is all
+  // it leads, under 1% of what he wears.
+  const rare = bottleRoles(contextOf(wardrobe, { shares: sharesFrom(parseUses('casual=never')) })).bottles.find(b => b.bottle.name === 'Vintage Radio');
+  assert.equal(rare.role, 'specialist');
+  assert.ok(rare.leadShare < SPECIALIST_SHARE && rare.leads[0].lead >= WIDE_LEAD);
+  assert.equal(rare.text, 'Leads 1% of what you wear: Outdoors on cold days (6 points ahead of Cedrus Blanc).');
   // The short forms a card shows beside the name and under it.
   const detour = roles.bottles.find(b => b.bottle.name === 'Détour Noir');
-  assert.equal(detour.headline, 'Leads 15%');
-  assert.equal(detour.text, `Leads 15% of what you wear: ${detour.detail}`);
+  assert.equal(detour.headline, 'Leads 13%');
+  assert.equal(detour.text, `Leads 13% of what you wear: ${detour.detail}`);
   assert.match(backups[0].headline, /^In the mix for \d+%$/);
   assert.equal(bench[0]?.headline ?? 'On the bench', 'On the bench');
 });
@@ -231,24 +248,25 @@ test('the pool’s report carries the roles, switched-off bottles apart, as plai
 test('Insights’ card groups the bottles by role, a few to a group, each row opening its page', () => {
   const plain = rolesJSON(roles);
   const html = rolesHTML(plain);
-  // Four groups in role order, three rows each where a role holds more than four (a group of four shows whole).
+  // Four groups in role order, three rows each where a role holds more than four (a group of four, as
+  // his specialists are, shows whole).
   assert.deepEqual([...html.matchAll(/data-role="(\w+)"/g)].map(m => m[1]), ['workhorse', 'specialist', 'backup', 'bench']);
   const rows = h => (h.match(/class="row wrap role-row/g) ?? []).length;
-  assert.equal(rows(html), 3 + 3 + 3 + 1);
-  assert.match(html, /<p class="muted small role-sum">6 of your 32 bottles lead 57% of what you wear\./);
+  assert.equal(rows(html), 3 + 4 + 3 + 1);
+  assert.match(html, /<p class="muted small role-sum">6 of your 32 bottles lead 56% of what you wear\./);
   assert.match(html, /data-action="ins-roles-all" data-value="workhorse" aria-controls="ins-roles-workhorse" aria-expanded="false">[^]*?Show 3 more<span class="visually-hidden"> workhorses<\/span>/);
   assert.ok(!/data-value="bench"/.test(html), 'a short group has no toggle');
   // Every row is one button that opens the bottle, with its share as words beside the bar.
   assert.equal((html.match(/<button class="row-main" data-action="open" data-ctx="" data-id="\d+">/g) ?? []).length, rows(html));
-  assert.match(html, /<b>Détour Noir<\/b><small><span class="role-share"><span class="role-bar" aria-hidden="true" style="--lead:0\.\d+;--mix:0\.\d+"><\/span><span class="role-lead">Leads 15%<\/span>/);
+  assert.match(html, /<b>Détour Noir<\/b><small><span class="role-share"><span class="role-bar" aria-hidden="true" style="--lead:0\.\d+;--mix:0\.\d+"><\/span><span class="role-lead">Leads 13%<\/span>/);
   // A benched bottle draws no bar: its group's name says it.
-  assert.match(html, /<b>Zahri Amara<\/b><small><span class="role-detail">Your Aristo outdoes it even for Casual on mild days, where it comes closest\.<\/span>/);
+  assert.match(html, /<b>Zahri Amara<\/b><small><span class="role-detail">Your Vintage Radio outdoes it even for Casual on cool days, where it comes closest\.<\/span>/);
   // How far ahead a specialist is sits beside the situation it's ahead in.
   assert.match(rolesHTML(plain, { open: new Set(['specialist']) }), /Outdoors on cold days \(6 points ahead of Cedrus Blanc\)\./);
   for (const m of html.matchAll(/--lead:([\d.]+);--mix:([\d.]+)/g)) assert.ok(+m[1] <= +m[2] + 1e-9 && +m[2] <= 1, m[0]);
   // A role shown whole lists every bottle and offers the way back.
   const open = rolesHTML(plain, { open: new Set(['backup']) });
-  assert.equal(rows(open), 3 + 3 + 20 + 1);
+  assert.equal(rows(open), 3 + 4 + 21 + 1);
   assert.match(open, /data-value="backup"[^>]*aria-expanded="true">[^]*?Show fewer/);
   assert.ok(!/°|\d\s*F\b|undefined|NaN/.test(open), 'no temperature, nothing unfilled');
   // Bottles that cover nothing close the card; with no roles there is no card.

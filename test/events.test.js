@@ -77,6 +77,20 @@ test('plans as text read a date, an optional slot and an occasion, as the CLI\'s
   assert.deepEqual([late.slot, late.occasion.id], ['night', 'formal'], 'the slot after the occasion too');
   assert.deepEqual([parse('2026-10-15 date night')[0].slot, parse('2026-10-15 office day')[0].occasion.id], ['night', 'office']);
   assert.throws(() => parse('2026-10-17 night formal; 2026-10-17 date'), /two events on the night of 2026-10-17/);
+  // The specific occasions, by the words a calendar gives them: several words are one name, with a slot either side.
+  const said = text => { const [e] = parse(`2026-12-18 ${text}`); return [e.slot, e.occasion.id]; };
+  assert.deepEqual(said('wedding'), ['day', 'wedding']);
+  assert.deepEqual(said('night wedding'), ['night', 'wedding'], 'an evening one');
+  assert.deepEqual(said('holiday party'), ['night', 'festive']);
+  assert.deepEqual(said('day holiday party'), ['day', 'festive']);
+  assert.deepEqual(said('job interview'), ['day', 'interview']);
+  assert.deepEqual(said('road trip'), ['day', 'flight']);
+  assert.deepEqual(said('flight night'), ['night', 'flight'], 'a red-eye');
+  assert.deepEqual(said('gym'), ['day', 'gym']);
+  assert.deepEqual(said('Beach'), ['day', 'beach']);
+  assert.deepEqual(said('bedtime'), ['night', 'bedtime']);
+  assert.deepEqual(said('night in'), ['night', 'cozy'], 'a night in is the occasion, not a slot and a word');
+  assert.throws(() => parse('2026-10-20 night gala'), /the occasion one of: casual, office, date, nightout, formal, outdoors, cozy, gym, beach, wedding, bedtime, festive, interview, flight$/);
   assert.equal(parse('2026-10-17 night formal; 2026-10-17 office').length, 2, 'a day and a night');
   // Written back in its plainest words, it reads the same, occasion objects or stored ids.
   const text = planText([formal, date, { dateISO: '2026-10-23', slot: 'day', occasion: 'office' }]);

@@ -3,7 +3,7 @@
 // Often against USES' default share; Daily picks always count. Saved on the
 // device; the journal's occasion counts can refine it once wears record one.
 import { USES, useLabel } from './gaps.js';
-import { occasionById } from './occasions.js';
+import { occasionById, findOccasion } from './occasions.js';
 
 const KEY = 'scentcast.uses';
 // A setting's multiple of the use's default share, before renormalizing.
@@ -55,7 +55,9 @@ const useNamed = name => USES.find(u => [u.id, useLabel(u), ...(u.occasion ? occ
 
 /**
  * "office=often,formal=never" (the CLI's --uses) -> settings; unknown names
- * or levels throw, and so does Daily, which always counts.
+ * or levels throw, and so do Daily, which always counts, and a specific
+ * occasion (the gym, a wedding), which is ranked when asked for but isn't a
+ * use the gap finder weighs.
  */
 export function parseUses(text) {
   const out = {};
@@ -63,7 +65,12 @@ export function parseUses(text) {
   for (const part of text.split(',').map(s => s.trim()).filter(Boolean)) {
     const [name = '', level] = part.split('=').map(s => s.trim().toLowerCase());
     const use = useNamed(name);
-    if (!use) throw new Error(`Unknown use "${name}". Pick from: ${occasions}`);
+    if (!use) {
+      const asked = findOccasion(name);
+      throw new Error(asked
+        ? `${asked.label} isn't a use the gap finder weighs: it's ranked when you ask for it (--occasion ${asked.id}). Pick from: ${occasions}`
+        : `Unknown use "${name}". Pick from: ${occasions}`);
+    }
     if (use.id === 'daily') throw new Error(`Daily picks always count; set the occasions (${occasions})`);
     if (!Object.hasOwn(LEVELS, level)) throw new Error(`"${part}": the level is never, sometimes or often`);
     out[use.id] = level;

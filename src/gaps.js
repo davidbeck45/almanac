@@ -614,7 +614,10 @@ function cellGains(row, rowAt, cells, ref, s1, s2, focus = null) {
 // One point better than a bottle you love doesn't fill anything, and neither
 // does a strong pick that is kin of the one it backs up (KIN_SIM alike, or
 // voters link them): a Cream Velvet clone adds no depth to Cream Velvet. A
-// bottle that fades fast fills nothing where the occasion wants it to last.
+// bottle that fades fast fills nothing where the occasion wants it to last,
+// or wants it quiet: quiet isn't gone, and the two travel together (the
+// levels correlate at 0.89 across bottles), so a wish for less projection
+// alone lifted a body mist to "your best for Casual on cool days".
 export const FILL_MARGIN = 0.02;
 export const KIN_SIM = 0.75;
 
@@ -639,7 +642,8 @@ function fillsOf(gains, row, rowAt, ctx, state, record) {
     const lifts = to - state.s1[j] >= FILL_MARGIN;
     const deepens = !lifts && thinAt(ctx.ref[j], state.strong[j], state.s2[j]) && to >= ctx.ref[j][STRONG_PCT] && !kin(record, beats, ctx);
     const would = c.cell.weight >= MIN_WEIGHT && (lifts || deepens);
-    const fades = would && weak && c.cell.occasion?.performance?.longevity > 0;
+    const wish = c.cell.occasion?.performance;
+    const fades = would && weak && (wish?.longevity > 0 || wish?.sillage < 0);
     const matters = would && !fades;
     return {
       cell: c.cell, from: state.s1[j], second: state.s2[j], to, first: to > state.s1[j], pct: percentileIn(ctx.ref[j], to),

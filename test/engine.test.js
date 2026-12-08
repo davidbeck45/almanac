@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rank, groupTiers, targetSeasonWeights, calendarSeason, rotationPenalty, restReason, savedReason, eventPhrase, planWindows, comfortRange, dewPointF, targetHeaviness, steadyShares, votedOccasionFit, scoreOf, occasionRaw, occasionPart, occasionWeights, seasonFit, timeFit, SEASONS, votedShares, performanceLevel, PLAN_MARGIN, OTHER_SLOT } from '../src/engine.js';
+import { rank, groupTiers, targetSeasonWeights, calendarSeason, rotationPenalty, restReason, savedReason, eventPhrase, planWindows, comfortRange, dewPointF, targetHeaviness, steadyShares, votedOccasionFit, scoreOf, occasionRaw, occasionPart, occasionWeights, seasonFit, timeFit, SEASONS, votedShares, performanceLevel, fadesEarly, PLAN_MARGIN, OTHER_SLOT } from '../src/engine.js';
 import { occasionById } from '../src/occasions.js';
 import { heaviness } from '../src/accords.js';
 import { predictedShares } from '../src/custom.js';
@@ -292,9 +292,23 @@ test('office wants moderate projection that lasts the day, not a whisper that fa
   // Lasting the working day is enough: past it a beast earns nothing more, where Formal still counts it.
   assert.equal(at(7.04, 8.8), at(7.04, 9.6));
   assert.ok(at(7.04, 9.6, occasionById('formal')) > at(7.04, 8.8, occasionById('formal')));
-  // The reason still says what it does.
-  const reasons = rank([{ ...base, parfumo: { sillage: 6.2, longevity: 6.6, votes: 1000 } }], mildFallNight, 'day', { occasion: office })[0].reasons.map(r => r.text);
+  // The reason still says what it does, of a bottle a page would say it of: one voters put under 6.2 of 10
+  // for longevity fades early, one a 0.7 of a level under the middle stays close to the skin.
+  const said = (sillage, longevity) => rank([{ ...base, parfumo: { sillage, longevity, votes: 1000 }, performance: undefined }], mildFallNight, 'day', { occasion: office })[0].reasons.map(r => r.text);
+  const reasons = said(6.2, 6.0);
   assert.ok(reasons.includes('Stays close to the skin') && reasons.includes('Fades early'), reasons.join(' | '));
+  // One that only sits under the wardrobe's middle isn't: from 6.6 for longevity Fragrantica members praise a
+  // bottle's longevity about as often as they fault it, and at 6.9 for sillage they call one bottle in five
+  // weak and one in seven loud. It keeps what that does to its fit (above), without the word.
+  assert.ok(fadesEarly({ ...base, parfumo: { longevity: 6.0, sillage: 7, votes: 1000 }, performance: undefined }));
+  for (const longevity of [6.6, 7.2]) {
+    assert.ok(!fadesEarly({ ...base, parfumo: { longevity, sillage: 7, votes: 1000 }, performance: undefined }), `${longevity}`);
+    assert.ok(!said(6.2, longevity).includes('Fades early'), said(6.2, longevity).join(' | '));
+  }
+  assert.ok(!said(6.9, 7.8).includes('Stays close to the skin'), said(6.9, 7.8).join(' | '));
+  assert.ok(at(6.9, 7.8) > at(8.6, 7.8), 'still better for the office than a loud one');
+  // Too few votes to say: 29 can't call a bottle a fader.
+  assert.ok(!fadesEarly({ ...base, parfumo: { longevity: 5, sillage: 7, votes: 29 }, performance: undefined }));
   // In David's wardrobe, nothing a fifth of a level louder than the middle (Sauvage and up) makes the office's
   // top 3, day or night, nor Jake, which fades by lunch.
   const loud = new Set(fragrances.filter(f => performanceLevel(f, 'sillage') >= 0.2).map(f => f.name));
@@ -309,6 +323,59 @@ test('office wants moderate projection that lasts the day, not a whisper that fa
       }
     }
   }
+});
+
+test('an interview and a flight keep to quiet bottles, whatever the weather', () => {
+  // Their wish for less is the office's, the most there is: in David's
+  // wardrobe nothing a fifth of a level louder than the middle (Sauvage and
+  // up) makes either's top 3, day or night, and the gym's pick is never one.
+  const loud = new Set(fragrances.filter(f => performanceLevel(f, 'sillage') >= 0.2).map(f => f.name));
+  for (const month of ['01', '04', '07', '10']) {
+    for (const feelsF of [25, 45, 65, 85, 95]) {
+      for (const slot of ['day', 'night']) {
+        const dateISO = `2026-${month}-15`;
+        const c = { feelsF, humidity: 60, dewF: Math.min(feelsF - 8, 72), category: 'clear', date: new Date(`${dateISO}T12:00:00`), dateISO, lat: 40 };
+        for (const id of ['interview', 'flight']) {
+          const top = rank(fragrances, c, slot, { occasion: occasionById(id) }).slice(0, 3).map(r => r.fragrance.name);
+          assert.ok(!top.some(n => loud.has(n)), `${id} ${dateISO} ${slot} ${feelsF}: ${top.join(', ')}`);
+        }
+        const gym = rank(fragrances, c, slot, { occasion: occasionById('gym') })[0].fragrance.name;
+        assert.ok(!loud.has(gym), `gym ${dateISO} ${slot} ${feelsF}: ${gym}`);
+      }
+    }
+  }
+});
+
+test('the gym and a flight are worn in their own air: the season outside counts for less', () => {
+  const W = id => occasionWeights(occasionById(id));
+  const sum = w => w.occasion + w.season + w.time + w.weather + w.quality;
+  for (const id of ['gym', 'flight']) {
+    assert.ok(Math.abs(sum(W(id)) - 1) < 1e-9, `${id}: ${sum(W(id))}`);
+    // The season and the weather at two fifths of the office's, the fit taking what they give up.
+    assert.ok(Math.abs(W(id).season - 0.4 * W('office').season) < 1e-9 && Math.abs(W(id).weather - 0.4 * W('office').weather) < 1e-9, id);
+    assert.ok(W(id).occasion > 0.6 && W(id).cold === 0, id);
+  }
+  // Home follows the season: a night in and bedtime weigh as the others do.
+  for (const id of ['cozy', 'bedtime', 'interview']) assert.deepEqual([W(id).occasion, W(id).season, W(id).weather], [W('office').occasion, W('office').season, W('office').weather], id);
+  // A freezing night and a sweltering day both put fresh bottles on top for the gym,
+  // none of them with the cold or the season held against it.
+  const fresh = new Set(['Cedrus Blanc', 'Jake', 'Essence de Blanc', 'Jean Lowe Summer Vibes', 'Shiyaaka Sky']);
+  for (const [feelsF, month, slot] of [[15, '01', 'night'], [25, '01', 'day'], [45, '11', 'night'], [95, '07', 'day']]) {
+    const dateISO = `2026-${month}-15`;
+    const c = { feelsF, humidity: 60, dewF: Math.min(feelsF - 8, 72), category: 'clear', date: new Date(`${dateISO}T12:00:00`), dateISO, lat: 40 };
+    const gym = rank(fragrances, c, slot, { occasion: occasionById('gym') });
+    assert.ok(gym.slice(0, 3).every(r => fresh.has(r.fragrance.name)), `gym ${feelsF} ${slot}: ${names(gym.slice(0, 3)).join(', ')}`);
+    for (const id of ['gym', 'flight']) {
+      const said = rank(fragrances, c, slot, { occasion: occasionById(id) }).flatMap(r => r.reasons.map(x => x.text));
+      assert.ok(!said.some(t => /in the cold|for the cold|, not (winter|fall|a (day|night) this)|than (winter|fall)/.test(t)), `${id} ${feelsF}: ${said.filter(t => /cold|not /.test(t)).join(' | ')}`);
+    }
+    // Asked as the outdoors, the same freezing day still wants a bottle that carries.
+    if (feelsF <= 25) assert.ok(!fresh.has(rank(fragrances, c, slot, { occasion: occasionById('outdoors') })[0].fragrance.name));
+  }
+  // A flight in January leads with a quiet clean bottle, not a sweet one.
+  const jan = { feelsF: 25, humidity: 60, dewF: 17, category: 'clear', date: new Date('2026-01-15T12:00:00'), dateISO: '2026-01-15', lat: 40 };
+  const flight = rank(fragrances, jan, 'day', { occasion: occasionById('flight') }).slice(0, 3);
+  assert.ok(flight.every(r => occasionPart(occasionRaw(r.fragrance, occasionById('flight'), 'day'), occasionById('flight')) >= 0.9), names(flight).join(', '));
 });
 
 test('longevity and sillage read both crowds, each by its votes', () => {

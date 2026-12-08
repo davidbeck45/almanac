@@ -153,14 +153,14 @@ test('the headline reads plainly, and the thin spots name what fills them', () =
   const room = { ...report, gaps: report.gaps.map(g => ({ ...g, status: 'room' })) };
   assert.equal(insights.headline(room).tail, 'Here’s where it could go further.');
   assert.deepEqual(insights.sectionTitles(room), { thin: 'Where it could go further', fill: 'Bottles that would take it further' });
-  // Five spots show whole; his six fold to the biggest four.
+  // Five spots show whole; his seven (Casual on mild nights with them, since it leans quiet) fold to the biggest four.
   const five = insights.thinHTML({ ...report, gaps: report.gaps.slice(0, 5) });
   assert.equal((five.match(/class="thin-row"/g) ?? []).length, 5, 'five spots show whole');
   assert.ok(!five.includes('ins-thin-all'));
   const html = insights.thinHTML(report);
-  assert.equal(report.gaps.length, 6, report.gaps.map(g => g.title).join('; '));
-  assert.match(html, /6 situations could use a better bottle\. The biggest four:/);
-  assert.match(html, /Show 2 more/);
+  assert.equal(report.gaps.length, 7, report.gaps.map(g => g.title).join('; '));
+  assert.match(html, /7 situations could use a better bottle\. The biggest four:/);
+  assert.match(html, /Show 3 more/);
   // The target is the top bottles' mean, which a suggestion can beat: never worded as a ceiling.
   assert.match(html, /Top bottles here average \d+%\./);
   assert.doesNotMatch(html, /best out there reach/);

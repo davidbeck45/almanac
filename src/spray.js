@@ -13,7 +13,7 @@
 //   (more, and on fabric, which holds it, where the coat stays on),
 // - the occasion: the office quiet, a date close, a night out louder.
 // Text never names a temperature.
-import { performanceLevel, performanceRating, isSticky } from './engine.js';
+import { performanceLevel, performanceRating, isSticky, fadesEarly, STAYS_CLOSE } from './engine.js';
 import { heaviness } from './accords.js';
 import { occasionById } from './occasions.js';
 import { wearsClose } from './scent-styles.js';
@@ -35,8 +35,17 @@ const COLD = [50, 20], COLD_STEP = 1;
 const heatLoad = h => clamp(0.8 + 1.5 * h, 0.2, 1.8);
 const RICH = 0.25;
 const FRESH = -0.1;
-// Levels past which a bottle reads as loud or quiet, lasting or fleeting,
-// and as a little louder or quieter than most.
+// Levels past which a bottle reads as loud or lasting, and as a little
+// louder than most. The quiet words start lower, where Fragrantica members'
+// own words put them (see fadesEarly in src/engine.js): the level's middle
+// is the wardrobe's, which out-projects and outlasts most bottles. "Stays
+// close to the skin" is the engine's STAYS_CLOSE, as on a bottle's page;
+// "projects less than most" starts at LEVEL_REASON, which 62% of bottles
+// out-project and where members call a bottle weak about as often as loud
+// (from MILD_REASON, where it started, a bottle sat at the dataset's
+// median, and members called it loud nearly twice as often as weak); and
+// "fades early" is fadesEarly's, never a level's. A bottle short of those
+// words still counts for the sprays its level asks, without one.
 const LEVEL_REASON = 0.35;
 const MILD_REASON = 0.15;
 // A reason pushing against the count is worth a "though" from this many sprays.
@@ -82,14 +91,25 @@ export const isOil = record => OIL.test(String(record?.name ?? ''));
 // spray for where you'll be, and a heated room takes the chill off. The heat
 // and sticky steps stay whole: the walk there, the sun and a crowd keep a
 // summer evening warm.
+// `spots` names where it goes when the occasion decides it (SPOTS): low and
+// under a shirt for the ones that want it barely there.
 const OCCASIONS = {
-  office: { shift: -1, max: 2, why: 'The office wants it quiet' },
-  date: { shift: -0.5, max: 4, why: 'A date wants it close' },
+  office: { shift: -1, max: 2, why: 'The office wants it quiet', spots: 'office' },
+  interview: { shift: -1.5, max: 2, why: 'An interview wants it barely there', spots: 'office' },
+  flight: { shift: -2, max: 1, why: 'Close seats for hours: one is plenty', spots: 'office' },
+  gym: { shift: -1.5, max: 2, why: 'A workout warms it up', spots: 'office' },
+  bedtime: { shift: -1.5, max: 2, why: 'Bed wants it soft', spots: 'bedtime' },
+  date: { shift: -0.5, max: 4, why: 'A date wants it close', spots: 'date' },
   cozy: { shift: -0.5, max: 3, why: 'At home a little goes far' },
   formal: { shift: -0.25, why: 'Formal wear calls for restraint' },
+  wedding: { shift: -0.25, max: 4, why: 'A wedding seats you close' },
+  festive: { shift: -0.25, max: 4, why: 'A full room wants restraint' },
   nightout: { shift: 1, why: 'A night out can take more' },
   outdoors: { shift: 0.5, why: 'Open air thins it out' },
+  beach: { shift: 0.5, why: 'Sea air thins it out' },
 };
+// An occasion that caps it this low wants it quiet: a perfume oil gets one dab.
+const QUIET_MAX = 2;
 // Out this little of the time, the coat comes off (or goes to the
 // cloakroom), so nothing goes on a collar or scarf.
 const COAT_OFF = 0.5;
@@ -99,9 +119,11 @@ const SPOTS = {
   office: ['chest', 'stomach'],
   heat: ['chest', 'stomach'],
   date: ['neck', 'chest', 'wrists'],
+  bedtime: ['chest', 'wrists'],
   cold: ['neck', 'chest', 'collar or scarf', 'wrists'],
   nightout: ['neck', 'chest', 'back of the neck', 'wrists'],
   outdoors: ['neck', 'chest', 'clothes'],
+  beach: ['neck', 'chest', 'clothes'],
   any: ['neck', 'chest', 'wrists'],
 };
 const SPOT_TEXT = { 'collar or scarf': 'your collar or scarf', clothes: 'your clothes' };
@@ -116,7 +138,7 @@ const spotText = spot => SPOT_TEXT[spot] ?? `the ${spot}`;
  */
 export function sprayGuide(record, conditions, occasion = null, skin = null) {
   if (isOil(record)) {
-    const quiet = (typeof occasion === 'string' ? occasion : occasion?.id) === 'office';
+    const quiet = (OCCASIONS[typeof occasion === 'string' ? occasion : occasion?.id]?.max ?? SPRAYS[1]) <= QUIET_MAX;
     return {
       sprays: quiet ? [1, 1] : [1, 2],
       unit: 'dab',
@@ -137,16 +159,18 @@ export function sprayGuide(record, conditions, occasion = null, skin = null) {
   if (mine.sillage > 0) add(-SILLAGE_STEP * sillage, 'Projects more on you', 'it projects more on you');
   else if (mine.sillage < 0) add(-SILLAGE_STEP * sillage, 'Sits closer on you', 'it sits closer on you');
   else if (sillage >= LEVEL_REASON) add(-SILLAGE_STEP * sillage, 'Projects a lot', 'it projects a lot');
-  else if (sillage <= -LEVEL_REASON) add(-SILLAGE_STEP * sillage, 'Stays close to the skin', 'it stays close to the skin');
+  else if (sillage <= -STAYS_CLOSE) add(-SILLAGE_STEP * sillage, 'Stays close to the skin', 'it stays close to the skin');
   else if (sillage >= MILD_REASON) add(-SILLAGE_STEP * sillage, 'Projects more than most', 'it projects more than most');
-  else if (sillage <= -MILD_REASON) add(-SILLAGE_STEP * sillage, 'Projects less than most', 'it projects less than most');
+  else if (sillage <= -LEVEL_REASON) add(-SILLAGE_STEP * sillage, 'Projects less than most', 'it projects less than most');
   else add(-SILLAGE_STEP * sillage, null);
 
   const longevity = performanceLevel(frag, 'longevity');
   const lastsStep = longevity < 0 ? LONGEVITY_STEP.fades : LONGEVITY_STEP.lasts;
+  const fades = !mine.longevity && fadesEarly(frag);
   if (mine.longevity < 0) add(-lastsStep * longevity, 'Fades faster on you', 'it fades faster on you');
   else if (mine.longevity > 0) add(-lastsStep * longevity, 'Lasts longer on you', 'it lasts longer on you');
-  else if (longevity <= -LEVEL_REASON) add(-lastsStep * longevity, 'Fades early', 'it fades early');
+  else if (fades) add(-lastsStep * longevity, 'Fades early', 'it fades early');
+  else if (longevity <= -LEVEL_REASON) add(-lastsStep * longevity, null);
   else if (longevity >= LEVEL_REASON) add(-lastsStep * longevity, 'Lasts for hours', 'it lasts for hours');
 
   const strength = strengthOf(frag);
@@ -178,11 +202,12 @@ export function sprayGuide(record, conditions, occasion = null, skin = null) {
   hi = Math.min(hi, occ.max ?? SPRAYS[1]);
   lo = Math.min(lo, hi);
 
-  // The office and heat keep it low and under a shirt (not a quiet, fresh
-  // bottle, which heat won't make loud); a date by the neck.
-  const spots = key === 'office' ? SPOTS.office
+  // The office (and the occasions as quiet: an interview, a flight, the gym)
+  // and heat keep it low and under a shirt (not a quiet, fresh bottle, which
+  // heat won't make loud); a date by the neck, bed on the chest.
+  const spots = occ.spots === 'office' || occ.spots === 'bedtime' ? SPOTS[occ.spots]
     : (heat >= 0.5 || sticky) && !(h <= FRESH && sillage < MILD_REASON) ? SPOTS.heat
-    : key === 'date' ? SPOTS.date
+    : occ.spots === 'date' ? SPOTS.date
     : cold >= 0.5 && outside > COAT_OFF ? SPOTS.cold
     : SPOTS[key] ?? SPOTS.any;
   const where = spots.slice(0, Math.max(1, Math.min(hi, spots.length)));
@@ -216,7 +241,7 @@ export function sprayGuide(record, conditions, occasion = null, skin = null) {
   const said = text.join(' ');
   let note = null;
   if (hi <= 2 && sillage >= LEVEL_REASON) note = 'You’ll stop smelling it long before others do; don’t add more.';
-  else if (mine.longevity < 0 || (!mine.longevity && longevity <= -LEVEL_REASON)) {
+  else if (mine.longevity < 0 || fades) {
     note = /fades/.test(said) ? 'Take it along to top up.' : `It fades early${mine.longevity < 0 ? ' on you' : ''}, so take it along to top up.`;
   } else if (heat >= 0.5 && h <= FRESH) note = 'Fresh notes burn off fast in heat; take it along to top up.';
   else if (wearsClose(record) && !(mine.sillage > 0)) note = 'It wears close, so this many won’t crowd anyone.';

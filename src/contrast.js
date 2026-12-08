@@ -27,8 +27,11 @@ const SILLAGE_STEP = 0.3;
 // follows the daily picks, two wears a day or one). Formal 4–14%, Office
 // 8–22%, Cozy 12–20%; Casual 13–40%, Outdoors 12–48%, Night Out 23–62%,
 // Date Night 27–70%, where a line on most windows stopped telling him
-// anything.
-export const TIE_OCCASIONS = new Set(['formal', 'office', 'cozy']);
+// anything. Of the specific ones (December 2026, 32 bottles): Bedtime 5–7%,
+// Beach 4–19% and Festive 17–28% are news; a wedding (13–42%), a flight
+// (17–37%), the gym (35–86%) and an interview (35–82%: their quiet, clean
+// bottles sit within a point of each other most days) aren't.
+export const TIE_OCCASIONS = new Set(['formal', 'office', 'cozy', 'beach', 'bedtime', 'festive']);
 export const tiesNews = occasion => !occasion || TIE_OCCASIONS.has(occasion.id);
 // What a pick's card shows of it: its first accords as chips (chips in
 // src/ui/components.js), and the accords each style names: those it counts

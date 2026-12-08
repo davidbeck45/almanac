@@ -28,7 +28,7 @@ test('--gaps and --check answer in the terminal', async () => {
   ]);
   assert.equal(gaps.status, 0, gaps.stderr);
   const out = JSON.parse(gaps.stdout);
-  assert.ok(out.picks.length >= 2 && out.picks.length <= 3);
+  assert.equal(out.picks.length, 3, '--top 3 of his four');
   assert.ok(out.gaps.length && out.strengths.length && !('record' in out.picks[0]));
   assert.equal(text.status, 0, text.stderr);
   assert.match(text.stdout, /How you wear: Daily \d+%.*Office 0%/);
@@ -38,7 +38,7 @@ test('--gaps and --check answer in the terminal', async () => {
 
   assert.equal(check.status, 0, check.stderr);
   assert.equal(JSON.parse(check.stdout).verdict, 'Redundant');
-  assert.match(byNumber.stdout, /^Shalimar Millésime Tonka by Guerlain \(2022\).*\nCovered\n  It would barely beat your Cream Velvet for Cozy on mild nights, and nowhere by more\.\n/);
+  assert.match(byNumber.stdout, /^Shalimar Millésime Tonka by Guerlain \(2022\).*\nCovered\n  Your Guidance 46 outdoes it even for Date Night on mild nights, where it comes closest\.\n/);
   assert.match(byNumber.stdout, /CC BY-NC-SA 4\.0/);
   assert.equal(byNumber.stderr, '', 'a number no bottle is named is an id, said nothing about');
   // A verdict comes with what the bottle smells like, and so does every bottle suggested.
@@ -52,7 +52,7 @@ test('--gaps and --check answer in the terminal', async () => {
   assert.equal(JSON.parse(vanilla.stdout).verdict, 'Covered');
   assert.match(unknownStyle.stderr, /--style: name styles from/);
 
-  assert.match(gym.stderr, /--uses: Unknown use "gym"/);
+  assert.match(gym.stderr, /--uses: Gym isn't a use the gap finder weighs: it's ranked when you ask for it \(--occasion gym\)/);
   assert.match(daily.stderr, /--uses: Daily picks always count/);
   assert.match(both.stderr, /not both/);
   assert.match(nothing.stderr, /No bottle matches "xqzw"/);
@@ -84,13 +84,18 @@ test('--check reads a number a bottle is named as its name, and id: as an id', a
 
 test('--check gives each fill the percentages --gaps and the app give it', async () => {
   // Zenith's warm date nights over Supremacy, at 0.7646 before the plain data rounds it: 77% everywhere, not 76% in --check.
-  const [check, gaps, json] = await Promise.all([cli('--check', 'Zenith'), cli('--gaps'), cli('--check', 'Zenith', '--json')]);
+  const [check, gaps, json, first] = await Promise.all([cli('--check', 'Zenith'), cli('--gaps'), cli('--check', 'Zenith', '--json'), cli('--check', 'Kayaan Classic')]);
   const fills = text => text.split('\n').map(l => l.trim()).filter(l => /^[A-Z][\w ]+ on \w+ (days|nights): \d+%/.test(l));
-  const zenith = gaps.stdout.split(/\n {2}\d\. /).find(p => p.startsWith('Zenith by Riiffs'));
+  const pick = start => gaps.stdout.split(/\n {2}\d\. /).find(p => p.startsWith(start));
+  const zenith = pick('Zenith by Riiffs');
   assert.ok(zenith, gaps.stdout);
   const [theirs, ours] = [fills(zenith), fills(check.stdout)];
-  assert.ok(theirs.length >= 2, zenith);
+  assert.deepEqual(theirs, ['Date Night on warm nights: 83%, over your Supremacy Collector\'s Edition Pour Homme at 77%'], zenith);
   for (const line of theirs) assert.ok(ours.includes(line), `${line} | --check: ${ours.join(' | ')}`);
+  // A pick that fills two spots says both the same way: the first pick is checked against the wardrobe as it is.
+  const kayaan = fills(pick('Kayaan Classic by Al Wataniah'));
+  assert.ok(kayaan.length >= 2, kayaan.join(' | '));
+  for (const line of kayaan) assert.ok(fills(first.stdout).includes(line), `${line} | --check: ${fills(first.stdout).join(' | ')}`);
   const pct = x => `${Math.round(x * 100)}%`;
   for (const f of JSON.parse(json.stdout).fills) assert.ok(ours.some(l => l.startsWith(`${f.title}: ${pct(f.to)}`) && (!f.beats || l.endsWith(`at ${pct(f.from)}`))), f.title);
 });

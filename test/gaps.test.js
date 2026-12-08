@@ -256,12 +256,12 @@ test('the buy-advice skill’s sample reply and CLAUDE.md’s strengths quote th
   // Rose's 80%" one of their fills, and the first gap leading.
   const skill = readFileSync(new URL('../.claude/skills/buy-advice/SKILL.md', import.meta.url), 'utf8');
   const sample = skill.slice(skill.indexOf('The shape, from a `--gaps` run'));
-  assert.deepEqual([...sample.matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1]), report.picks.slice(0, 3).map(p => p.name));
+  assert.deepEqual([...sample.matchAll(/\*\*(.+?)\*\*/g)].map(m => m[1]), report.picks.map(p => p.name));
   const straight = text => text.replace(/’/g, "'");
   const fills = report.picks.flatMap(p => p.fills).filter(f => f.first)
     .map(f => straight(`${pct(f.to)}% against ${f.beats.name}${f.beats.name.endsWith('s') ? "'" : "'s"} ${pct(f.from)}%`));
   const quoted = [...sample.matchAll(/\d+% against [^%]+? \d+%/g)].map(m => straight(m[0]));
-  assert.ok(quoted.length >= 3);
+  assert.ok(quoted.length >= report.picks.length);
   for (const q of quoted) assert.ok(fills.includes(q), `${q} isn't in the run: ${fills.join('; ')}`);
   assert.match(sample.split('\n').find(l => l.startsWith('> Nothing')).toLowerCase(), new RegExp(report.gaps[0].title.toLowerCase()));
   // CLAUDE.md: the strengths in order, each with the strong bottles it says.
@@ -308,8 +308,14 @@ test('gap fillers keep near the wardrobe’s own leans', () => {
   // David's picks hold.
   // Kayaan Classic, an iris that lasts and keeps close, fills Office on cold days as well as Formal on cool
   // nights, so Encre Noire (Good on its own, below) isn't needed after it. It leads since Guidance 46 took
-  // the mild date nights Zenith filled: Zenith's Cozy and warm date nights come second.
-  assert.deepEqual(report.picks.map(p => p.name), ['Kayaan Classic', 'Zenith', 'Infinity For Men']);
+  // the mild date nights Zenith filled: Zenith's warm date nights come second. Since a night in and a
+  // casual day lean quiet (December 2026), Zenith projects too much to lift his nights in, which a fourth
+  // pick fills, Sand + Fog's Vanilla Musk, a vanilla musk that keeps close; and Casual on mild nights is
+  // short too (Sauvage his best there), which Infinity For Men fills with his hot nights.
+  assert.deepEqual(report.picks.map(p => p.name), ['Kayaan Classic', 'Zenith', 'Infinity For Men', 'Vanilla Musk']);
+  assert.deepEqual(report.picks[1].fills.filter(f => f.real).map(f => f.title), ['Date Night on warm nights']);
+  assert.deepEqual(report.picks[3].fills.filter(f => f.real).map(f => f.title), ['Cozy on mild nights']);
+  assert.ok(report.picks[2].fills.some(f => f.real && f.title === 'Casual on mild nights'));
 });
 
 test('without its fresh bottles, the wardrobe’s top gaps are warm and hot days', () => {
@@ -477,16 +483,17 @@ test('the buy check calls twins redundant, gap fillers good and divisive bottles
   assert.equal(gentleman.verdict, 'Strong fit');
   assert.equal(gentleman.reasons[0], 'It would be your best for Office on cold and cool days and Formal on cool nights.');
   // Riiffs Zenith was one until Guidance 46 took his mild date nights off the list: it still betters them,
-  // but only its Cozy and warm date nights cut a listed gap, so it's Good.
+  // but only its warm date nights cut a listed gap, so it's Good.
   const zenith = verdict('124649');
   assert.equal(zenith.verdict, 'Good');
   assert.match(zenith.reasons[0], /^It would be your best for Date Night on /);
   assert.ok(zenith.fills.every(f => f.matters) && zenith.fills.some(f => f.real) && zenith.fills.some(f => !f.real));
   // Shalimar Millésime Tonka's flat votes read as none: a gourmand for mild nights, not warm ones. His
-  // night-voted gourmands and Guidance 46 cover his date nights, so it comes closest for a night in.
+  // night-voted gourmands and Guidance 46 cover his date nights, where it comes closest (for a night in,
+  // where it barely beat Cream Velvet until nights in leaned quiet, it projects too much).
   const tonka = verdict('76063');
   assert.equal(tonka.verdict, 'Covered');
-  assert.match(tonka.reasons[0], /^It would barely beat your Cream Velvet for Cozy on mild nights, and nowhere by more\.$/);
+  assert.equal(tonka.reasons[0], 'Your Guidance 46 outdoes it even for Date Night on mild nights, where it comes closest.');
   for (const c of [ctx, gapContext({ owned: [], records, byId })]) {
     const fills = buyCheck(byId.get('76063'), c).fills.filter(f => f.matters).map(f => f.cell.id);
     assert.ok(!fills.includes('date:night:warm') || fills.indexOf('date:night:warm') > fills.indexOf('date:night:cool'), fills.join());
@@ -650,7 +657,10 @@ test('use shares: Never drops a use, Often counts 2.5 times, Daily stays on, the
   assert.ok(Math.abs(Object.values(learned).reduce((a, b) => a + b, 0) - 1) < 1e-9);
   assert.deepEqual(parseUses('office=Often, Date Night=never'), { office: 'often', date: 'never' });
   assert.deepEqual(parseUses('everyday=often'), { casual: 'often' }, 'the casual occasion’s old name');
-  assert.throws(() => parseUses('gym=often'), /Unknown use "gym"/);
+  assert.throws(() => parseUses('yoga=often'), /Unknown use "yoga"\. Pick from: casual, office, date, nightout, formal, outdoors, cozy$/);
+  // A specific occasion is ranked when asked for; the gap finder weighs the broad uses only.
+  assert.throws(() => parseUses('gym=often'), /^Error: Gym isn't a use the gap finder weighs: it's ranked when you ask for it \(--occasion gym\)\. Pick from: casual,/);
+  assert.throws(() => parseUses('job interview=often'), /Interview isn't a use the gap finder weighs.*--occasion interview/);
   assert.throws(() => parseUses('office=lots'), /never, sometimes or often/);
   assert.throws(() => parseUses('office=constructor'), /never, sometimes or often/);
   assert.throws(() => parseUses('daily=never'), /Daily picks always count/);

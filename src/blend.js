@@ -19,7 +19,7 @@
 // on them, and for an occasion, the pairs whose blend suits it. Text never
 // names a temperature.
 import { accordNoun, heaviness } from './accords.js';
-import { steadyShares, performanceLevel, performanceRating, ratingAtLevel, occasionRaw, occasionPart, SEASONS } from './engine.js';
+import { steadyShares, performanceLevel, performanceRating, ratingAtLevel, occasionRaw, occasionPart, SEASONS, STAYS_CLOSE } from './engine.js';
 import { OCCASIONS, occasionById } from './occasions.js';
 import { profileOf, noteFamily, layerPicks, sayNote, sameMaterial } from './layering.js';
 import { sprayGuide } from './spray.js';
@@ -140,7 +140,7 @@ export function blendRecord(a, b, share = 0.5) {
 // occasion, 1 at its 98th), a blend is made for an occasion from MADE_FOR and
 // fine for one from SUITS; under WRONG_FOR it's worth a warning.
 const MADE_FOR = 0.75;
-const SUITS = 0.6;
+export const SUITS = 0.6;
 const NOT_FOR = 0.4;
 const WRONG_FOR = 0.2;
 // An occasion named beside a better one sits within this of it.
@@ -149,7 +149,20 @@ const BESIDE = 0.12;
 // flat they have to be for "any season".
 const SEASON_OWN = 0.3;
 const SEASON_FLAT = 0.1;
-const NIGHT_LEAN = [0.42, 0.58];
+// The night shares it's a day or a night one from. The band between them sits
+// under an even split, as bottles do (their median night share is 0.39:
+// voters tick day more readily). It was 0.42–0.58 until it was set beside
+// Fragrantica members' summaries (12,767 bottles: the band chosen on half
+// and held to the other, the figures here over them all). A bottle voted
+// 0.38–0.42 night they called a daytime scent on 3% of bottles and an evening
+// one on 5% (5% and 11% of bottles in general), one voted 0.54–0.58 an
+// evening scent on 21% and a daytime one on 1%. Where both speak they agree
+// with "by day" or "at night" on 91% of bottles (88% before), and of the
+// bottles they call one or the other the words say so of 73% (66%). A step
+// further at the day end held on one half only, and at the night end
+// 0.50–0.54 is where they most often say "day or night". src/find.js reads
+// the same band.
+const NIGHT_LEAN = [0.38, 0.54];
 // How far apart two bottles' seasons (half their summed differences) or
 // night shares sit before their blend is torn between them, as src/layering.js
 // reads a pair (SEASON_APART, TIME_APART).
@@ -180,7 +193,7 @@ function whenWords(record) {
 
 /**
  * What a blend (blendRecord) is for:
- * { fits: occasionFits, best: the one or two occasions it's made for or
+ * { fits: occasionFits, best: the one or two broad occasions it's made for or
  *   suits, strength: 'made' | 'suits' | 'everyday', avoid: an occasion it's
  *   wrong for that's worth saying (the office), seasons, time, text }.
  * `occasion` (object or id): the one being dressed for, which leads `text`
@@ -190,10 +203,18 @@ function whenWords(record) {
 export function blendFor(record, { occasion = null, noun = 'blend' } = {}) {
   const fits = occasionFits(record);
   const asked = typeof occasion === 'string' ? occasionById(occasion) : occasion;
-  const [top] = fits;
+  // What it's made for is said of the broad occasions: a specific one (the
+  // gym, an interview) is mostly a twin of one of them, and is spoken of when
+  // asked. One no broad occasion suits is said by a specific one it's made
+  // for (a solar floral made for the beach), not called an everyday scent;
+  // one a specific occasion only suits stays an all-rounder (Aventus, a hair
+  // better for a flight than for anything else, isn't "good for a flight").
+  const broad = fits.filter(f => !f.occasion.specific);
+  const among = broad[0].part >= SUITS || fits[0].part < MADE_FOR ? broad : fits;
+  const [top] = among;
   const strength = top.part >= MADE_FOR ? 'made' : top.part >= SUITS ? 'suits' : 'everyday';
   const floor = strength === 'made' ? MADE_FOR : SUITS;
-  const best = strength === 'everyday' ? [] : fits.filter(f => f.part >= floor && top.part - f.part <= BESIDE).slice(0, 2);
+  const best = strength === 'everyday' ? [] : among.filter(f => f.part >= floor && top.part - f.part <= BESIDE).slice(0, 2);
   const office = fits.find(f => f.occasion.id === 'office');
   const avoid = office && office.part <= WRONG_FOR && !best.includes(office) ? office : null;
   const when = whenWords(record), { seasons, torn } = when;
@@ -258,10 +279,48 @@ const LEAD_MIN = 0.4;
 const MORE = 0.05;
 const LESS = 0.07;
 
-const feelOf = profile => FEEL.map(([word, more, group, families]) => {
+// One bottle's accords are put into words (smellOf) by FEEL's rows read a
+// little differently, sized against what Fragrantica members call a bottle:
+// the agreed points of their summaries on 12,767 bottles, fitted on half and
+// measured on the other (the figures here are that half's). A blend keeps
+// FEEL as it stands: its mix of accords and notes isn't what these were
+// sized on.
+// - reach: what the word's score counts for. People don't use every word
+//   from the same share of a bottle: with warm's score just over FEEL_MIN
+//   (0.14–0.2) members called the bottle warm on 21%, with creamy's there on
+//   52%, and with boozy's just under it (0.1–0.14) on 63%. Each reach was
+//   raised only while the bottles that gained the word were called it more
+//   often than the words it pushed out of the three. Boozy and smoky were
+//   said of about 1 bottle in 1,000 before, and of 1 in 30 and 1 in 26 now,
+//   where members say so of 55% and 42% of them; creamy of 1 in 9, from 1 in
+//   33 (52%).
+// - group: creamy, powdery, musky and boozy block no other word. The three
+//   that were one group share no family, and boozy only whiskey with warm, so
+//   none says an accord twice, and members use them together ("powdery and
+//   musky", "warm and boozy") more often than chance would.
+// - row: woody without the earthy family (patchouli). The bottles earthy
+//   alone made woody were called woody no more often than any bottle (15%),
+//   and the words that took its place more often (25%).
+// With them the words said of a bottle are ones members use 40.9% of the
+// time (39.4% before) and are 46.8% of the words they use (43.4%).
+const ALONE = {
+  creamy: { reach: 2, group: 'creamy' },
+  woody: { row: { woody: 1, mossy: 0.3, paper: 0.5 } },
+  powdery: { group: 'powdery' },
+  musky: { reach: 1.2, group: 'musky' },
+  green: { reach: 1.2 },
+  boozy: { reach: 2.5, group: 'boozy' },
+  smoky: { reach: 1.7 },
+};
+
+// Every word's score for a profile: its families' shares by the row's
+// weights. `alone`: for one bottle's accords, as ALONE reads the rows.
+const feelOf = (profile, alone = false) => FEEL.map(([word, more, group, families]) => {
+  const own = (alone && ALONE[word]) || {};
+  const row = own.row ?? families;
   let score = 0;
-  for (const f in families) score += families[f] * (profile[f] ?? 0);
-  return { word, more, group, score };
+  for (const f in row) score += row[f] * (profile[f] ?? 0);
+  return { word, more, group: own.group ?? group, score: score * (own.reach ?? 1) };
 });
 
 // What a family from the other bottle does to the blend ("grounds it with
@@ -374,9 +433,10 @@ function wearOf(first, second, share) {
 
 // Worn together the two add up, so each goes on at about this share of what
 // it would take alone, never under one spray; the pair never takes more than
-// PAIR_MAX in all (the office 2, a date or a night in 4).
+// PAIR_MAX in all (one of each where it's worn quiet, the office to bed; 4
+// where people sit close, a date to a wedding).
 const TOGETHER = 0.55;
-const PAIR_MAX = { office: 2, date: 4, cozy: 4, formal: 4 };
+const PAIR_MAX = { office: 2, interview: 2, flight: 2, gym: 2, bedtime: 2, date: 4, cozy: 4, formal: 4, wedding: 4, festive: 4 };
 const PAIR_MOST = 5;
 
 /**
@@ -520,7 +580,7 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
     : drydown.length ? `Dries down to ${listOf(drydown)}.` : opening.length ? `Opens on ${listOf(opening)}.` : '';
 
   const loudness = performanceLevel(record, 'sillage');
-  const loud = !performanceRating(record) ? null : loudness >= 0.35 ? 'Carries a long way' : loudness <= -0.35 ? 'Stays close to the skin' : null;
+  const loud = !performanceRating(record) ? null : loudness >= CARRIES ? 'Carries a long way' : loudness <= -CLOSE ? 'Stays close to the skin' : null;
 
   const purpose = blendFor(record, { occasion });
   return {
@@ -538,13 +598,23 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
 
 // ---------- One bottle, in the same words ----------
 
-// A bottle carries a long way or lasts for hours from this level
-// (performanceLevel: the pool's top fifth and tenth), and stays close under
-// CLOSE (its quietest sixth, about what the Intimate style marks). The pool's
-// votes read low (half of it sits under -0.35 for longevity), so "fades
-// early" is weakLongevity's, the bottom tenth. His own skin's word wins.
+// A bottle, or a pair, carries a long way from a sillage level of CARRIES
+// (performanceLevel: the pool's loudest fifth; Fragrantica members call 72%
+// of those loud and 2% weak) and stays close to the skin under CLOSE, the
+// engine's STAYS_CLOSE (its quietest sixth, about what the Intimate style
+// marks), which the spray guide and an occasion's reasons say it by too. It
+// lasts for hours from a longevity level of LASTS: members praise the
+// longevity of 88% of those bottles and fault it in 0.2%, as often at LASTS
+// as anywhere above it and less often under it (84% a tenth of a level
+// down, 80% on the half of the bottles LASTS wasn't picked on). From
+// CARRIES, where it was, the word was no surer (88%, 90% on that half) and
+// passed a third of them over. It fades early by weakLongevity, the bottom
+// tenth, never by a level under the middle: the middle is the wardrobe's,
+// and half the pool sits a third of a level under it for longevity, most of
+// it bottles whose longevity members praise. His own skin's word wins.
 const CARRIES = 0.35;
-const CLOSE = 0.7;
+const CLOSE = STAYS_CLOSE;
+const LASTS = 0.2;
 // The notes a bottle leads with, and the ones behind them.
 const LEADS = 2;
 const BACKED = 2;
@@ -582,15 +652,17 @@ function knownBy(frag, side, n) {
 /**
  * What a bottle smells like, in a sentence or two (describeBottle's `smell`,
  * for a card with room for no more): { feel: its feel in up to three words,
- * leads, backed: the notes it's known by, smell: "Sweet and warm. Leads with
- * vanilla and caramel, backed by butter and honey." }, '' with nothing to read.
+ * leads, backed: the notes it's known by, smell: "Sweet, creamy and warm.
+ * Leads with vanilla and caramel, backed by butter and honey." }, '' with
+ * nothing to read.
  */
 export function smellOf(frag) {
   const side = profileOf(frag);
-  // Its feel goes by its accords alone, and its notes by the eight voters
-  // smell most (knownBy), so a suggestion's card, made from the pool's row,
-  // and its page, made from its whole record, say the same thing.
-  const feels = feelOf(side.byAccord).sort((x, y) => y.score - x.score);
+  // Its feel goes by its accords alone (the rows as ALONE sizes them for one
+  // bottle), and its notes by the eight voters smell most (knownBy), so a
+  // suggestion's card, made from the pool's row, and its page, made from its
+  // whole record, say the same thing.
+  const feels = feelOf(side.byAccord, true).sort((x, y) => y.score - x.score);
   const feel = [];
   for (const f of feels) {
     if (feel.length < FEEL_WORDS && f.score >= FEEL_MIN && f.score >= FEEL_NEAR * feels[0].score && !feel.some(x => x.group === f.group)) feel.push(f);
@@ -601,7 +673,7 @@ export function smellOf(frag) {
   return { feel: feel.map(f => f.word), leads, backed, smell: [feel.length ? `${cap(listOf(feel.map(f => f.word)))}.` : '', said].filter(Boolean).join(' ') };
 }
 
-/** A bottle's feel as a few words for a tight spot ("sweet and warm"), '' with nothing to read. */
+/** A bottle's feel as a few words for a tight spot ("sweet, creamy and warm"), '' with nothing to read. */
 export const scentWords = frag => (Object.keys(frag.accords ?? {}).length && frag.season && frag.dayNight ? listOf(smellOf(frag).feel) : '');
 
 /**
@@ -628,7 +700,7 @@ export function describeBottle(frag, { occasion = null } = {}) {
   const loud = mine.sillage > 0 ? 'Projects more on you' : mine.sillage < 0 ? 'Sits closer on you'
     : level('sillage') >= CARRIES ? 'Carries a long way' : level('sillage') <= -CLOSE ? 'Stays close to the skin' : null;
   const lasts = mine.longevity > 0 ? 'Lasts longer on you' : mine.longevity < 0 ? 'Fades faster on you'
-    : level('longevity') >= CARRIES ? 'Lasts for hours' : weakLongevity(frag) ? 'Fades early' : null;
+    : level('longevity') >= LASTS ? 'Lasts for hours' : weakLongevity(frag) ? 'Fades early' : null;
   // "Carries a long way and lasts for hours", "Stays close to the skin, though it lasts for hours".
   const more = phrase => /^(Projects more|Carries|Lasts)/.test(phrase);
   const carries = loud && lasts ? `${loud}${more(loud) === more(lasts) ? ' and ' : ', though it '}${lasts.charAt(0).toLowerCase()}${lasts.slice(1)}.` : loud || lasts ? `${loud ?? lasts}.` : '';
@@ -725,25 +797,44 @@ export function blendPicks(frag, collection, limit = 3, conditions = null, { occ
   return [...picks];
 }
 
+// A pair's own standing, the same whichever of the two is named first: its
+// two sides' ranks averaged. From one side, the partner's all-round pairing
+// comes off its rank (layerPicks: which partner is this bottle's own?);
+// asked of two bottles neither is the partner, so each one's counts half.
+// Read from the first bottle's side alone, 198 of the wardrobe's 496 pairs
+// changed their word with the order they were named in (Animal Cafe + Amber
+// Empire 53%, a stretch; Amber Empire + Animal Cafe 77%, a natural pair).
+function ownStanding(here, there) {
+  const rank = (here.rank + there.rank) / 2;
+  return { ...here, rank, score: Math.min(1, rank), pairs: here.pairs || there.pairs };
+}
+
 /**
  * A collection's best pairs, best first: [{ base, pair }], `pair` as
  * blendPicks gives one for `base` (its `fragrance` the other bottle, with
- * `blend`). Each direction discounts the partner's all-round pairing, so a
- * pair keeps the lower of its two ranks, which discounts both bottles; no
- * bottle is in more than PAIRS_EACH of them.
+ * `blend`), at the pair's own standing (ownStanding: what checkPair says of
+ * the two, so a pair listed here reads the same asked about by name); a pair
+ * is listed when either bottle would list the other, from the side that
+ * ranks it lower, and no bottle is in more than PAIRS_EACH of them.
  */
 export function bestPairs(collection, limit = 10, conditions = null, { occasion = null } = {}) {
   const asked = occasionOf(occasion);
-  const pairs = new Map();
+  const sides = new Map();
   for (const f of collection) {
-    for (const found of layerPicks(f, collection, Infinity, conditions)) {
-      const p = asked ? forOccasion(f, found, asked, conditions) : found;
-      const key = [String(f.id), String(p.fragrance.id)].sort().join('+');
-      if (!pairs.has(key) || pairs.get(key).pair.rank > p.rank) pairs.set(key, { base: f, pair: p });
+    for (const found of layerPicks(f, collection, Infinity, conditions, { all: true })) {
+      const key = [String(f.id), String(found.fragrance.id)].sort().join('+');
+      sides.set(key, [...(sides.get(key) ?? []), { base: f, pair: found }]);
     }
   }
+  const pairs = [];
+  for (const [x, y = x] of sides.values()) {
+    if (!x.pair.pairs && !y.pair.pairs) continue;
+    const { base, pair: here } = y.pair.rank < x.pair.rank ? y : x, there = (base === x.base ? y : x).pair;
+    const own = ownStanding(here, there);
+    pairs.push({ base, pair: asked ? forOccasion(base, own, asked, conditions) : own });
+  }
   const used = new Map(), out = [];
-  for (const row of [...pairs.values()].sort((x, y) => byFit(x.pair, y.pair))) {
+  for (const row of pairs.sort((x, y) => byFit(x.pair, y.pair))) {
     const ids = [String(row.base.id), String(row.pair.fragrance.id)];
     if (ids.some(id => (used.get(id) ?? 0) >= PAIRS_EACH)) continue;
     for (const id of ids) used.set(id, (used.get(id) ?? 0) + 1);
@@ -756,13 +847,16 @@ export function bestPairs(collection, limit = 10, conditions = null, { occasion 
 /**
  * One pair's verdict, wherever it would rank: layerPair's score and reasons
  * for the two with the blend's description, for checking any two bottles
- * against each other ("would these layer?"). `collection` gives the notes
- * too common there to tie a pair together.
+ * against each other ("would these layer?"). The score is the pair's own
+ * (ownStanding), the same whichever of the two is `frag`; the reasons and
+ * the description read from `frag`'s side. `collection` gives the notes too
+ * common there to tie a pair together, and each bottle's all-round pairing.
  */
 export function checkPair(frag, other, conditions = null, { occasion = null, collection = null } = {}) {
   const asked = occasionOf(occasion);
-  const [pick] = layerPicks(frag, [other, ...(collection ?? []).filter(f => f.id !== other.id && f.id !== frag.id)], Infinity, conditions, { all: true })
-    .filter(p => p.fragrance.id === other.id);
+  const rest = (collection ?? []).filter(f => f.id !== other.id && f.id !== frag.id);
+  const seen = (a, b) => layerPicks(a, [b, ...rest], Infinity, conditions, { all: true }).find(p => p.fragrance.id === b.id);
+  const pick = ownStanding(seen(frag, other), seen(other, frag));
   const scored = asked ? forOccasion(frag, pick, asked, conditions) : pick;
   return { ...scored, blend: describeBlend(frag, other, { conditions, occasion: asked, first: pick.first }) };
 }

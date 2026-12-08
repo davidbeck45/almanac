@@ -10,4 +10,5 @@ Built by `scripts/decant.py` from [Fragrantica Perfumes: Ratings, Notes, Votes &
 - `pool-notes.json`: the pool bottles' strongest notes, row for row.
 - `pool-styles.json`: each pool bottle's scent-style scores, row for row, worked out from its `r/` row by `scripts/fit-pool-styles.mjs`.
 - `x/<id % 512>.json`: the about data of every bottle with 30 or more rating votes.
+- `occasion-labels.json`: the bottles whose members' summary calls them good or wrong for an occasion (the office, a date, the gym, a wedding…), or inoffensive, overpowering or divisive, by id (`python3 scripts/decant.py labels`). Only `scripts/check-occasions.mjs` and the tests read it, to check the occasion fits against what people wear; the app never loads it. It carries a `license` key too.
 - `meta.json`: the dataset's version, how many bottles it holds and the shard count.

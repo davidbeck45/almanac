@@ -89,3 +89,15 @@ test('a hand-entered bottle is "a daytime scent", not a crowd’s favorite', asy
   assert.ok(!texts.includes('Daytime favorite'), texts.join(' | '));
   if (rain.dayNight.day >= 0.62) assert.ok(texts.includes('A daytime scent'), texts.join(' | '));
 });
+
+test('a season reason says the weather, not a season the calendar isn’t in', () => {
+  const wardrobe = load('collection');
+  const texts = (c, slot) => rank(wardrobe, { ...c, humidity: 80 }, slot).flatMap(r => r.reasons.map(x => [r.fragrance.name, x.text]));
+  // 68° on Dec 3 reads as summer weather: "Voted for fall, not summer" read as a mistake.
+  const dec = texts({ feelsF: 68, dewF: 62, category: 'cloudy', date: new Date('2026-12-03T14:00:00'), lat: 40 }, 'day');
+  assert.ok(!dec.some(([, t]) => /not summer|summer weather|than summer/.test(t)), dec.map(([, t]) => t).join(' | '));
+  assert.ok(dec.some(([n, t]) => /^Animal Cafe/.test(n) && t === 'Voted for fall, not a day this warm'), dec.filter(([n]) => /^Animal Cafe/.test(n)).join(' | '));
+  // In season the seasons still say it.
+  const jul = texts({ feelsF: 92, dewF: 70, category: 'clear', date: new Date('2026-07-15T14:00:00'), lat: 40 }, 'day');
+  assert.ok(jul.some(([, t]) => /^Voted for (fall|winter), not summer$/.test(t)), jul.map(([, t]) => t).join(' | '));
+});

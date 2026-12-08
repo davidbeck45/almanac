@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchBottles, parseEvents, weatherFailure, misread, modeOf } from '../scripts/recommend.mjs';
 import { journalExport, journalToken, shiftISO } from '../src/history.js';
+import { OCCASIONS } from '../src/occasions.js';
 
 const script = fileURLToPath(new URL('../scripts/recommend.mjs', import.meta.url));
 const mock = fileURLToPath(new URL('./mock-fetch.mjs', import.meta.url));
@@ -119,6 +120,9 @@ test('a flag its mode doesn\'t read stops with what to do instead, not a quiet a
   for (const [args, message] of [
     [{ gaps: true, occasion: 'Formal' }, /^--occasion doesn't apply to --gaps; say how often you dress for it with --uses "formal=often"$/],
     [{ check: 'Zenith', occasion: 'office' }, /--uses "office=often"/],
+    // A specific occasion isn't a use the gap finder weighs: its picks are the answer.
+    [{ gaps: true, occasion: 'gym' }, /^--occasion doesn't apply to --gaps, which weighs the broad uses only; for the gym, ask for its picks with --occasion gym and a place$/],
+    [{ score: true, occasion: 'Job interview' }, /for an interview, ask for its picks with --occasion interview and a place$/],
     [{ loc: '40.7,-74', from: '2026-11-03', to: '2026-11-05' }, /^--from doesn't apply to today's picks; --from and --to give --pack its dates/],
     [{ loc: '40.7,-74', season: 'winter' }, /^--season doesn't apply to today's picks; it filters --style, --more-like, --notes and --trending$/],
     [{ trending: true, occasion: 'date' }, /^--occasion doesn't apply to --trending; narrow suggestions with --season or --slot$/],
@@ -200,7 +204,7 @@ test('--layer says what each blend smells like, what it\'s for and how much of e
   for (const r of rows) {
     assert.deepEqual(Object.keys(r).filter(k => !['parfumo', 'inspiredBy', 'change', 'projection'].includes(k)), ['bottle', 'partner', 'brand', 'score', 'sprayFirst', 'reasons', 'feel', 'smell', 'wear', 'for', 'sprays']);
     assert.ok([r.sprays.first.name, r.sprays.second.name].includes('Liquid Brun') && r.sprays.first.name === r.sprayFirst);
-    assert.equal(r.for.occasions.length, 7);
+    assert.equal(r.for.occasions.length, OCCASIONS.length);
   }
   // For an occasion: the pairs whose blend suits it, saying so.
   const dressed = JSON.parse(office.stdout);
@@ -674,6 +678,46 @@ test('--spray gives counts for three situations, or the next window at a place',
   assert.equal(there.situations.length, 1);
   assert.equal(there.situations[0].slot, 'night');
   assert.doesNotMatch(cli('--spray', 'Sauvage').stdout, /°/, 'no temperatures without a place');
+});
+
+test('the specific occasions rank, plan, spray and describe as the broad ones do, by any of their names', async () => {
+  const specific = OCCASIONS.filter(o => o.specific);
+  const runs = await Promise.all(specific.map(o => run('--loc', '40.7,-74', '--occasion', o.id, '--json')));
+  for (const [i, o] of specific.entries()) {
+    assert.equal(runs[i].status, 0, `${o.id}: ${runs[i].stderr}`);
+    const out = JSON.parse(runs[i].stdout), [slot] = out.slots;
+    assert.deepEqual([out.occasion, out.slots.length, slot.slot], [o.id, 1, o.slot], 'its own slot’s next window');
+    assert.equal(slot.ranked.length, fragrances.length);
+    assert.match(slot.pick.spray.text, /^\d/);
+    assert.match(slot.pick.smells, /^[A-Z].*\.$/);
+    assert.doesNotMatch(JSON.stringify(slot.pick.reasons), /\d\s?°/);
+  }
+  // A calendar's words find them, and say what the pick is for.
+  const [party, trip, bed, week, words, pairs] = await Promise.all([
+    run('--loc', '40.7,-74', '--occasion', 'Holiday party'),
+    run('--spray', 'Sauvage', '--occasion', 'road trip', '--json'),
+    run('--loc', '40.7,-74', '--occasion', 'sleep', '--json'),
+    run('--loc', '40.7,-74', '--week', '--events', `${dayISO(2)} job interview; ${dayISO(3)} night wedding; ${dayISO(4)} night in`, '--json'),
+    run('--describe', 'Cedrus Blanc', '--occasion', 'flight'),
+    run('--layer', 'all', '--occasion', 'wedding', '--top', '2', '--json'),
+  ]);
+  assert.match(party.stdout, /occasion: Festive\n/);
+  assert.match(party.stdout, /suits? the holidays/);
+  assert.ok(JSON.parse(trip.stdout).situations.every(x => x.sprays[1] === 1 && /Close seats for hours: one is plenty/.test(x.text)), trip.stdout);
+  // Bedtime weighs night votes out again, so its reasons never credit or blame them.
+  const { ranked } = JSON.parse(bed.stdout).slots[0];
+  assert.doesNotMatch(JSON.stringify(ranked.map(r => r.reasons)), /Better in daylight|Built for nighttime|A night scent/);
+  const planned = JSON.parse(week.stdout);
+  assert.equal(week.status, 0, week.stderr);
+  const events = planned.days.flatMap(d => d.picks).filter(pick => pick.occasion);
+  assert.deepEqual(events.map(pick => [pick.slot, pick.occasion]), [['day', 'interview'], ['night', 'wedding'], ['night', 'cozy']]);
+  assert.ok(events.every(pick => pick.spray.text && pick.reasons.length), 'each planned for its occasion');
+  assert.match(planned.planLink, /day\+interview;.*night\+wedding;.*night\+cozy$/);
+  assert.match(words.stdout, /· for a flight\n/);
+  assert.match(words.stdout, /For {5}Made for a flight/);
+  const layered = JSON.parse(pairs.stdout);
+  assert.equal(pairs.status, 0, pairs.stderr);
+  assert.ok(JSON.stringify(layered).includes('for a wedding'), 'each pair says how it does at a wedding');
 });
 
 test('--journal applies the ratings and skin nudges it carries', () => {

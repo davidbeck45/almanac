@@ -560,7 +560,7 @@ test('in a few words: what the bottle smells like, how it wears and what it’s 
   const cream = wordsHTML(modelOf(byName('Cream Velvet')));
   assert.match(cream, /aria-labelledby="bp-words-title">\s*<h3 id="bp-words-title">In a few words<\/h3>/);
   assert.deepEqual([...cream.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]), ['Smells', 'Wears', 'For']);
-  assert.match(cream, /<dd>Sweet and warm\. Leads with vanilla and caramel, backed by butter and honey\.<\/dd>/);
+  assert.match(cream, /<dd>Sweet, creamy and warm\. Leads with vanilla and caramel, backed by butter and honey\.<\/dd>/);
   assert.match(cream, /<dd>Made for a night in or a date, at its best in fall and winter\.<\/dd>/);
   // From a list ranked for an occasion, it leads with how it does there.
   const office = wordsHTML(modelOf(byName('Cream Velvet'), { occasion: occasionById('office') }));
@@ -580,7 +580,7 @@ test('a bottle is shared as its page’s link with what it smells like and is fo
   const cream = bottleShare(byName('Cream Velvet'), base);
   assert.deepEqual(cream, {
     title: 'Cream Velvet',
-    text: 'Cream Velvet by Khadlaj Perfumes. Sweet and warm. Leads with vanilla and caramel, backed by butter and honey. Made for a night in or a date, at its best in fall and winter.',
+    text: 'Cream Velvet by Khadlaj Perfumes. Sweet, creamy and warm. Leads with vanilla and caramel, backed by butter and honey. Made for a night in or a date, at its best in fall and winter.',
     url: `${base}#/bottle/102358`,
   });
   assert.deepEqual(parseRoute(cream.url.slice(base.length), {}), { dest: 'bottle', pane: null, arg: '102358', query: {} }, 'the link is the page’s route');

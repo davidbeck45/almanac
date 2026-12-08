@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { facetsOf, foundBy, findIn } from '../src/find.js';
 import * as blend from '../src/blend.js';
+import { OCCASIONS } from '../src/occasions.js';
 
 const load = f => JSON.parse(readFileSync(new URL(`../data/${f}.json`, import.meta.url))).fragrances;
 const wardrobe = load('collection');
@@ -80,12 +81,41 @@ test('and by the occasions its page names, in the words a question comes in', ()
   assert.deepEqual(names('for the'), []);
 });
 
+test('and by the specific occasions, from the fit its page would call good when asked', () => {
+  assert.deepEqual(why('Cedrus Blanc', 'for the gym'), ['for the gym']);
+  assert.deepEqual(why('Cream Velvet', 'vanilla bedtime'), ['vanilla', 'for bedtime']);
+  assert.deepEqual(why('Infini Rose', 'wedding'), ['for a wedding']);
+  assert.deepEqual(why('Terra', 'holiday party'), ['for the holidays'], 'a phrase, read whole');
+  assert.deepEqual(why('Sandalwood & Musk', 'job interview'), ['for an interview']);
+  assert.deepEqual(why('Atlantis Extrait', 'beach'), ['for the beach']);
+  assert.deepEqual(why('Cedrus Blanc', 'travel'), ['for a flight']);
+  assert.deepEqual(names('wedding rose'), ['Barakkat Satin Oud', 'Infini Rose', 'Zahri Amara']);
+  for (const [name, word] of [['Animal Cafe', 'interview'], ['Terra', 'gym'], ['Sauvage', 'bedtime'], ['Sticky Fingers', 'beach'], ['Essence de Blanc', 'festive'], ['Liquid Brun', 'flight'], ['CH Men Prive', 'wedding']]) {
+    assert.equal(foundBy(named(name), word).hit, false, `${name}: ${word}`);
+  }
+  // The filter and the page agree: a bottle is found by one exactly when its page, asked about it, says Made for or Good for.
+  const { describeBottle } = blend;
+  for (const f of wardrobe) {
+    for (const o of OCCASIONS.filter(x => x.specific)) {
+      const said = describeBottle(f, { occasion: o.id }).for.text;
+      assert.equal(foundBy(f, o.label.toLowerCase()).hit, /^(Made|Good) for /.test(said), `${f.name}: ${o.id}: ${said}`);
+    }
+  }
+  // Each finds some of the wardrobe and never all of it.
+  for (const o of OCCASIONS.filter(x => x.specific)) {
+    const found = names(o.label.toLowerCase()).length;
+    assert.ok(found >= 3 && found <= wardrobe.length * 0.6, `${o.id}: ${found}`);
+  }
+});
+
 test('and by the feel its page gives it, in the page\'s own words', () => {
   const { smellOf } = blend;
   for (const f of wardrobe) for (const word of smellOf(f).feel) assert.ok(foundBy(f, word).hit, `${f.name}: ${word}`);
   assert.deepEqual(why('Sticky Fingers', 'dark'), ['dark']);
   assert.deepEqual(why('Atlantis Extrait', 'creamy summer'), ['creamy', 'summer']);
-  assert.ok(names('dark').includes('CH Men Prive') && !names('dark').includes('Essence de Blanc'), names('dark').join(', '));
+  assert.ok(names('dark').includes('Animal Cafe') && !names('dark').includes('Essence de Blanc'), names('dark').join(', '));
+  // CH Men Prive, whiskey over leather, reads boozy, as Fragrantica members call it, and is found by that.
+  assert.ok(names('boozy').includes('CH Men Prive'), names('boozy').join(', '));
   // A word that's both a feel and an accord is named once.
   assert.deepEqual(why('Cream Velvet', 'sweet'), ['sweet']);
 });

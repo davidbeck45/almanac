@@ -560,6 +560,33 @@ export function performanceLevel(frag, key) {
  */
 export const ratingAtLevel = (level, key) => PERFORMANCE_MID[key] + clamp(level, -1, 1) * PERFORMANCE_SPAN;
 
+// Two things said of a bottle as plain fact, each from where Fragrantica
+// members' own words back it: the pros and cons of their review summaries
+// that more agree with than not, over the 12,588 dataset bottles with 30+
+// votes (figures from a random half, the other half's in brackets).
+// - It fades early: longevity under FADES on Parfumo's scale from
+//   FADES_VOTES votes. Members fault the longevity of 69% [65%] of those
+//   bottles and praise it in 3% [2%]. A third of a level under the middle,
+//   where the spray guide said it, reached 57% of bottles, and members
+//   praised the longevity of nearly as many of them (22%) as they faulted
+//   (28% [26%]); half a level under, an occasion's reason, 33% [30%]
+//   against 16% [17%]. The middle is the wardrobe's, which outlasts three
+//   bottles in four: members praise and fault longevity evenly at level
+//   -0.8, not 0.
+// - It stays close to the skin: a sillage level of -STAYS_CLOSE or under.
+//   Members call 56% [55%] of those weak, soft or a skin scent (11% [9%]
+//   more say they turn into one) and 4% loud; from -0.35 it was 40% [38%]
+//   and 8% [9%], from -0.25, an office reason, 36% [35%] and 10%.
+const FADES = 6.2;
+const FADES_VOTES = 30;
+export const STAYS_CLOSE = 0.7;
+
+/** Whether voters say a bottle fades early: longevity under FADES from FADES_VOTES votes. */
+export function fadesEarly(frag) {
+  const p = performanceRating(frag);
+  return p?.longevity != null && p.votes.longevity >= FADES_VOTES && p.longevity < FADES;
+}
+
 // A wish for less (a quiet bottle for the office) wants one that keeps to
 // itself, not one nobody can smell: the level counts down to LESS_ENOUGH,
 // and past it back the other way at LESS_BACK the rate. Counted all the way
@@ -603,11 +630,15 @@ export function performanceFit(frag, occasion, { plain = false } = {}) {
 // 0.74) and add what the accords miss; Casual, Formal and Cozy have no clean
 // match (r below 0.25). A share one spread above the mean adds half a spread
 // of a typical occasion fit; few votes lean toward the mean.
+// An interview reads Business as the office does (r 0.70) and the gym Sport as
+// the outdoors does (0.72, the fit Sport tracks best).
 const VOTED_OCCASIONS = {
   office: ['Business', 0.132, 0.053, 'work'],
+  interview: ['Business', 0.132, 0.053, 'work'],
   date: ['Evening', 0.202, 0.096, 'evenings'],
   nightout: ['Night Out', 0.192, 0.093, 'nights out'],
   outdoors: ['Sport', 0.049, 0.064, 'sport'],
+  gym: ['Sport', 0.049, 0.064, 'sport'],
 };
 const OCCASION_VOTE_WEIGHT = 0.2;
 const OCCASION_PRIOR_VOTES = 30;
@@ -643,6 +674,9 @@ export function accordFit(frag, occasion) {
 // it only handed the date to rich bottles. It goes in before the scale's
 // knee, so a night-voted bottle the accords placed under the top catches up
 // (CH Men Prive, Hawas Elixir) rather than the top bottles pulling away.
+// Under zero it weighs the night votes out again (Bedtime's -0.3 is about
+// what the time-of-day part adds for them at its weight): a "night scent" is
+// one worn out at night, which bed isn't.
 const NIGHT_FADE = 0.2;
 export function nightLean(frag, occasion, slot, conditions = null) {
   if (!occasion.night || slot !== 'night') return 0;
@@ -676,15 +710,17 @@ const FALLBACK_SCALE = [-0.3, 0.5];
 const OCCASION_KNEE = 0.1;
 // Profiles share one unit (-1..1 an accord), so how far an occasion's fit
 // spreads over the dataset says how much it cares: Formal's, Date Night's and
-// the rest span 0.6 to 0.94 (Office's widest, its quiet wish widening it),
-// Casual's, which only leans (woods and aromatics
-// a little up, gourmands and leather a little down), 0.28. Stretched to 0..1
-// like the others, that lean outweighed the weather: a near-fresh woody
-// topped every Casual day of a Chicago January, and Cream Velvet, the daily
-// pick at -15°F, ranked 21st. So a fit that spans less than MILD_SPAN reads
-// on a scale MILD_SPAN wide around its middle, and its weights lean toward
-// the daily picks' by the same share (occasionWeights): Casual reads as
-// daily picks with a tilt toward easy-going bottles.
+// the rest span 0.61 (Cozy's) to 1.1 (an interview's and a flight's, their
+// quiet wish widening them, as Office's 0.94), Casual's, which only leans
+// (woods and aromatics a little up, gourmands and leather a little down,
+// and a little quiet), 0.36. Stretched to 0..1 like the others, that lean
+// outweighed the weather: a near-fresh woody topped every Casual day of a
+// Chicago January, and Cream Velvet, the daily pick at -15°F, ranked 21st.
+// So a fit that spans less than MILD_SPAN reads on a scale MILD_SPAN wide
+// around its middle, and its weights lean toward the daily picks' by the
+// same share (occasionWeights): Casual reads as daily picks with a tilt
+// toward easy-going bottles. A wedding's (0.58) sits a hair under, so it
+// weighs 97% as an occasion.
 const MILD_SPAN = 0.6;
 const scaleOf = occasion => OCCASION_SCALE[occasion.id] ?? FALLBACK_SCALE;
 export function occasionPart(raw, occasion) {
@@ -696,11 +732,21 @@ export function occasionPart(raw, occasion) {
   return x;
 }
 
+// An occasion sealed from the weather (`sealed` in src/occasions.js: the gym,
+// a cabin) is worn in its own air: a workout warms you up whatever the
+// season, and a plane's air is the plane's. There the season and the
+// weather count for SEALED of their weight, and the occasion's fit takes
+// what they give up. Counted whole, a freezing night put a sweet woody
+// amber ahead of every fresh bottle for the gym, and one on a plane in
+// January ahead of a quiet citrus.
+const SEALED = 0.4;
+
 /**
  * The weights an occasion's score uses: OCCASION_WEIGHTS, HEAT_WEIGHT
  * (INDOOR_HEAT of it for one spent wholly indoors) and COLD_WEIGHT for its share of
  * time outside, blended toward DAILY_WEIGHTS for a mild one by how far its
- * fit falls short of MILD_SPAN.
+ * fit falls short of MILD_SPAN; for one sealed from the weather, the season
+ * and the weather at SEALED of theirs, the rest to the fit.
  */
 const weightsOf = new WeakMap();
 const outsideOf = occasion => occasion.outside ?? 1;
@@ -710,8 +756,9 @@ export function occasionWeights(occasion) {
   const [lo, hi] = scaleOf(occasion);
   const t = Math.min(1, (hi - lo) / MILD_SPAN), O = OCCASION_WEIGHTS, D = DAILY_WEIGHTS;
   const blend = key => t * O[key] + (1 - t) * D[key];
+  const air = occasion.sealed ? SEALED : 1, season = blend('season'), weather = blend('weather');
   W = Object.freeze({
-    occasion: t * O.occasion, season: blend('season'), time: blend('time'), weather: blend('weather'), quality: blend('quality'),
+    occasion: t * O.occasion + (1 - air) * (season + weather), season: air * season, time: blend('time'), weather: air * weather, quality: blend('quality'),
     heat: t * HEAT_WEIGHT * (outsideOf(occasion) > 0 ? 1 : INDOOR_HEAT),
     cold: t * COLD_WEIGHT * outsideOf(occasion),
   });
@@ -823,6 +870,19 @@ function strongest(accords, keep) {
   return best;
 }
 
+// The weather in a word, for a season reason whose weather isn't the
+// calendar's season: warm for summer weather, cold for winter's, and spring
+// or fall weather by the side of it the bottle's season sits (cool beside a
+// summer scent), else mild. Null for a spring scent in fall weather or the
+// other way round, which the two seasons' names say well enough.
+function offSeasonWord(nowSeason, fragSeason = nowSeason) {
+  if (nowSeason === 'summer') return 'warm';
+  if (nowSeason === 'winter') return 'cold';
+  if (fragSeason === 'summer') return 'cool';
+  if (fragSeason === 'winter' || fragSeason === nowSeason) return 'mild';
+  return null;
+}
+
 // Plain-language reasons, each with a tone and a strength used for ordering.
 // Tones come from what the votes and accords say, not from blended scores.
 // Reasons about this bottle in particular (its accords against the weather or
@@ -842,20 +902,35 @@ function reasonsFor(frag, parts, ctx) {
   const comfort = SEASONS.reduce((sum, s) => sum + weights[s] * (season[s] / peakShare), 0);
   // Only Fragrantica records carry votes; Fragella's and hand-entered seasons are estimates, and so are flat votes.
   const voted = votedShares(frag).season;
-  if (fragSeason === nowSeason && peakShare >= 0.3) good(voted ? `Voted a ${nowSeason} scent` : `A ${nowSeason} scent`, W.season * peakShare * 2);
+  // The season the weather reads as is named only while the calendar agrees.
+  // Off it, the weather is said instead: a 68° December day reads as summer
+  // weather, and "Voted for fall, not summer" on Dec 3 read as a mistake.
+  const offCalendar = conditions.date && calendarSeason(conditions.date, conditions.lat ?? 1) !== nowSeason;
+  const when = word => offCalendar && word ? `a ${slot === 'night' ? 'night' : 'day'} this ${word}` : null;
+  if (fragSeason === nowSeason && peakShare >= 0.3) {
+    const it = when(offSeasonWord(nowSeason));
+    good(`${voted ? 'Voted a' : 'A'} ${nowSeason} scent${it ? `, for ${it}` : ''}`, W.season * peakShare * 2);
+  }
   else if (comfort >= 0.85 && peakShare < 0.3) good('Versatile across seasons', W.season * 0.4);
-  else if (comfort >= 0.85) good(`Fits ${nowSeason} weather`, W.season * 0.5);
-  else if (comfort < 0.55) bad(voted ? `Voted for ${fragSeason}, not ${nowSeason}` : `Better in ${fragSeason} than ${nowSeason}`, W.season * (1 - comfort));
+  else if (comfort >= 0.85) good(`Fits ${when(offSeasonWord(nowSeason)) ?? `${nowSeason} weather`}`, W.season * 0.5);
+  // Not where the occasion keeps its own air (the gym, a cabin): the season
+  // outside isn't a reason against a bottle there, nor is the cold below.
+  else if (comfort < 0.55 && !occasion?.sealed) {
+    const it = when(offSeasonWord(nowSeason, fragSeason));
+    bad(voted ? `Voted for ${fragSeason}, not ${it ?? nowSeason}` : `Better in ${fragSeason} than ${it ? `on ${it}` : nowSeason}`, W.season * (1 - comfort));
+  }
 
   // As for seasons: "a favorite" only when voters said so. A rich bottle's
   // night lean goes unsaid on a day cold enough that timeForgiven lets off
   // more than half of what it can: the score has stopped holding it against
-  // the bottle.
+  // the bottle. Neither way for an occasion that weighs night votes out
+  // again (`night` under zero, bedtime): its fit takes back what they add.
   const share = dayNight[slot], timeVoted = votedShares(frag).time;
-  if (share >= 0.62) {
+  const timeSaid = !(occasion?.night < 0 && slot === 'night');
+  if (timeSaid && share >= 0.62) {
     good(slot === 'night' ? (timeVoted ? 'Built for nighttime' : 'A night scent') : (timeVoted ? 'Daytime favorite' : 'A daytime scent'), W.time * share);
   }
-  else if (share <= 0.38 && timeForgiven(frag, slot, conditions) <= TIME_FORGIVE / 2) {
+  else if (timeSaid && share <= 0.38 && timeForgiven(frag, slot, conditions) <= TIME_FORGIVE / 2) {
     bad(slot === 'night' ? 'Better in daylight' : 'More of a night scent', W.time * (1 - share));
   }
 
@@ -865,7 +940,7 @@ function reasonsFor(frag, parts, ctx) {
     const cool = strongest(frag.accords, a => a in COOLING);
     if (h <= -0.1) good(cool ? `${COOLING[cool]} the heat` : 'Light enough for the heat', W.weather * 0.8, true);
     else if (h >= 0.25) bad(sticky ? 'Too rich for sticky heat' : 'Heavy for this heat', W.weather + (occasion ? W.heat * parts.heat : 0), true);
-  } else if (conditions.feelsF <= 52) {
+  } else if (conditions.feelsF <= 52 && !occasion?.sealed) {
     const warm = strongest(frag.accords, a => ACCORDS[a]?.weight >= 0.7);
     // Where the cold costs a thin bottle COLD_REASON or more for an occasion
     // (parts.cold), the reason counts the two together, and for one spent
@@ -911,10 +986,14 @@ function reasonsFor(frag, parts, ctx) {
     }
     const crowd = (key, tone, text, strength) => said[key] !== tone && (tone === 'good' ? good : bad)(text, strength, true);
     const [loud, quiet] = wish.sillage > 0 ? ['Projects across a room', `Too quiet for ${phrase}`] : ['Stays close to the skin', `Projects a lot for ${phrase}`];
-    if (perf.sillage >= PERFORMANCE_REASON) crowd('sillage', 'good', loud, W.occasion * perf.sillage * 2);
+    // "Stays close to the skin" and "Fades early" are said of the bottles a
+    // page says them of (STAYS_CLOSE, fadesEarly): one merely quieter or
+    // shorter-lived than the middle keeps what that does to its fit, unsaid.
+    const close = wish.sillage > 0 || performanceLevel(frag, 'sillage') <= -STAYS_CLOSE;
+    if (perf.sillage >= PERFORMANCE_REASON && close) crowd('sillage', 'good', loud, W.occasion * perf.sillage * 2);
     else if (perf.sillage <= -PERFORMANCE_REASON) crowd('sillage', 'bad', quiet, W.occasion * -perf.sillage * 2);
     if (perf.longevity >= PERFORMANCE_REASON) crowd('longevity', 'good', `Lasts the whole ${slot === 'night' ? 'night' : 'day'}`, W.occasion * perf.longevity * 2);
-    else if (perf.longevity <= -PERFORMANCE_REASON) crowd('longevity', 'bad', 'Fades early', W.occasion * -perf.longevity * 2);
+    else if (perf.longevity <= -PERFORMANCE_REASON && fadesEarly(frag)) crowd('longevity', 'bad', 'Fades early', W.occasion * -perf.longevity * 2);
 
     const voted = votedOccasionFit(frag, occasion);
     const what = VOTED_OCCASIONS[occasion.id]?.[3];
