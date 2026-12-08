@@ -57,6 +57,27 @@ test('soapy iris is Clean only when nothing warms it', async () => {
   assert.ok(shown(scores('45668')).includes('gourmand'), shown(scores('45668')).join(', '));
 });
 
+test('a musk with nothing sweet or ambery reads Clean', async () => {
+  // Amazing Grace, Jovan's Musk and Alrehab's White Musk: Fragrantica members
+  // call each just-showered or soapy, and none showed Clean while musk
+  // counted 0.35 toward it (0.45 to 0.5, now 0.61 to 0.63).
+  const records = await library.records(['4849', '7523', '20150']);
+  for (const record of records.values()) {
+    const got = shown(styleScores(record));
+    assert.ok(got.includes('clean'), `${record.name}: ${got.join(', ')}`);
+  }
+});
+
+test('vanilla and amber pull a lavender away from Barbershop, short of the fougères', async () => {
+  const records = await library.records(['39314', '68226', '430', '2599']);
+  const got = id => shown(styleScores(records.get(id)));
+  // Layton and Phantom: sweet lavender ambers no member calls a barbershop scent.
+  for (const id of ['39314', '68226']) assert.ok(!got(id).includes('aromatic'), `${records.get(id).name}: ${got(id).join(', ')}`);
+  // Le Male and Pierre Cardin Pour Monsieur carry as much vanilla, the second
+  // amber too, and members call both barbershop scents.
+  for (const id of ['430', '2599']) assert.ok(got(id).includes('aromatic'), `${records.get(id).name}: ${got(id).join(', ')}`);
+});
+
 test('the wardrobe reads as David knows it', () => {
   const byName = name => wardrobe.find(f => f.name === name);
   const top = name => topStyles(byName(name), 2, 0).map(s => s.id);

@@ -116,14 +116,26 @@ export const STYLES = [
     id: 'clean', label: 'Clean', kind: 'scent',
     blurb: 'Soap, laundry, fresh musk and aldehydes: just-showered, crisp-sheets clean.',
     ACC: 0.65, NOTE: 0.4,
-    acc: { soapy: 1, aldehydic: 0.8, musky: 0.35, fresh: 0.35, ozonic: 0.25, powdery: 0.15, iris: 0.25, lavender: 0.1 },
+    // Musk and fresh air count 0.55, not 0.35, lily of the valley and neroli
+    // more, and a shampoo's sheer florals (freesia, cyclamen, peony, water
+    // lily) at all: a card showed Clean on a tenth of the 1,220 bottles
+    // Fragrantica members' summaries call soapy, laundry-clean or just
+    // showered. Among bottles it didn't show, they said so of 32% of the
+    // musk-led with nothing sweet or ambery, 30% with lily of the valley and
+    // 24-25% with fresh florals, neroli or the sheer florals, against 9% of
+    // all, and 8% of musk with amber or vanilla: amber counts 0.3 against it,
+    // not 0.2, so a warm musky iris stays out (L'Heure Bleue 2026). Now a
+    // sixth are shown, on 290 well-voted cards from 177, of which members
+    // call as many clean as before (42%; 41% from 43% on the half of the
+    // bottles this wasn't tuned on).
+    acc: { soapy: 1, aldehydic: 0.8, musky: 0.55, fresh: 0.55, ozonic: 0.25, powdery: 0.15, iris: 0.25, lavender: 0.1 },
     // Iris and neroli read as fine soap (Prada L'Homme, Neroli Portofino).
-    notes: [[N.soapy, 0.9], [N.cleanMusk, 0.6], [/lily[- ]of[- ]the[- ]valley|muguet|lily of the valley/, 0.35], [/\bmusk/, 0.25],
-      [/cotton flower|linden|lime \(linden\)/, 0.4], [N.neroli, 0.2], [N.orris, 0.2]],
+    notes: [[N.soapy, 0.9], [N.cleanMusk, 0.6], [/lily[- ]of[- ]the[- ]valley|muguet|lily of the valley/, 0.6], [/\bmusk/, 0.25],
+      [/cotton flower|linden|lime \(linden\)/, 0.4], [N.neroli, 0.35], [N.orris, 0.2], [/cyclamen|freesia|water lily|lotus|peony/, 0.3]],
     against: {
       sweet: 0.35, vanilla: 0.4, caramel: 0.7, chocolate: 0.7, cacao: 0.7, coffee: 0.7, honey: 0.4, almond: 0.4, nutty: 0.5,
       oud: 0.6, leather: 0.5, tobacco: 0.6, smoky: 0.5, animalic: 0.4, 'warm spicy': 0.35, cinnamon: 0.5, balsamic: 0.35,
-      patchouli: 0.35, earthy: 0.25, fruity: 0.25, tropical: 0.4, cherry: 0.5, amber: 0.2, whiskey: 0.6, rum: 0.6, mossy: 0.15,
+      patchouli: 0.35, earthy: 0.25, fruity: 0.25, tropical: 0.4, cherry: 0.5, amber: 0.3, whiskey: 0.6, rum: 0.6, mossy: 0.15,
       woody: 0.1, coconut: 0.2, savory: 0.4, camphor: 0.2,
     },
     // Fresh + musk reads as laundry: fresh, ozonic or aldehydic air over a musk.
@@ -193,6 +205,14 @@ export const STYLES = [
       fruity: 0.3, tropical: 0.45, 'white floral': 0.3, tuberose: 0.5, rose: 0.3, floral: 0.15, caramel: 0.4, chocolate: 0.4,
       cacao: 0.3, coffee: 0.3, sweet: 0.15, coconut: 0.4, cherry: 0.5, oud: 0.3, aquatic: 0.15, marine: 0.15, citrus: 0.1,
       'yellow floral': 0.3, powdery: 0.05,
+      // Vanilla and amber pull away: Fragrantica members' summaries call a
+      // bottle showing Barbershop a barbershop scent or a fougère 16% of the
+      // time with no vanilla accord to speak of, 6% with one at half strength
+      // or more, 4% with amber at 0.6. Counted, an eighth of its cards drop it
+      // (Layton, Phantom, Stronger With You Parfum, Le Male Le Parfum) and
+      // none of the bottles members name does (Le Male and Pierre Cardin Pour
+      // Monsieur keep it).
+      vanilla: 0.3, amber: 0.15,
     },
     // Fougère structure: lavender with coumarin and moss. A product of
     // saliences, so the truer note reading (the dataset's votes read as the
