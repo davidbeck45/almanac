@@ -829,6 +829,12 @@ def likely_original(r: dict, by_id: dict) -> tuple[dict, int, int] | None:
     return None
 
 
+# Pairs the votes suggest that David has ruled out: (bottle id, suggested original id).
+NOT_DUPES = {
+    (57948, 1018),  # Noir Illuminé isn't a Black Orchid dupe (December 2026)
+}
+
+
 def dupes() -> None:
     """Each curated pair in data/dupes.json against the votes, then a guess for every other bottle."""
     by_id = {r["id"]: r for r in records()}
@@ -836,7 +842,10 @@ def dupes() -> None:
     ids = [line_id(json.loads(l)) for stem in ("collection", "catalog") for l in (ROOT / f"data/{stem}.jsonl").read_text().splitlines() if l.strip()]
     print("Curated pairs (rank of the original among the bottle's smells-like votes):")
     for pid in ids:
-        if pid not in pairs or pid not in by_id:
+        if pid not in pairs:
+            continue
+        if pid not in by_id:
+            print(f"  {pid} -> {pairs[pid]}: newer than the dataset, no votes to check")
             continue
         r, orig = by_id[pid], by_id.get(pairs[pid])
         ranked = [o["id"] for o, _, _ in ranked_similar(r, by_id)]
@@ -847,6 +856,7 @@ def dupes() -> None:
         print(f"  {r['name']} -> {orig['name'] if orig else pairs[pid]}: rank {rank or '-'}, {agree}")
     print("\nUnpaired bottles whose votes point to an original (add real dupes to data/dupes.json):")
     guesses = [(pid, likely_original(by_id[pid], by_id)) for pid in ids if pid not in pairs and pid in by_id]
+    guesses = [(pid, g) for pid, g in guesses if not (g and (pid, g[0]["id"]) in NOT_DUPES)]
     for pid, (o, up, down) in [(pid, g) for pid, g in guesses if g]:
         print(f"  {describe(by_id[pid])}\n    maybe {describe(o)}: {up} up, {down} down")
     if not any(g for _, g in guesses):

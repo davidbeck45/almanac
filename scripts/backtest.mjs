@@ -558,6 +558,7 @@ export const CONSENSUS = {
   'Pheromones': { range: [25, 62], kind: 'warm' }, // elemi, cardamom and labdanum over musk and vanilla: fall to early spring
   'Madagascar Le Baume Vanille': { range: [15, 55], kind: 'warm' }, // rum, clove and cinnamon over vanilla: winter
   'Noir Illuminé': { range: [25, 58], kind: 'warm' }, // cardamom, plum and cinnamon over oud and patchouli: fall and winter nights
+  'Les Extraits Absolus Shadow': { range: [20, 55], kind: 'warm' }, // Ombre Nomade clone: oud, leather and raspberry over saffron: winter nights
 };
 
 /** How far (°F) feelsF sits outside the bottle's consensus range: 0 inside, null without one. */

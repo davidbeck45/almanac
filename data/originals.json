@@ -1,6 +1,6 @@
 {
   "source": "fragrantica.com, the originals that dupes in data/ are inspired by",
-  "fetched": "2026-11-28",
+  "fetched": "2026-12-19",
   "fragrances": [
     {
       "id": 97924,
@@ -3413,6 +3413,200 @@
         "clones": [
           99815
         ]
+      }
+    },
+    {
+      "id": 49755,
+      "name": "Ombre Nomade",
+      "brand": "Louis Vuitton",
+      "year": 2018,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Louis-Vuitton/Ombre-Nomade-49755.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.49755.2x.webp",
+      "rating": 4.2543,
+      "ratingVotes": 7451,
+      "accords": {
+        "amber": 100,
+        "warm spicy": 80,
+        "smoky": 69,
+        "oud": 68,
+        "rose": 66,
+        "leather": 59,
+        "woody": 59,
+        "fruity": 56
+      },
+      "seasonVotes": {
+        "winter": 4626,
+        "spring": 1029,
+        "summer": 509,
+        "fall": 3350
+      },
+      "timeVotes": {
+        "day": 1154,
+        "night": 4090
+      },
+      "season": {
+        "winter": 0.486,
+        "spring": 0.108,
+        "summer": 0.054,
+        "fall": 0.352
+      },
+      "dayNight": {
+        "day": 0.22,
+        "night": 0.78
+      },
+      "notes": {
+        "all": [
+          "Agarwood (Oud)",
+          "Rose",
+          "Incense",
+          "Raspberry",
+          "Saffron",
+          "Amberwood",
+          "Benzoin",
+          "Birch",
+          "Geranium"
+        ]
+      },
+      "noteVotes": {
+        "Agarwood (Oud)": 1000,
+        "Rose": 800,
+        "Incense": 784,
+        "Raspberry": 720,
+        "Saffron": 656,
+        "Amberwood": 640,
+        "Benzoin": 608,
+        "Birch": 584,
+        "Geranium": 199
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/Louis_Vuitton/Ombre_Nomade",
+        "longevity": 9.4,
+        "sillage": 9.2,
+        "votes": 5861,
+        "occasion": {
+          "Evening": 0.39,
+          "Night Out": 0.37,
+          "Leisure": 0.13,
+          "Daily": 0.06,
+          "Business": 0.05
+        },
+        "occasionVotes": 3048
+      },
+      "like": {
+        "season": {
+          "winter": 0.317,
+          "spring": 0.218,
+          "summer": 0.149,
+          "fall": 0.317
+        },
+        "night": 0.574
+      },
+      "performance": {
+        "longevity": 4.5223,
+        "sillage": 3.4175,
+        "votes": 5428
+      },
+      "sentiment": {
+        "hate": 392,
+        "dislike": 520,
+        "ok": 562,
+        "like": 1304,
+        "love": 4673
+      },
+      "about": {
+        "value": {
+          "avg": 2.09,
+          "votes": 4933
+        },
+        "owners": {
+          "have": 11999,
+          "had": 1940,
+          "want": 16078
+        },
+        "crowdGender": {
+          "lean": 0.64,
+          "votes": 5256
+        },
+        "popularity": {
+          "all": 45291,
+          "recent": 17938
+        },
+        "perfumers": [
+          "Jacques Cavallier Belletrud"
+        ],
+        "line": "Les Parfums Louis Vuitton",
+        "pros": [
+          {
+            "text": "Long-lasting with good projection",
+            "up": 1207,
+            "down": 20
+          },
+          {
+            "text": "Deep, refined scent with great character",
+            "up": 1117,
+            "down": 31
+          },
+          {
+            "text": "Masterfully blended, high-quality olfactory work",
+            "up": 1054,
+            "down": 59
+          }
+        ],
+        "cons": [
+          {
+            "text": "Expensive price point",
+            "up": 1254,
+            "down": 47
+          },
+          {
+            "text": "Too heavy for lovers of light scents",
+            "up": 1173,
+            "down": 41
+          }
+        ],
+        "smellsLike": [
+          {
+            "id": 49753,
+            "up": 938,
+            "down": 230
+          }
+        ],
+        "alsoLiked": [
+          55040,
+          1826,
+          40816,
+          50239,
+          62615,
+          61856,
+          68415,
+          39314,
+          84109,
+          1825
+        ],
+        "flags": [
+          "polarizing"
+        ]
+      },
+      "extras": {
+        "value": 2.1,
+        "safe": 21,
+        "keep": 0.12,
+        "lean": 0.64,
+        "now": 99,
+        "like": [
+          49753
+        ],
+        "family": [
+          49753
+        ],
+        "alt": [],
+        "flags": [
+          "polarizing"
+        ],
+        "owners": 11999,
+        "reach": 0.35,
+        "clones": []
       }
     },
     {

@@ -89,10 +89,14 @@ test('David’s wardrobe: workhorses lead a large share, and the bottles daily p
   assert.equal(roleOf(roles, 'Sticky Fingers'), 'specialist');
   assert.equal(roleOf(roles, 'Vintage Radio'), 'specialist');
   assert.ok(roles.bottles.find(b => b.bottle.name === 'Sticky Fingers').leads.some(s => s.title === 'Formal on cold and cool nights'));
-  // A leader with a near equal behind it reads as replaceable.
+  // Night Out on cold nights is Les Extraits Absolus Shadow's, a point over Hawas Elixir: Terra led it,
+  // with Hawas Elixir right behind, until Shadow came in (December 2026), and leads nothing now.
+  const shadow = roles.bottles.find(b => b.bottle.name === 'Les Extraits Absolus Shadow');
+  assert.equal(shadow.role, 'specialist');
+  assert.match(shadow.text, /^Leads 2% of what you wear: Night Out on cold nights\./);
   const terra = roles.bottles.find(b => b.bottle.name === 'Terra');
   assert.equal(terra.role, 'backup');
-  assert.match(terra.text, /^Leads 2% of what you wear: Night Out on cold nights\. Hawas Elixir is right behind/);
+  assert.match(terra.text, /^In the mix for \d+% of what you wear, never first\./);
   // The bench says where it comes closest and who leads there, as the buy check's Covered does.
   const bench = roles.bottles.filter(b => b.role === 'bench');
   for (const b of bench) {
@@ -248,12 +252,12 @@ test('the pool’s report carries the roles, switched-off bottles apart, as plai
 test('Insights’ card groups the bottles by role, a few to a group, each row opening its page', () => {
   const plain = rolesJSON(roles);
   const html = rolesHTML(plain);
-  // Four groups in role order, three rows each where a role holds more than four (a group of four, as
-  // his specialists are, shows whole).
+  // Four groups in role order, three rows each where a role holds more than four (a group of four
+  // shows whole; his five specialists show three).
   assert.deepEqual([...html.matchAll(/data-role="(\w+)"/g)].map(m => m[1]), ['workhorse', 'specialist', 'backup', 'bench']);
   const rows = h => (h.match(/class="row wrap role-row/g) ?? []).length;
-  assert.equal(rows(html), 3 + 4 + 3 + 1);
-  assert.match(html, /<p class="muted small role-sum">6 of your 33 bottles lead 56% of what you wear\./);
+  assert.equal(rows(html), 3 + 3 + 3 + 1);
+  assert.match(html, /<p class="muted small role-sum">6 of your 34 bottles lead 56% of what you wear\./);
   assert.match(html, /data-action="ins-roles-all" data-value="workhorse" aria-controls="ins-roles-workhorse" aria-expanded="false">[^]*?Show 3 more<span class="visually-hidden"> workhorses<\/span>/);
   assert.ok(!/data-value="bench"/.test(html), 'a short group has no toggle');
   // Every row is one button that opens the bottle, with its share as words beside the bar.
@@ -266,7 +270,7 @@ test('Insights’ card groups the bottles by role, a few to a group, each row op
   for (const m of html.matchAll(/--lead:([\d.]+);--mix:([\d.]+)/g)) assert.ok(+m[1] <= +m[2] + 1e-9 && +m[2] <= 1, m[0]);
   // A role shown whole lists every bottle and offers the way back.
   const open = rolesHTML(plain, { open: new Set(['backup']) });
-  assert.equal(rows(open), 3 + 4 + 22 + 1);
+  assert.equal(rows(open), 3 + 3 + 22 + 1);
   assert.match(open, /data-value="backup"[^>]*aria-expanded="true">[^]*?Show fewer/);
   assert.ok(!/°|\d\s*F\b|undefined|NaN/.test(open), 'no temperature, nothing unfilled');
   // Bottles that cover nothing close the card; with no roles there is no card.

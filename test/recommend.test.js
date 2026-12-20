@@ -53,7 +53,7 @@ test('names match as the app searches them: any apostrophe, whole words for a sh
 test('--exclude refuses a term that takes out most of the wardrobe, and an empty one stops plainly', () => {
   const broad = cli('--loc', '40.7,-74', '--exclude', 'French Avenue', '--slot', 'night');
   assert.equal(broad.status, 1);
-  assert.match(broad.stderr, /--exclude "French Avenue" matches 5 bottles \(Amber Empire, .+\); give more of the name/);
+  assert.match(broad.stderr, /--exclude "French Avenue" matches 6 bottles \(Amber Empire, .+\); give more of the name/);
   const letter = cli('--loc', '40.7,-74', '--exclude', 'a', '--slot', 'night', '--json');
   assert.equal(letter.status, 0, letter.stderr);
   assert.match(letter.stderr, /"a" matches no bottle/);

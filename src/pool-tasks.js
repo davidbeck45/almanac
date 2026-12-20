@@ -185,9 +185,10 @@ const ownedKey = owned => JSON.stringify(owned, (k, v) => (UNSCORED.has(k) ? und
 const aboutOf = (cache, id) => (/^\d+$/.test(String(id)) ? loadAbout(id, cache.load).catch(() => null) : Promise.resolve(null));
 
 // A record with its about data attached when its signals need it: a
-// visitor's bottle outside the pool (src/candidates.js).
+// visitor's bottle outside the pool (src/candidates.js). Only an r/ record
+// can lack it: a built one newer than the dataset has none to load.
 async function withAbout(cache, record, pool) {
-  if (record.extras || record.about || poolRowOf(record, pool.byId)) return record;
+  if (record.extras || record.about || record.source !== 'fragrantica' || poolRowOf(record, pool.byId)) return record;
   const about = await aboutOf(cache, record.id);
   return about ? { ...record, about } : record;
 }

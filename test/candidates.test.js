@@ -67,7 +67,8 @@ test('about data stands in for the pool’s signals', () => {
 
 test('a visitor’s bottles from r/ read their signals from the pool, else their about data', async () => {
   const library = fragranticaLibrary(load);
-  for (const built of [wardrobe, brooke]) {
+  // A bottle newer than the dataset has no r/ row for a visitor to load.
+  for (const built of [wardrobe.filter(f => f.about), brooke]) {
     const loaded = await library.records(built.map(f => String(f.id)));
     const plain = built.map(f => loaded.get(String(f.id)));
     assert.ok(plain.every(r => r && !r.extras));

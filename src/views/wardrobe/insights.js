@@ -727,9 +727,10 @@ const unownedOf = (lib, mix) => lib.styles.STYLES.filter(s => s.kind === 'scent'
 /**
  * The owned dataset bottles whose smells-like votes doubles can't read: they
  * came from r/ (added to Mine, a shared link) without the pool's signals
- * (`extras`) or about data. Ids.
+ * (`extras`) or about data. Ids. A built bottle newer than the dataset has
+ * neither, and the pool has no row to send for it, so it isn't asked for.
  */
-export const needsSignals = owned => owned.filter(f => !f.extras && !f.about && /^\d+$/.test(String(f.id))).map(f => String(f.id));
+export const needsSignals = owned => owned.filter(f => f.source === 'fragrantica' && !f.extras && !f.about && /^\d+$/.test(String(f.id))).map(f => String(f.id));
 
 // The style mix and doubles read only the owned bottles: worked out once per
 // wardrobe. Doubles wait (undefined) for the pool's rows of the bottles

@@ -136,7 +136,7 @@ def build(raw: dict, row: dict | None = None) -> dict:
         "dayNight": {"day": round(wear["day"] / time_total, 3), "night": round(wear["night"] / time_total, 3)},
         **({"sentiment": raw["likes"]} if "likes" in raw else {}),
         "notes": {tier: [note_case(n) for n in names] for tier, names in raw["notes"].items()},
-        **({"noteVotes": {note_case(n): v for n, v in raw["noteVotes"].items()}} if raw.get("noteVotes") else {}),
+        **({"noteVotes": {note_case(n): max(0, v) for n, v in raw["noteVotes"].items()}} if raw.get("noteVotes") else {}),
     }
 
 

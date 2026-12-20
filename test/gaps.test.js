@@ -445,8 +445,9 @@ test('the buy check calls twins redundant, gap fillers good and divisive bottles
     assert.equal(overlap.link, dupe.text);
   }
   const tobacco = buyCheck(records.find(r => r.name === 'Tobacco Vanille'), ctx);
-  assert.equal(tobacco.verdict, 'Covered', 'one point better than Terra fills nothing');
-  assert.match(tobacco.reasons[0], /^It would barely beat your Terra for /);
+  // It beat his Terra by a point for a night out in the cold until Les Extraits Absolus Shadow (December 2026).
+  assert.equal(tobacco.verdict, 'Covered', 'nothing it would add');
+  assert.match(tobacco.reasons[0], /^Your Les Extraits Absolus Shadow outdoes it even for Night Out on cold nights/);
   // A new direction he doesn't need isn't called a duplicate: he's covered there. Dior Homme Intense projects
   // as much as Sauvage, so lasting the working day only just edges his best for the office in the cold (by too
   // little to fill anything), where Encre Noire, a quiet vetiver that lasts, fills it. His best there is Détour

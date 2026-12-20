@@ -203,6 +203,14 @@
         {
           "id": 113595,
           "consensus": 34.2
+        },
+        {
+          "id": 147041,
+          "consensus": 34.2,
+          "via": [
+            "Absolu Aventus 2023",
+            "Ombre Nomade"
+          ]
         }
       ],
       "like": {
@@ -3707,6 +3715,14 @@
           ]
         },
         {
+          "id": 147041,
+          "consensus": 48.1,
+          "via": [
+            "Imagination",
+            "Ombre Nomade"
+          ]
+        },
+        {
           "id": 94713,
           "consensus": 34.2,
           "via": [
@@ -4182,6 +4198,184 @@
           99849
         ]
       }
+    },
+    {
+      "id": 147041,
+      "name": "Les Extraits Absolus Shadow",
+      "brand": "French Avenue",
+      "year": 2026,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/French-Avenue/Les-Extraits-Absolus-Shadow-147041.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.147041.2x.webp",
+      "rating": 4.72,
+      "ratingVotes": 75,
+      "accords": {
+        "leather": 100,
+        "oud": 89,
+        "fruity": 84,
+        "amber": 79,
+        "warm spicy": 75,
+        "sweet": 68,
+        "animalic": 65,
+        "woody": 61,
+        "fresh spicy": 61,
+        "rose": 55
+      },
+      "seasonVotes": {
+        "winter": 58,
+        "spring": 20,
+        "summer": 14,
+        "fall": 41
+      },
+      "timeVotes": {
+        "day": 29,
+        "night": 48
+      },
+      "season": {
+        "winter": 0.436,
+        "spring": 0.15,
+        "summer": 0.105,
+        "fall": 0.308
+      },
+      "dayNight": {
+        "day": 0.377,
+        "night": 0.623
+      },
+      "sentiment": {
+        "love": 63,
+        "like": 7,
+        "ok": 3,
+        "dislike": 0,
+        "hate": 2
+      },
+      "notes": {
+        "top": [
+          "Saffron",
+          "Geranium",
+          "Ginger"
+        ],
+        "mid": [
+          "Oud",
+          "Raspberry",
+          "Guaiac Wood"
+        ],
+        "base": [
+          "Leather",
+          "Amber",
+          "Musk"
+        ]
+      },
+      "noteVotes": {
+        "Oud": 17,
+        "Raspberry": 16,
+        "Leather": 15,
+        "Amber": 14,
+        "Saffron": 13,
+        "Guaiac Wood": 9,
+        "Geranium": 8,
+        "Musk": 0,
+        "Ginger": 0
+      },
+      "original": {
+        "id": 49755,
+        "name": "Ombre Nomade",
+        "brand": "Louis Vuitton",
+        "url": "https://www.fragrantica.com/perfume/Louis-Vuitton/Ombre-Nomade-49755.html",
+        "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.49755.2x.webp",
+        "rating": 4.2543,
+        "ratingVotes": 7451,
+        "seasonVotes": {
+          "winter": 4626,
+          "spring": 1029,
+          "summer": 509,
+          "fall": 3350
+        },
+        "timeVotes": {
+          "day": 1154,
+          "night": 4090
+        },
+        "season": {
+          "winter": 0.486,
+          "spring": 0.108,
+          "summer": 0.054,
+          "fall": 0.352
+        },
+        "dayNight": {
+          "day": 0.22,
+          "night": 0.78
+        },
+        "extras": {
+          "value": 2.1,
+          "safe": 21,
+          "keep": 0.12,
+          "lean": 0.64,
+          "now": 99,
+          "like": [
+            49753
+          ],
+          "family": [
+            49753
+          ],
+          "alt": [],
+          "flags": [
+            "polarizing"
+          ],
+          "owners": 11999,
+          "reach": 0.35
+        },
+        "siblings": [],
+        "parfumo": {
+          "url": "https://www.parfumo.com/Perfumes/Louis_Vuitton/Ombre_Nomade",
+          "longevity": 9.4,
+          "sillage": 9.2,
+          "votes": 5861,
+          "occasion": {
+            "Evening": 0.39,
+            "Night Out": 0.37,
+            "Leisure": 0.13,
+            "Daily": 0.06,
+            "Business": 0.05
+          },
+          "occasionVotes": 3048
+        },
+        "performance": {
+          "longevity": 4.5223,
+          "sillage": 3.4175,
+          "votes": 5428
+        }
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/french-avenue/shadow",
+        "longevity": 8.9,
+        "sillage": 8.7,
+        "votes": 19,
+        "occasion": {
+          "Night Out": 0.33,
+          "Evening": 0.33,
+          "Business": 0.14,
+          "Daily": 0.1,
+          "Leisure": 0.1
+        },
+        "occasionVotes": 21
+      },
+      "layeredWith": [
+        {
+          "id": 95181,
+          "consensus": 48.1,
+          "via": [
+            "Ombre Nomade",
+            "Imagination"
+          ]
+        },
+        {
+          "id": 98689,
+          "consensus": 34.2,
+          "via": [
+            "Ombre Nomade",
+            "Absolu Aventus 2023"
+          ]
+        }
+      ]
     },
     {
       "id": 94713,
