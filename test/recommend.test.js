@@ -47,7 +47,7 @@ test('names match as the app searches them: any apostrophe, whole words for a sh
   assert.deepEqual(matchBottles(fragrances, 'a'), []);
   assert.deepEqual(matchBottles(fragrances, 'e'), []);
   assert.deepEqual(matchBottles(fragrances, 'ch').map(f => f.name), ['CH Men Prive']);
-  assert.deepEqual(matchBottles(fragrances, 'oud').map(f => f.name), ['Barakkat Satin Oud', 'Glorious Oud Royal Blanc']);
+  assert.deepEqual(matchBottles(fragrances, 'oud').map(f => f.name), ['Noir Illuminé', 'Barakkat Satin Oud', 'Glorious Oud Royal Blanc']);
 });
 
 test('--exclude refuses a term that takes out most of the wardrobe, and an empty one stops plainly', () => {

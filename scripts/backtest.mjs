@@ -557,6 +557,7 @@ export const CONSENSUS = {
   'Florilegium': { range: [25, 60], kind: 'warm' }, // animalic tuberose over civet, oud, incense and honey: cool to cold nights
   'Pheromones': { range: [25, 62], kind: 'warm' }, // elemi, cardamom and labdanum over musk and vanilla: fall to early spring
   'Madagascar Le Baume Vanille': { range: [15, 55], kind: 'warm' }, // rum, clove and cinnamon over vanilla: winter
+  'Noir Illuminé': { range: [25, 58], kind: 'warm' }, // cardamom, plum and cinnamon over oud and patchouli: fall and winter nights
 };
 
 /** How far (°F) feelsF sits outside the bottle's consensus range: 0 inside, null without one. */

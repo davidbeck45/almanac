@@ -1,6 +1,6 @@
 {
   "source": "fragrantica.com/@doeszen wardrobe (Have)",
-  "fetched": "2026-11-28",
+  "fetched": "2026-12-19",
   "fragrances": [
     {
       "id": 98689,
@@ -929,6 +929,180 @@
         ],
         "owners": 5157,
         "reach": 0.83,
+        "clones": []
+      }
+    },
+    {
+      "id": 57948,
+      "name": "Noir Illuminé",
+      "brand": "Amouroud",
+      "year": 2019,
+      "gender": "women and men",
+      "url": "https://www.fragrantica.com/perfume/Amouroud/Noir-Illumine-57948.html",
+      "thumb": "https://fimgs.net/mdimg/perfume-thumbs/dark-m.57948.2x.webp",
+      "rating": 3.9796,
+      "ratingVotes": 49,
+      "accords": {
+        "warm spicy": 100,
+        "woody": 62,
+        "fruity": 62,
+        "floral": 57,
+        "aromatic": 55,
+        "oud": 52,
+        "patchouli": 49,
+        "cinnamon": 47
+      },
+      "seasonVotes": {
+        "winter": 20,
+        "spring": 18,
+        "summer": 4,
+        "fall": 21
+      },
+      "timeVotes": {
+        "day": 14,
+        "night": 19
+      },
+      "season": {
+        "winter": 0.317,
+        "spring": 0.286,
+        "summer": 0.063,
+        "fall": 0.333
+      },
+      "dayNight": {
+        "day": 0.424,
+        "night": 0.576
+      },
+      "notes": {
+        "top": [
+          "Cardamom",
+          "Plum",
+          "Cinnamon",
+          "Ginger"
+        ],
+        "mid": [
+          "Passion Flower",
+          "Jasmine",
+          "Carnation",
+          "Carrot Seeds"
+        ],
+        "base": [
+          "Agarwood (Oud)",
+          "Patchouli",
+          "Sandalwood",
+          "Vetiver"
+        ]
+      },
+      "noteVotes": {
+        "Cardamom": 1000,
+        "Plum": 579,
+        "Cinnamon": 495,
+        "Ginger": 410,
+        "Passion Flower": 495,
+        "Jasmine": 410,
+        "Carnation": 326,
+        "Carrot Seeds": 158,
+        "Agarwood (Oud)": 663,
+        "Patchouli": 579,
+        "Sandalwood": 495,
+        "Vetiver": 158
+      },
+      "parfumo": {
+        "url": "https://www.parfumo.com/Perfumes/Amouroud/noir-illumine",
+        "longevity": 8.3,
+        "sillage": 7.6,
+        "votes": 8,
+        "occasion": {
+          "Night Out": 0.376,
+          "Evening": 0.376,
+          "Leisure": 0.248
+        },
+        "occasionVotes": 8
+      },
+      "like": {
+        "season": {
+          "winter": 0.438,
+          "spring": 0.118,
+          "summer": 0.065,
+          "fall": 0.379
+        },
+        "night": 0.756
+      },
+      "performance": {
+        "longevity": 3.7333,
+        "sillage": 2.8056,
+        "votes": 30
+      },
+      "sentiment": {
+        "hate": 3,
+        "dislike": 4,
+        "ok": 5,
+        "like": 16,
+        "love": 21
+      },
+      "about": {
+        "value": {
+          "avg": 2.22,
+          "votes": 27
+        },
+        "owners": {
+          "have": 80,
+          "had": 15,
+          "want": 98
+        },
+        "crowdGender": {
+          "lean": -0.07,
+          "votes": 31
+        },
+        "popularity": {
+          "all": 379,
+          "recent": 57
+        },
+        "perfumers": [],
+        "line": "Elixir Collection",
+        "pros": [],
+        "cons": [],
+        "smellsLike": [
+          {
+            "id": 1018,
+            "up": 34,
+            "down": 5
+          },
+          {
+            "id": 20566,
+            "up": 5,
+            "down": 1
+          }
+        ],
+        "alsoLiked": [
+          31383,
+          1018,
+          10464,
+          53641,
+          62615,
+          1801,
+          46633,
+          57946,
+          1822,
+          16939
+        ],
+        "flags": []
+      },
+      "extras": {
+        "value": 2.6,
+        "safe": 17,
+        "keep": 0.048,
+        "lean": -0.07,
+        "now": 0,
+        "like": [
+          1018
+        ],
+        "family": [
+          1018
+        ],
+        "alt": [],
+        "flags": [],
+        "owners": 80,
+        "reach": 0.89,
         "clones": []
       }
     },
