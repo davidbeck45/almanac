@@ -10,7 +10,7 @@ import { smellOf } from '../../blend.js';
 import { esc, plural, shortDate, toastName, dotted } from '../../ui.js';
 import { icon, img, messageHTML, sectionHead, matchBadge } from '../../ui/components.js';
 import { askPool, warmPool } from '../../app/pool.js';
-import { state, findRecord, nowSlot, poolInputs, ownedIn } from '../../app/state.js';
+import { state, findRecord, nowSlot, poolInputs, ownedIn, countedWears } from '../../app/state.js';
 import { loadWants, saveWants, setWant, hasWant, setNote, MAX_NOTE } from '../../wishlist.js';
 import {
   libNow, loadLib, libFailed, likedFor, inputsKey, ownable, repaint, listLoading, verdictBadge, verdictOf, verdictRank, fillsHTML, OWNED_WORD,
@@ -200,7 +200,7 @@ export function wishlistHTML({ items, busy = false, error = '', reload = false, 
 function todayFor(record) {
   const p = nowSlot();
   if (!record || !p) return null;
-  const [entry] = rank([record], p.win, p.win.slot, { history: state.history, todayISO: p.win.dateISO });
+  const [entry] = rank([record], p.win, p.win.slot, { history: countedWears(), todayISO: p.win.dateISO });
   return entry ? { entry, slot: p.win.slot } : null;
 }
 

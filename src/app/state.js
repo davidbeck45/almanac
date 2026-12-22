@@ -38,6 +38,7 @@ const prefsHeld = () => ({
   stillSky: state.stillSky || undefined,
   wornSpan: state.wornSpan === 30 ? undefined : state.wornSpan,
   welcomed: state.welcomed || undefined,
+  bestFit: state.bestFit || undefined,
 });
 // The prefs this tab last read or saved. Another open tab saves its own, so
 // a save writes only what changed here since over what's stored: a style
@@ -66,6 +67,7 @@ function fromPrefs(prefs) {
     stillSky: prefs.stillSky === true,
     wornSpan: prefs.wornSpan === 90 || prefs.wornSpan === 365 ? prefs.wornSpan : 30,
     welcomed: prefs.welcomed === true,
+    bestFit: prefs.bestFit === true,
   };
 }
 
@@ -137,6 +139,10 @@ export const state = {
   wornSpan: stored.wornSpan,
   // Now's welcome to a first visit was answered or waved off (setWelcomed).
   welcomed: stored.welcomed,
+  // The Best fit switch (Now, the Week and Occasion; setBestFit): picks at
+  // home go by fit alone, so a bottle worn yesterday can be today's pick and
+  // day and night can share one (planWindows' `rotate: false`). Saved in prefs.
+  bestFit: stored.bestFit,
   // Discover's search: `draft` is the field as typed, `query` what was last
   // searched; `offline` the library's error when only local matches came back.
   discover: { draft: null, query: '', results: null, busy: false, error: '', offline: '' },
@@ -256,14 +262,28 @@ export function addToMine(record) {
 // (planTies'), which lead the pick's page's shelf, since its board names them
 // without a link. A list ranked for somewhere other than home (a trip, the
 // Occasion pane's other city) carries its `place`, where a wear logged from
-// it happened.
+// it happened. One ranked by fit alone (the Best fit switch) carries
+// `rotate: false`, so a bottle ranked on its own beside it (its page, out of
+// the list) leaves recent wears out too.
 
 const SLOT_ORDER = { day: 0, night: 1 };
 export const byTime = (a, b) => a.dateISO.localeCompare(b.dateISO) || SLOT_ORDER[a.slot] - SLOT_ORDER[b.slot];
 
-export function storeContext(key, win, occasion, ranked, { event = Boolean(win.occasion), pick = null, ties = [], place = null } = {}) {
-  state.contexts[key] = { win, occasion, ranked, event, pick, ties, place, entries: new Map(ranked.map(r => [r.fragrance.id, r])) };
+export function storeContext(key, win, occasion, ranked, { event = Boolean(win.occasion), pick = null, ties = [], place = null, rotate = true } = {}) {
+  state.contexts[key] = { win, occasion, ranked, event, pick, ties, place, rotate, entries: new Map(ranked.map(r => [r.fragrance.id, r])) };
 }
+
+/**
+ * The Best fit switch, saved in prefs: on, Now, the Week and Occasion pick
+ * by fit alone, a bottle worn yesterday and all (state.bestFit).
+ */
+export function setBestFit(on) {
+  state.bestFit = Boolean(on);
+  savePrefs();
+}
+
+/** The wears that set a bottle back in a list ranked at home: the journal's, or none with the Best fit switch on. */
+export const countedWears = () => (state.bestFit ? [] : state.history);
 
 // Rankings put a bottle left on the shelf a month first when it's within
 // reach of the top (the engine's rotation nudge: "Not worn in 34 days").
@@ -271,11 +291,13 @@ export function storeContext(key, win, occasion, ranked, { event = Boolean(win.o
 // or another place, where the journal can't say what's idle then. A window
 // planned for this occasion (`event`) ranks as the plan ranks it (rankEvent:
 // the best for it, recent wears or not), so the two agree. `place`: where
-// the window is, when it isn't home.
+// the window is, when it isn't home. With the Best fit switch on every
+// window ranks so: no wear counts and nothing is nudged.
 export function rankContext(key, win, occasion, { nudge = true, event = false, place = null } = {}) {
-  const ranked = event ? rankEvent(rankedFragrances(), win, occasion)
+  const rotate = !state.bestFit;
+  const ranked = event || !rotate ? rankEvent(rankedFragrances(), win, occasion)
     : rank(rankedFragrances(), win, win.slot, { occasion, history: state.history, todayISO: win.dateISO, nudge });
-  storeContext(key, win, occasion, ranked, { event, pick: ranked[0] ?? null, place });
+  storeContext(key, win, occasion, ranked, { event, pick: ranked[0] ?? null, place, rotate });
   return ranked;
 }
 
@@ -312,7 +334,9 @@ const weekWindows = () => withStoredEvents(week(state.forecast, state.wx?.at).fl
 // after today's (`state.after`, unless it's an event, which `ahead` has):
 // it's never shown, but planTies leaves its pick out of the last window's
 // ties, as the Week does, so the two name the same ones. A later window
-// can't change an earlier one's pick (planWindows goes in time order).
+// can't change an earlier one's pick (planWindows goes in time order). With
+// the Best fit switch on, each window is planned by fit alone (planWindows'
+// `rotate: false`), as the Week's are.
 export function computeToday() {
   if (!state.wx || !rankedFragrances().length) {
     state.today = null;
@@ -325,12 +349,13 @@ export function computeToday() {
   const later = last && state.forecast ? weekWindows().filter(w => byTime(w, last) > 0) : [];
   const ahead = state.events.length ? later.filter(w => w.occasion) : [];
   const after = later[0] && !later[0].occasion ? [later[0]] : [];
-  const plan = planWindows(rankedFragrances(), [...today, ...after, ...ahead], { history: state.history, nudge: true, nowISO: todayISO() });
+  const rotate = !state.bestFit;
+  const plan = planWindows(rankedFragrances(), [...today, ...after, ...ahead], { history: state.history, nudge: rotate, rotate, nowISO: todayISO() });
   state.after = after.length ? plan[today.length] : null;
   state.ahead = plan.slice(today.length + after.length);
   state.today = {};
   for (const p of plan.slice(0, today.length)) {
-    storeContext(p.win.slot, p.win, p.win.occasion ?? null, p.ranked, { pick: p.pick });
+    storeContext(p.win.slot, p.win, p.win.occasion ?? null, p.ranked, { pick: p.pick, rotate });
     state.today[p.win.slot] = p;
   }
 }
@@ -356,16 +381,17 @@ export function nowSlot() {
 export function computeWeek() {
   const days = week(state.forecast, state.wx?.at);
   const windows = withStoredEvents(days.flatMap(d => [d.day, d.night].filter(Boolean)), state.events);
-  const plan = planWindows(rankedFragrances(), windows, { history: state.history, nudge: true, nowISO: todayISO() });
+  const rotate = !state.bestFit;
+  const plan = planWindows(rankedFragrances(), windows, { history: state.history, nudge: rotate, rotate, nowISO: todayISO() });
   // Each window's toss-ups (src/contrast.js planTies), today's the same as
   // Now's: it plans the window after today's too (computeToday).
-  const ties = planTies(plan, { history: state.history });
+  const ties = planTies(plan, { history: state.history, rotate });
   const byWindow = new Map(plan.map((p, i) => [`${p.win.dateISO}:${p.win.slot}`, { ...p, ties: ties[i] }]));
   const slotPlan = win => {
     if (!win) return null;
     const p = byWindow.get(`${win.dateISO}:${win.slot}`);
     const ctx = `w:${win.dateISO}:${win.slot}`;
-    storeContext(ctx, p.win, p.win.occasion ?? null, p.ranked, { pick: p.pick, ties: p.ties.map(t => t.entry) });
+    storeContext(ctx, p.win, p.win.occasion ?? null, p.ranked, { pick: p.pick, ties: p.ties.map(t => t.entry), rotate });
     return { ...p, ctx, worn: wornIn(state.history, win.dateISO, win.slot)?.id === p.pick.fragrance.id };
   };
   return days.map(d => ({ ...d, day: slotPlan(d.day), night: slotPlan(d.night) }));

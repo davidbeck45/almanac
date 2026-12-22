@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rank, groupTiers, targetSeasonWeights, calendarSeason, rotationPenalty, restReason, savedReason, eventPhrase, planWindows, comfortRange, dewPointF, targetHeaviness, steadyShares, votedOccasionFit, scoreOf, occasionRaw, occasionPart, occasionWeights, seasonFit, timeFit, SEASONS, votedShares, performanceLevel, fadesEarly, PLAN_MARGIN, OTHER_SLOT } from '../src/engine.js';
+import { rank, groupTiers, targetSeasonWeights, calendarSeason, rotationPenalty, restReason, savedReason, eventPhrase, planWindows, rankEvent, comfortRange, dewPointF, targetHeaviness, steadyShares, votedOccasionFit, scoreOf, occasionRaw, occasionPart, occasionWeights, seasonFit, timeFit, SEASONS, votedShares, performanceLevel, fadesEarly, PLAN_MARGIN, OTHER_SLOT } from '../src/engine.js';
 import { occasionById } from '../src/occasions.js';
 import { heaviness } from '../src/accords.js';
 import { predictedShares } from '../src/custom.js';
@@ -855,6 +855,57 @@ test('an event wants the best bottle: wears before it don’t count there, its o
   const two = planWindows(fragrances, eventWeek({ '2026-10-02 night': 'formal', '2026-10-03 night': 'formal' }));
   assert.equal(two[3].pick.fragrance.id, best.id);
   assert.equal(two[5].pick.fragrance.id, best.id);
+});
+
+test('by fit alone (`rotate: false`) every window takes its own best, worn the night before or not', () => {
+  const windows = eventWeek();
+  const best = windows.map(w => rank(fragrances, w, w.slot, { todayISO: w.dateISO })[0]);
+  // The first window's best, worn the night before; and a bottle idle long enough to be nudged.
+  const history = [{ id: best[0].fragrance.id, date: '2026-09-30', slot: 'night' }, { id: best[1].fragrance.id, date: '2026-07-01', slot: 'day' }];
+  const turns = planWindows(fragrances, windows, { history, nudge: true });
+  assert.notEqual(turns[0].pick.fragrance.id, best[0].fragrance.id, 'taking turns, it sits out');
+  const plan = planWindows(fragrances, windows, { history, nudge: true, rotate: false });
+  plan.forEach((p, i) => {
+    const at = `${p.win.dateISO} ${p.win.slot}`;
+    assert.deepEqual(Object.keys(p), ['win', 'ranked', 'pick'], 'the shape every plan has');
+    assert.equal(p.pick.fragrance.id, best[i].fragrance.id, at);
+    assert.equal(p.pick.score, best[i].score, `${at}: scored as rank() scores it`);
+    assert.deepEqual(p.ranked, rankEvent(fragrances, windows[i]), `${at}: ranked as an event is`);
+    assert.ok(p.ranked.every(r => r.parts.rotation === 0 && !r.nudged && !r.parts.saved), at);
+    assert.ok(!p.ranked.some(r => r.reasons.some(x => /^(Worn|Picked|Already|Not worn|Saved)/.test(x.text))), at);
+  });
+  // The weather repeats, so its best does: a bottle for the days, one for the nights.
+  const worn = list => new Set(list.map(p => p.pick.fragrance.id)).size;
+  assert.ok(worn(plan) <= 2, `${worn(plan)} bottles by fit alone`);
+  assert.ok(worn(turns) >= 6, `${worn(turns)} taking turns`);
+  // Day and night share a bottle when it's the best for both.
+  const same = ['day', 'night'].map(slot => ({ ...hotHumidDay, dateISO: '2026-08-05', slot }));
+  const only = fragrances.filter(f => ['Essence de Blanc', 'Cream Velvet', 'Terra'].includes(f.name));
+  assert.deepEqual(names(planWindows(only, same, { rotate: false }).map(p => p.pick)), ['Essence de Blanc', 'Essence de Blanc']);
+});
+
+test('by fit alone, what he wore stays its window’s pick, an event takes its own best and his stars still count', () => {
+  const windows = eventWeek({ '2026-10-03 night': 'formal' });
+  const at = windows.findIndex(w => w.occasion);
+  const formal = rankEvent(fragrances, windows[at]);
+  const plan = planWindows(fragrances, windows, { rotate: false });
+  assert.equal(plan[at].pick.fragrance.id, formal[0].fragrance.id);
+  assert.deepEqual(plan[at].ranked, formal);
+  // Its bottle isn't held back for it: the windows before rank it where its fit puts it.
+  for (const p of plan.slice(0, at)) assert.deepEqual(p.ranked, rankEvent(fragrances, p.win, null), `${p.win.dateISO} ${p.win.slot}`);
+  // A wear logged in the plan is that window's pick and sets nothing back after it.
+  const other = plan[0].ranked.at(-1).fragrance;
+  const logged = planWindows(fragrances, windows, { history: [{ id: other.id, date: '2026-10-01', slot: 'day' }], rotate: false });
+  assert.equal(logged[0].pick.fragrance.id, other.id);
+  assert.deepEqual(logged[0].ranked, plan[0].ranked, 'the ranking stays what fits');
+  assert.deepEqual(logged.slice(1), plan.slice(1));
+  // An occasion for the whole plan goes on every window without its own.
+  const office = planWindows(fragrances, windows, { occasion: occasionById('office'), rotate: false });
+  assert.deepEqual(office[0].ranked, rankEvent(fragrances, windows[0], occasionById('office')));
+  assert.equal(office[at].pick.fragrance.id, formal[0].fragrance.id, 'the event keeps its own');
+  // Rated 1★, the best fit there is still isn't the pick.
+  const loathed = fragrances.map(f => (f.id === plan[0].pick.fragrance.id ? { ...f, personal: { rating: 1, longevity: 0, sillage: 0 } } : f));
+  assert.notEqual(planWindows(loathed, windows, { rotate: false })[0].pick.fragrance.id, plan[0].pick.fragrance.id);
 });
 
 test('a saved bottle is said in plain words, no temperature', () => {

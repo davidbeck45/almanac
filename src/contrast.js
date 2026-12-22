@@ -97,11 +97,15 @@ export function tiesFor(pick, ranked, { skip = [] } = {}) {
  * events' picks and any bottle worn or planned within the rotation window
  * before it, and an event's for an occasion outside TIE_OCCASIONS has none.
  * A window with a wear logged in `history` has none: the choice is made.
+ * `rotate: false` reads a plan made by fit alone (planWindows' own option,
+ * the Best fit switch): each window stands on its own there, so its ties
+ * leave out nothing a neighbour or a recent wear holds.
  */
-export function planTies(plan, { history = [] } = {}) {
+export function planTies(plan, { history = [], rotate = true } = {}) {
   const worn = history.filter(h => !h.planned);
   return plan.map((p, i) => {
     if (worn.some(h => h.date === p.win.dateISO && h.slot === p.win.slot) || !tiesNews(p.win.occasion)) return [];
+    if (!rotate) return tiesFor(p.pick, p.ranked);
     const skip = [plan[i - 1], plan[i + 1]].map(q => q?.pick?.fragrance.id).filter(id => id != null);
     if (p.win.occasion) {
       for (const q of plan) if (q !== p && q.win.occasion && q.pick) skip.push(q.pick.fragrance.id);
@@ -136,13 +140,14 @@ export const whenOf = win => (/^(Today|Tonight|Tomorrow)\b/.test(win?.label ?? '
  * tiesFor a list ranked on its own (the Occasion card's): none once a wear
  * is logged for the window in `history`, and for a window ranked as an
  * event (`event`: rankEvent, no rotation), none worn or planned within the
- * rotation window before it either, as planTies has it. None for an
- * `occasion` outside TIE_OCCASIONS.
+ * rotation window before it either, as planTies has it, unless the list
+ * was ranked by fit alone (`rotate: false`, the Best fit switch). None for
+ * an `occasion` outside TIE_OCCASIONS.
  */
-export function rankedTies(ranked, win, { history = [], event = false, occasion = null } = {}) {
+export function rankedTies(ranked, win, { history = [], event = false, occasion = null, rotate = true } = {}) {
   const worn = history.filter(h => !h.planned);
   if (worn.some(h => h.date === win.dateISO && h.slot === win.slot) || !tiesNews(occasion)) return [];
-  const skip = event ? ranked.filter(r => rotationPenalty(r.fragrance.id, history, win.dateISO, win.slot).penalty > 0).map(r => r.fragrance.id) : [];
+  const skip = event && rotate ? ranked.filter(r => rotationPenalty(r.fragrance.id, history, win.dateISO, win.slot).penalty > 0).map(r => r.fragrance.id) : [];
   return tiesFor(ranked[0], ranked, { skip });
 }
 

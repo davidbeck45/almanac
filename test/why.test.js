@@ -140,7 +140,7 @@ test('a pick that isn’t first in its list names the bottles above it, each wit
 });
 
 test('--why is a mode of its own: it reads a window’s flags and stops on the rest with a sentence', async () => {
-  const all = { why: 'Liam', loc: '1,2', date: '2026-11-05', slot: 'night', occasion: 'date', events: 'x', journal: 'x', exclude: 'x', demo: true, json: true };
+  const all = { why: 'Liam', loc: '1,2', date: '2026-11-05', slot: 'night', occasion: 'date', events: 'x', best: true, journal: 'x', exclude: 'x', demo: true, json: true };
   assert.equal(misread(all), null);
   assert.equal(modeOf(all), 'why');
   for (const [args, message] of [

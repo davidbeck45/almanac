@@ -22,6 +22,7 @@ import { compareIds, routeHash } from '../app/router.js';
 import { askPool } from '../app/pool.js';
 import {
   state, findRecord, inSource, activeFragrances, library, keepBottles, nowSlot, findBottles, poolInputs, rankedFragrances,
+  countedWears,
 } from '../app/state.js';
 import { familyOf } from './bottle-dupes.js';
 import { checkPair, describeBottle } from '../blend.js';
@@ -95,7 +96,7 @@ function entriesFor(win, ready, { occasion = null, ctxKey = null } = {}) {
   const ctx = ctxKey && !occasion ? state.contexts[ctxKey] : null;
   const listed = ctx && ctx.win === win ? ready.map(f => ctx.entries.get(f.id)).filter(Boolean) : [];
   const rest = ready.filter(f => !listed.some(e => e.fragrance.id === f.id));
-  const alone = rest.length ? rank(applySkin(rest, loadSkin()), win, win.slot, { occasion, history: state.history, todayISO: win.dateISO }) : [];
+  const alone = rest.length ? rank(applySkin(rest, loadSkin()), win, win.slot, { occasion, history: countedWears(), todayISO: win.dateISO }) : [];
   return [...listed, ...alone].sort((a, b) => b.score - a.score);
 }
 

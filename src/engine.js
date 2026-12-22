@@ -1113,7 +1113,8 @@ export function rank(fragrances, conditions, slot, opts = {}) {
  * planWindows plans it: for its occasion, with no rotation and no nudge. A
  * wedding wants the best bottle, so neither a wear in the days before nor
  * the plan around it sets one back there (the Occasion pane ranks a planned
- * window the same way).
+ * window the same way). With the app's Best fit switch on every window is
+ * ranked so (planWindows' `rotate: false`), a daily one with `occasion` null.
  */
 export function rankEvent(fragrances, win, occasion = win.occasion) {
   return rank(fragrances, win, win.slot, { occasion, todayISO: win.dateISO });
@@ -1139,19 +1140,26 @@ export function rankEvent(fragrances, win, occasion = win.occasion) {
  * Two events can share their best bottle. The note is said as on
  * opts.nowISO, the plan's today (default: its first window's date), so
  * tomorrow's day window on Now says "Saved for a date tomorrow night".
+ * opts.rotate (default true): false plans by fit alone, the app's Best fit
+ * switch and the CLI's --best: every window is ranked as an event's is
+ * (rankEvent), so no wear in the days before and no pick earlier in the plan
+ * sets a bottle back, nothing is nudged or saved for an event, and one
+ * bottle can take window after window. A wear logged for a window still
+ * makes it that window's pick, and your stars still count.
  * Returns [{ win, ranked, pick }].
  */
 export function planWindows(fragrances, windows, opts = {}) {
-  const { occasion = null, history = [], nudge = false, nowISO = windows[0]?.dateISO } = opts;
+  const { occasion = null, history = [], nudge = false, nowISO = windows[0]?.dateISO, rotate = true } = opts;
   const loggedIn = win => history.find(h => h.date === win.dateISO && h.slot === win.slot);
-  // Each event's pick, fixed before the windows around it are planned.
-  const events = windows.flatMap((win, i) => {
-    if (!win.occasion) return [];
-    const ranked = rankEvent(fragrances, win);
+  // A window on its own: its best bottle (rankEvent), or the one logged in it.
+  const alone = win => {
+    const ranked = rankEvent(fragrances, win, win.occasion ?? occasion);
     const logged = loggedIn(win);
-    const pick = (logged && ranked.find(r => r.fragrance.id === logged.id)) ?? ranked[0] ?? null;
-    return [{ i, win, ranked, pick, logged }];
-  });
+    return { win, ranked, logged, pick: (logged && ranked.find(r => r.fragrance.id === logged.id)) ?? ranked[0] ?? null };
+  };
+  if (!rotate) return windows.map(alone).map(({ win, ranked, pick }) => ({ win, ranked, pick }));
+  // Each event's pick, fixed before the windows around it are planned.
+  const events = windows.flatMap((win, i) => (win.occasion ? [{ i, ...alone(win) }] : []));
   // An event's pick counts as planned for the windows after it, not for the
   // day before a night event, where it's saved and keeps its score.
   const eventPlans = events.filter(e => e.pick && !e.logged).map(e => ({ i: e.i, entry: { id: e.pick.fragrance.id, date: e.win.dateISO, slot: e.win.slot, planned: true } }));

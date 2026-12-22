@@ -136,6 +136,23 @@ test('an event’s ties leave out the other events’ picks and what was worn or
   }
 });
 
+test('by fit alone (`rotate: false`) each window’s ties stand on their own', () => {
+  const window = (win, ...names) => {
+    const ranked = names.map((name, i) => entry(name, 0.88 - i * 0.001));
+    return { win, ranked, pick: ranked[0] };
+  };
+  const day = window({ dateISO: '2026-10-30', slot: 'day', label: 'Today' }, 'Legacy', 'Aristo', 'Cedrus Blanc');
+  const night = window({ dateISO: '2026-10-30', slot: 'night', label: 'Tonight', occasion: { id: 'formal' } }, 'Aristo', 'Terra', 'Rifaaqat');
+  const date = window({ dateISO: '2026-10-31', slot: 'night', label: 'Tomorrow night', occasion: { id: 'date' } }, 'Terra', 'Amber Empire');
+  const plan = [day, night, date];
+  const history = [{ id: named('Terra').id, date: '2026-10-29', slot: 'night' }];
+  const of = ties => ties.map(list => list.map(t => t.entry.fragrance.name));
+  assert.deepEqual(of(planTies(plan, { history })), [['Cedrus Blanc'], ['Rifaaqat'], []]);
+  // Tonight's Aristo is as good today, and Terra tonight, worn last night or not.
+  assert.deepEqual(of(planTies(plan, { history, rotate: false })), [['Aristo', 'Cedrus Blanc'], ['Terra', 'Rifaaqat'], []], 'a date night still names none');
+  assert.deepEqual(of(planTies(plan, { history: [{ id: 'x', date: '2026-10-30', slot: 'day' }], rotate: false }))[0], [], 'he’s chosen');
+});
+
 test('the tie line says who suits the window just as well, with their tags, or both tags once', () => {
   const t = (name, tags) => ({ entry: { fragrance: { name } }, tags });
   assert.equal(tieLine([], { label: 'Today' }), '');
@@ -163,6 +180,7 @@ test('a list ranked on its own has ties until a wear is logged, and an event’s
   const before = [{ id: named('Amber Empire').id, date: '2026-10-28', slot: 'night' }];
   assert.deepEqual(rankedTies(ranked, win, { history: before, event: true }).map(t => t.entry.fragrance.name), ['Liquid Brun']);
   assert.equal(rankedTies(ranked, win, { history: before }).length, 2, 'ranked with rotation, its penalty would say so itself');
+  assert.equal(rankedTies(ranked, win, { history: before, event: true, rotate: false }).length, 2, 'by fit alone, no wear counts');
 });
 
 // ---------- Beside the pick ----------

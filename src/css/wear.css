@@ -220,7 +220,9 @@
 .slot-head { display: flex; align-items: center; gap: var(--s-3); margin-bottom: var(--s-4); }
 .slot-thumb { width: 78px; height: 54px; flex: none; overflow: hidden; border-radius: var(--r-control); box-shadow: 0 0 0 1px var(--border-subtle); }
 .slot-thumb svg { width: 100%; height: 100%; }
-.slot-title { display: grid; gap: var(--s-1); min-width: 0; }
+.slot-title { display: grid; flex: 1; gap: var(--s-1); min-width: 0; }
+.slot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); }
+.slot-top h2 { min-width: 0; }
 .slot-title h2 { display: flex; align-items: flex-start; gap: var(--s-2); font-family: var(--display); font-size: var(--fs-title-3); line-height: var(--lh-title-3); font-weight: 600; letter-spacing: -0.01em; }
 .slot-title h2 svg { width: 18px; height: 18px; flex: none; margin-top: 3px; color: var(--ambient); }
 .slot-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
@@ -230,6 +232,12 @@
 .slot-line .wx svg { width: 16px; height: 16px; }
 .slot-title h2 > span { min-width: 0; }
 .slot-typical { padding: 0 var(--s-2); border-radius: var(--r-chip); border: 1px dashed var(--border-strong); color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-footnote); font-weight: 500; }
+
+/* The Best fit switch, at the end of a card's title row: its words are part
+   of the control, 44px tall for a thumb but laid out at the switch's own
+   26px, so the head stays as short as it was. */
+.best-fit { position: relative; display: inline-flex; flex: none; align-items: center; gap: var(--s-2); min-height: var(--hit); margin-block: calc((26px - var(--hit)) / 2); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.best-fit .switch { margin-right: 0; }
 
 /* The pick: an inset card washed in its top accord's color. */
 .pick {
@@ -472,6 +480,10 @@
 /* "+2 as good", in a row and in the columns alike. */
 .wk-tie { color: var(--text-secondary); font-weight: 400; font-variant-numeric: tabular-nums; }
 .wk-tie svg { color: var(--ambient); }
+/* The Week's line on how it was planned, with the Best fit switch it follows
+   beside it (under Plan), or below it where the line would run too narrow. */
+.wk-how { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.wk-how p { flex: 1 1 200px; }
 /* Under the list, what its marks mean: a key each, wrapping as it must. */
 .wk-legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
 .wk-legend span { display: inline-flex; align-items: center; gap: var(--s-1); }

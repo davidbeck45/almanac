@@ -142,6 +142,8 @@ test('a flag its mode doesn\'t read stops with what to do instead, not a quiet a
     [{ layer: 'all', date: '2026-11-05' }, /^--date needs a place with --layer/],
     [{ describe: 'Liam', city: 'Paris' }, /^--city doesn't apply to --describe$/],
     [{ find: 'vanilla', occasion: 'date' }, /^--occasion doesn't apply to --find$/],
+    [{ loc: '40.7,-74', pack: true, best: true }, /^--best ranks picks by fit alone \(today's, --week, --date or --why\); a trip's few bottles take turns$/],
+    [{ layer: 'all', best: true }, /^--best ranks picks by fit alone \(today's, --week, --date or --why\), not --layer$/],
     [{ city: 'Paris', loc: '48.9,2.3' }, /not both$/],
   ]) assert.match(misread(args) ?? 'answered', message, JSON.stringify(args));
   assert.deepEqual([modeOf({ check: 'X', style: 'skin' }), modeOf({ loc: '1,2', date: '2026-11-05' }), modeOf({ loc: '1,2' })], ['check', 'date', null]);

@@ -23,7 +23,7 @@ import {
 } from '../ui/components.js';
 import {
   state, activeFragrances, hiddenIn, viewingDemo, knownBottles, findRecord, journalData, library, findBottles,
-  fullRecords, collectionLabel, deviceToday, todayISO, sourceRecords, updateMine,
+  fullRecords, collectionLabel, deviceToday, todayISO, sourceRecords, updateMine, countedWears,
 } from '../app/state.js';
 import { warmPool } from '../app/pool.js';
 import { whenPhrase } from './wear/when.js';
@@ -199,14 +199,15 @@ export function ownedHTML({ tab, demo, mine, shared, hidden, filter = '', confir
 // What the list on screen has to sort by: Now's window as planned, the
 // journal's last wears up to Worn's today, and the device's ratings. The
 // bottles switched off are scored for that window as rank() scores any
-// bottle there (their stars and recent wears counted, no plan around them),
+// bottle there (their stars counted, and their recent wears as Now counts
+// them, no plan around them),
 // so Fits now can stand each where it would rank; not for a window planned
 // for an occasion, which ranks its own way (rankEvent).
 const ownedBy = () => {
   const today = wornToday(), skin = loadSkin(), now = nowSlot();
   const hidden = hiddenIn(viewingDemo());
   const off = now && !now.win.occasion ? sourceRecords().filter(f => hidden.has(f.id)) : [];
-  const out = off.length ? rank(applySkin(off, skin), now.win, now.win.slot, { history: state.history, todayISO: now.win.dateISO, holdBack: false }) : [];
+  const out = off.length ? rank(applySkin(off, skin), now.win, now.win.slot, { history: countedWears(), todayISO: now.win.dateISO, holdBack: false }) : [];
   return { fit: now && { win: now.win, ranked: now.ranked, pick: now.pick, out }, lastWorn: journalStats(state.history, today).lastWorn, skin, todayISO: today };
 };
 

@@ -7,7 +7,7 @@
 // wear/when.js, and the place and date pickers both use in wear/pickers.js.
 // Styles: src/css/wear.css.
 import { renderScene, stagePoint, skyLight } from '../scene.js';
-import { calendarSeason, eventPhrase, isDisliked, PLAN_MARGIN } from '../engine.js';
+import { calendarSeason, eventPhrase, isDisliked, rotationPenalty, PLAN_MARGIN } from '../engine.js';
 import { OCCASIONS, occasionById } from '../occasions.js';
 import { sprayGuide } from '../spray.js';
 import { blendSprays } from '../blend.js';
@@ -19,14 +19,15 @@ import { toggleWear, wearStamp, wornIn, partnerOf, journalStats, journalFreshnes
 import { parseEventText, loadEvents } from '../events.js';
 import { WINDOWS } from '../weather.js';
 import { routeHash, go } from '../app/router.js';
-import { esc, cap, temp, deg, plural, shortDate, weekdayShort, windowRange, feelWords, displayReasons, moveText, ratedText, listLabel, sprayLine } from '../ui.js';
+import { esc, cap, temp, deg, plural, shortDate, weekdayShort, windowRange, feelWords, displayReasons, moveText, ratedText, listLabel, relativeDay, sprayLine } from '../ui.js';
 import {
   icon, img, slotIcon, wxIcon, wxIconFor, messageHTML, skeletonHTML, reasonsList, chips, matchBadge, shelfHTML,
-  wearButton, segHTML, starsHTML, sharedBannerHTML, accordColor, sectionHead, sheetFrame,
+  wearButton, segHTML, starsHTML, switchHTML, sharedBannerHTML, accordColor, sectionHead, sheetFrame,
 } from '../ui/components.js';
 import {
   state, savePrefs, activeFragrances, sourceRecords, rankedFragrances, nowSlot, todaySlots, todayPlan, computeToday, computeWeek,
   rankContext, canWear, wornId, nowHour, readClock, findRecord, eventAt, setEvent, todayISO, firstVisit, setWelcomed,
+  setBestFit, countedWears,
 } from '../app/state.js';
 import * as trip from './wear/trip.js';
 import * as when from './wear/when.js';
@@ -134,9 +135,10 @@ export function heroHTML({ loc, wx, loading, error, updating, slow = false }, { 
 
 // ---------- Cards ----------
 
-// A window's head: its name (or `title`), then the hours set apart from the
+// A window's head: its name (or `title`), with `aside` (markup: the Best fit
+// switch) at the far end of its row, then the hours set apart from the
 // weather; typical weather (a date past the forecast) says so.
-export function slotHeadHTML(win, hour, { id, thumb = false, title = null } = {}) {
+export function slotHeadHTML(win, hour, { id, thumb = false, title = null, aside = '' } = {}) {
   const scene = thumb ? `<div class="slot-thumb">${renderScene({
     phase: win.slot === 'day' ? 'day' : 'night',
     category: win.category,
@@ -148,13 +150,55 @@ export function slotHeadHTML(win, hour, { id, thumb = false, title = null } = {}
     theme: theme(),
   })}</div>` : '';
   const weather = [win.condition, `feels ${deg(win.feelsF)}`, ...feelWords(win)].join(', ');
+  const name = `<h2${id ? ` id="${id}"` : ''}>${slotIcon(win.slot)}<span>${esc(title ?? win.label)}</span></h2>`;
   return `<header class="slot-head">
     ${scene}
     <div class="slot-title">
-      <h2${id ? ` id="${id}"` : ''}>${slotIcon(win.slot)}<span>${esc(title ?? win.label)}</span></h2>
+      ${aside ? `<div class="slot-top">${name}${aside}</div>` : name}
       <p class="slot-line"><span class="slot-time">${esc(windowRange(win, hour))}</span><span class="slot-wx">${wxIconFor(win)}<span>${esc(weather)}</span></span>${win.typical ? '<span class="slot-typical">Typical weather</span>' : ''}</p>
     </div>
   </header>`;
+}
+
+/**
+ * The Best fit switch (state.js setBestFit), one setting shown on Now, the
+ * Week and Occasion: off, bottles take turns, one worn lately giving way to
+ * another that suits nearly as well; on, every window shows its top match,
+ * worn yesterday or not. Its words are its label, so a tap on them flips it.
+ */
+export function bestFitHTML(on) {
+  const what = 'On, picks are the top match even if you wore it lately. Off, bottles take turns.';
+  return `<label class="best-fit" title="${esc(what)}"><span aria-hidden="true">Best fit</span>${switchHTML({ on, label: 'Best fit', action: 'best-fit', id: 'best-fit', describedBy: 'best-fit-note' })}<span class="visually-hidden" id="best-fit-note">${esc(what)}</span></label>`;
+}
+
+/**
+ * When a pick was last worn, if rotation would have counted it: "Worn
+ * yesterday", which a card says in the nudge's place with Best fit on. The
+ * window's own wear isn't one (the card says Wearing). '' with none.
+ */
+export function wornLately(id, win, history, today) {
+  const { daysAgo } = rotationPenalty(id, history, win.dateISO, win.slot);
+  return daysAgo === null ? '' : `Worn ${relativeDay(shiftISO(win.dateISO, -daysAgo), today)}`;
+}
+
+/**
+ * What flipping Best fit did, as a sentence. On, it's the answer the switch
+ * was flipped for: "Best fit tonight: Cream Velvet.", or that the pick was
+ * that already; off, whose turn it is. `where`: the window in words
+ * ("tonight", "for a date on Friday night"); `pick`: the bottle its card
+ * shows now, `was` the one it showed before, `best` the window's top match;
+ * `worn`: he's wearing the pick, whose card stays up whatever ranks first.
+ * For the Week, `changed` counts the picks that moved.
+ */
+export function bestFitSaid(on, { where = '', pick = null, was = null, best = pick, worn = false, changed = null } = {}) {
+  if (changed !== null) {
+    const moved = `${plural(changed, 'pick')} changed`;
+    if (on) return changed ? `Best fit for the week: ${moved}.` : 'The week’s picks are already the best fit.';
+    return `Bottles take turns again${changed ? `: ${moved}` : ''}.`;
+  }
+  if (!on) return `Bottles take turns again${worn ? '' : `: ${pick.name} ${where}`}.`;
+  if (worn) return pick.id === best.id ? `You’re wearing the best fit ${where}: ${pick.name}.` : `Best fit ${where}: ${best.name}. You’re wearing ${pick.name}.`;
+  return best.id === was?.id ? `${best.name} is already the best fit ${where}.` : `Best fit ${where}: ${best.name}.`;
 }
 
 // A bottle the rotation nudge put first (src/engine.js NUDGE_AFTER) says so
@@ -197,8 +241,9 @@ export function tiesHTML(ties, win, ctx, { when } = {}) {
 // window as well (`ties`, in `win`), the bottle it's layered with once he's
 // wearing a pair (`layered`, markup) and Now's question about the pick, when
 // it asks one (`ask`, markup); elsewhere (`full`) it shows the photo and name
-// too, and the ties as suiting `tieWhen` ("formal wear") just as well.
-export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicker = '', spray = null, event = null, ties = [], win = null, tieWhen, ask = '', praise = '', layered = '' } = {}) {
+// too, and the ties as suiting `tieWhen` ("formal wear") just as well. With
+// Best fit on, `lately` says when he last wore it (wornLately).
+export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicker = '', spray = null, event = null, ties = [], win = null, tieWhen, ask = '', praise = '', layered = '', lately = '' } = {}) {
   const f = entry.fragrance;
   const wash = `--accord:${accordColor(Object.keys(f.accords)[0])}`;
   const open = (cls, inner, label = '') => `<button class="${cls}" data-action="open" data-ctx="${esc(ctx)}" data-id="${esc(f.id)}"${label ? ` aria-label="${esc(label)}"` : ''}>${inner}</button>`;
@@ -207,7 +252,7 @@ export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicke
     return `<div class="pick" style="${wash}">
       <div class="pick-top">${matchBadge(entry)}${open('btn tertiary compact', `Details${icon.chevron}`, `Details for ${f.name}`)}</div>
       ${eventTagHTML(event, { clear: true })}
-      ${nudgeHTML(nudgeOf(entry))}
+      ${nudgeHTML(nudgeOf(entry) ?? lately)}
       ${reasonsList(reasonsOf(entry, 3), 'lead')}
       ${tiesHTML(ties, win, ctx)}
       ${chips(f.accords)}
@@ -223,7 +268,7 @@ export function pickHTML(entry, ctx, worn, { canWear = true, full = false, kicke
       ${kicker ? `<p class="kicker">${worn === f.id ? 'Wearing' : esc(kicker)}</p>` : ''}
       <h3 class="pick-name">${open('pick-name-btn', `<span class="clamp">${esc(f.name)}</span>`)}</h3>
       <p class="brand">${esc(f.brand)}</p>
-      ${nudgeHTML(nudgeOf(entry))}
+      ${nudgeHTML(nudgeOf(entry) ?? lately)}
       ${reasonsList(reasonsOf(entry, 2), 'lead')}
       ${tiesHTML(ties, win, ctx, { when: tieWhen })}
       ${chips(f.accords)}
@@ -265,7 +310,7 @@ export function pickPraiseHTML(f, wear) {
 // button that brings its shelf up. A landmark named by its window, with no
 // heading of its own: under the card's h2 ("Today") a heading here would
 // file tonight's bottle, and the shelf after it, under today.
-export function nextWindowHTML({ win, pick }, worn, hour) {
+export function nextWindowHTML({ win, pick }, worn, hour, { lately = '' } = {}) {
   const f = pick.fragrance;
   const open = (cls, inner, label = '') => `<button class="${cls}" data-action="open" data-ctx="${esc(win.slot)}" data-id="${esc(f.id)}"${label ? ` aria-label="${esc(label)}"` : ''}>${inner}</button>`;
   return `<aside class="next-window" aria-labelledby="next-title" style="--accord:${accordColor(Object.keys(f.accords)[0])}">
@@ -279,7 +324,7 @@ export function nextWindowHTML({ win, pick }, worn, hour) {
       </div>
     </div>
     ${eventTagHTML(win)}
-    ${nudgeHTML(nudgeOf(pick))}
+    ${nudgeHTML(nudgeOf(pick) ?? lately)}
     ${reasonsList(reasonsOf(pick, 2), 'compact')}
     <button class="btn tertiary compact next-more" data-action="slot" data-value="${esc(win.slot)}">${esc(`All picks for ${win.label.toLowerCase()}`)}${icon.chevron}</button>
   </aside>`;
@@ -472,7 +517,9 @@ function repeats(days) {
   return picks.some((id, i) => i > 0 && id === picks[i - 1]);
 }
 
-export function weekHTML(days) {
+// `bestFit`: whether the Best fit switch is on, which the head then draws and
+// its line follows; null draws none.
+export function weekHTML(days, { bestFit = null } = {}) {
   const nudged = days.some(d => d.day?.pick.nudged || d.night?.pick.nudged);
   const planned = days.some(d => d.day?.win?.occasion || d.night?.win?.occasion);
   // Only where the mark shows: an event's says what it's for instead.
@@ -483,11 +530,13 @@ export function weekHTML(days) {
       <div class="wk-wx">${wxIcon(d.category, d.condition)}<span class="wk-temps"><b>${deg(d.hiF)}</b><small>${deg(d.loF)}</small></span>${d.pop >= 30 ? `<span class="wk-pop">${d.pop}%<span class="visually-hidden"> chance of</span> rain</span>` : '<span class="wk-pop" aria-hidden="true">&nbsp;</span>'}</div>
       <div class="wk-picks">${weekPick(d.day, 'day', d.name)}${weekPick(d.night, 'night', d.name)}</div>
     </li>`).join('');
-  const how = repeats(days) ? 'Planned by how each day and night will feel.' : 'Planned by how each day and night will feel, so nothing repeats back to back.';
+  const how = bestFit ? 'The best fit for each day and night, repeats and all.'
+    : repeats(days) ? 'Planned by how each day and night will feel.' : 'Planned by how each day and night will feel, so nothing repeats back to back.';
+  const line = bestFit === null ? `<p>${how}</p>` : `<div class="wk-how"><p>${how}</p>${bestFitHTML(bestFit)}</div>`;
   return `<section class="card week" aria-labelledby="week-title">
-    ${sectionHead(`${icon.calendar}The week ahead`, `${weekPlanButton}<p>${how}</p>`, { id: 'week-title' })}
+    ${sectionHead(`${icon.calendar}The week ahead`, `${weekPlanButton}${line}`, { id: 'week-title' })}
     <ol class="wk-list${nudged || planned || tied ? ' marked' : ''}" style="--days:${days.length}">${rows}</ol>
-    ${weekLegendHTML({ nudged, tied, planned })}
+    ${weekLegendHTML({ nudged, tied, planned, saves: !bestFit })}
   </section>`;
 }
 
@@ -495,14 +544,15 @@ export function weekHTML(days) {
  * What the rows' marks mean, in one line under the list, each with the glyph
  * its rows use and only when a row has it: the clock of a bottle the
  * rotation nudge brought back, the scales of a window with equals, and what
- * a plan does to the days around it. Over the list, a line a mark, they
- * stood between the heading and today on a phone.
+ * a plan does to the days around it (nothing with Best fit on: `saves`
+ * false). Over the list, a line a mark, they stood between the heading and
+ * today on a phone.
  */
-export function weekLegendHTML({ nudged = false, tied = false, planned = false }) {
+export function weekLegendHTML({ nudged = false, tied = false, planned = false, saves = true }) {
   const keys = [
     nudged && `<span>${icon.clock}due a turn</span>`,
     tied && `<span>${icon.compare}others suit as well</span>`,
-    planned && `<span>${icon.calendar}a plan gets its best bottle, saved until then</span>`,
+    planned && `<span>${icon.calendar}a plan gets its best bottle${saves ? ', saved until then' : ''}</span>`,
   ].filter(Boolean);
   return keys.length ? `<p class="wk-legend">${keys.join('')}</p>` : '';
 }
@@ -542,8 +592,12 @@ export function laterPlans(events, rows) {
     .sort((a, b) => a.dateISO.localeCompare(b.dateISO) || (a.slot === 'day' ? -1 : 1) - (b.slot === 'day' ? -1 : 1));
 }
 
-/** "Plan the week": a choice per day and night, then the plans further out (`later`: laterPlans'). `said`: what the last choice did. */
-export function weekPlanSheetHTML(rows, { said = '', later = [] } = {}) {
+/**
+ * "Plan the week": a choice per day and night, then the plans further out
+ * (`later`: laterPlans'). `said`: what the last choice did. `saves`: the days
+ * before a plan leave its bottle be, as they do unless Best fit is on.
+ */
+export function weekPlanSheetHTML(rows, { said = '', later = [], saves = true } = {}) {
   const choice = (r, slot) => {
     const now = r[slot];
     if (now === null) return '<span class="wkp-over">Over</span>';
@@ -557,7 +611,7 @@ export function weekPlanSheetHTML(rows, { said = '', later = [] } = {}) {
     </div>`).join('');
   return sheetFrame('week-plan-title', `
     <h2 id="week-plan-title" class="sheet-title">Plan the week</h2>
-    <p class="muted small">Say what a day or night is for. It gets that occasion’s best bottle, and the days before leave the bottle be.</p>
+    <p class="muted small">Say what a day or night is for. It gets that occasion’s best bottle${saves ? ', and the days before leave the bottle be' : ''}.</p>
     <div class="wkp" role="group" aria-labelledby="week-plan-title">
       <div class="wkp-head" aria-hidden="true"><span></span><span>${icon.sun}Day</span><span>${icon.moon}Night</span></div>
       ${list}
@@ -718,6 +772,11 @@ function journalTeaser() {
 
 const banner = () => (state.shared ? sharedBannerHTML(state.shared, state.mine.records.length, { slim: true, confirm: state.armed === 'shared-save' }) : '');
 
+// The Best fit switch, where there are bottles to take turns, and when a
+// pick was last worn, said while it's on.
+const bestFitSwitch = () => (rankedFragrances().length > 1 ? bestFitHTML(state.bestFit) : '');
+const latelyFor = (pick, win) => (state.bestFit ? wornLately(pick.fragrance.id, win, state.history, todayISO()) : '');
+
 // Now's welcome to a first visit (state.js firstVisit): whose bottles the
 // picks come from, the way to one's own and to the guide. Add yours switches
 // to Mine, whose empty state has the ways to fill it; answered or waved
@@ -780,8 +839,9 @@ function guard() {
  * occasion (an event takes its own best) and their picks differ, the bottle
  * packTrip packs alone for the two (as the CLI's --pack --max 1 does), when
  * it suits both within PLAN_MARGIN of their best. Recent wears count as Now
- * counts them, a bottle the plan saves for an event later on sits out, and
- * the best is what Now ranks first (`holdBack`: never a 1★). Never one he
+ * counts them, a bottle the plan saves for an event later on sits out (with
+ * Best fit on neither does, as on Now), and the best is what Now ranks first
+ * (`holdBack`: never a 1★). Never one he
  * rates DISLIKED or lower, which Now never offers as a free choice (a
  * toss-up): packed alone, no bottle he likes suits both, so it says nothing.
  * Kept while its windows, bottles, wears and saved bottles stay the same: it
@@ -793,10 +853,10 @@ export function allDayPick() {
   const slots = todaySlots();
   if (slots.length !== 2 || slots.some(p => p.win.dateISO !== state.wx.todayISO || p.win.occasion || wornId(p.win))) return null;
   if (slots[0].pick.fragrance.id === slots[1].pick.fragrance.id) return null;
-  const saved = new Set(state.ahead.map(p => p.pick.fragrance.id));
-  const key = [slots[0].win, slots[1].win, rankedFragrances(), state.history, [...saved].join('\n')];
+  const saved = new Set(state.bestFit ? [] : state.ahead.map(p => p.pick.fragrance.id));
+  const key = [slots[0].win, slots[1].win, rankedFragrances(), state.history, state.bestFit, [...saved].join('\n')];
   if (allDayKept?.key.every((k, i) => k === key[i])) return allDayKept.pick;
-  const { bottles: [packed], uncovered } = packTrip(rankedFragrances().filter(f => !saved.has(f.id)), slots.map(p => p.win), { max: 1, history: state.history, holdBack: true });
+  const { bottles: [packed], uncovered } = packTrip(rankedFragrances().filter(f => !saved.has(f.id)), slots.map(p => p.win), { max: 1, history: countedWears(), holdBack: true });
   allDayKept = { key, pick: packed && !uncovered.length && !isDisliked(packed.record) ? packed.record : null };
   return allDayKept.pick;
 }
@@ -818,7 +878,7 @@ function nowPane(app) {
   const other = slots.find(p => p.win.slot !== win.slot);
   // Ties as the CLI finds them for the same plan, the week's later events
   // with it: none once he's wearing one.
-  const ties = planTies(todayPlan(), { history: state.history })[slots.findIndex(p => p.win === win)] ?? [];
+  const ties = planTies(todayPlan(), { history: state.history, rotate: !state.bestFit })[slots.findIndex(p => p.win === win)] ?? [];
   const ask = nowQuestion(pick, worn);
   // Wearing the pick, with no question in its place: a compliment can be noted on the wear.
   const logged = worn === pick.fragrance.id ? wornIn(state.history, win.dateISO, win.slot) : null;
@@ -829,13 +889,13 @@ function nowPane(app) {
   return `${banner()}${firstVisit() ? welcomeHTML() : ''}
     ${awayHTML}
     <section class="card slot" aria-labelledby="slot-title">
-      ${slotHeadHTML(win, nowHour(), { id: 'slot-title' })}
+      ${slotHeadHTML(win, nowHour(), { id: 'slot-title', aside: bestFitSwitch() })}
       <div class="now-picks">
         ${pickHTML(pick, win.slot, worn, {
-    canWear: canWear(win), spray: partner ? null : sprayGuide(pick.fragrance, win, win.occasion ?? null), event: win, ties, win, ask: ask.inPick, praise,
+    canWear: canWear(win), spray: partner ? null : sprayGuide(pick.fragrance, win, win.occasion ?? null), event: win, ties, win, ask: ask.inPick, praise, lately: latelyFor(pick, win),
     layered: partner ? pickLayeredHTML(partner, win.slot, blendSprays(pick.fragrance, partner, win, win.occasion ?? null)) : '',
   })}
-        ${other ? nextWindowHTML(other, wornId(other.win), nowHour()) : ''}
+        ${other ? nextWindowHTML(other, wornId(other.win), nowHour(), { lately: latelyFor(other.pick, other.win) }) : ''}
       </div>
       ${away ? '' : allDayHTML(allDayPick(), win.slot)}
       ${ask.below}
@@ -882,19 +942,32 @@ function occasionPane(app, route) {
   const planned = !when.when.place && eventAt(win)?.occasion === occasion.id;
   const ranked = rankContext('occ', win, occasion, { nudge: Boolean(ev.here), event: planned, place: when.when.place });
   const worn = wornId(win);
-  // A nudged pick isn't the best for it (that one leads Also good).
-  const kicker = ranked[0].nudged ? 'Due a wear' : `Best for ${phraseOf(occasion)}`;
   // The bottles that suit it as well: none once he's wearing one, and only
   // for an occasion where a tie is news (TIE_OCCASIONS: formal wear, the
   // office, a night in, the beach, bedtime and the holidays).
-  const ties = rankedTies(ranked, win, { history: state.history, event: planned, occasion });
+  const ties = rankedTies(ranked, win, { history: state.history, event: planned, occasion, rotate: !state.bestFit });
   return `${head}
     <section class="card slot" aria-labelledby="occ-title">
-      ${slotHeadHTML(win, ev.here ? nowHour() : -1, { id: 'occ-title', thumb: true, title: occasionHeading(route, ev) })}
-      ${pickHTML(ranked[0], 'occ', worn, { canWear: canWear(win, when.when.place), full: true, kicker, ties, win, tieWhen: phraseOf(occasion) })}
+      ${slotHeadHTML(win, ev.here ? nowHour() : -1, { id: 'occ-title', thumb: true, title: occasionHeading(route, ev), aside: bestFitSwitch() })}
+      ${pickHTML(ranked[0], 'occ', worn, {
+    canWear: canWear(win, when.when.place), full: true, kicker: occasionKicker(ranked, occasion), ties, win, tieWhen: phraseOf(occasion), lately: latelyFor(ranked[0], win),
+  })}
       ${occasionMoreHTML({ plan: plan ? when.planHTML(plan, when.todayThere()) : '', layer: ev.here && ranked.length > 1 ? occasionLayerHTML(occasion) : '' })}
       ${alsoHTML(ranked, ranked[0], 'occ', worn, `for ${phraseOf(occasion)}`)}
     </section>`;
+}
+
+/**
+ * What the pane calls its pick: "Best for a date", or "Pick for a date" when
+ * a better bottle gives way to it for having been worn lately (the one Best
+ * fit shows); one the nudge brought back is "Due a wear", as the best for it
+ * leads Also good.
+ */
+export function occasionKicker(ranked, occasion) {
+  const [top] = ranked;
+  if (top.nudged) return 'Due a wear';
+  const rested = r => r.score + r.parts.rotation;
+  return `${ranked.some(r => rested(r) > rested(top)) ? 'Pick' : 'Best'} for ${phraseOf(occasion)}`;
 }
 
 /** The way from an occasion's picks to the pairs that suit it (Wear › Layer with Dressing for set): today here only, as the pane's pairs are. */
@@ -932,7 +1005,7 @@ function weekPane(app, route) {
   const blocked = guard();
   if (blocked) return card + blocked;
   const days = computeWeek();
-  return banner() + card + (days.length ? weekHTML(days) : state.loading ? skeletonHTML(1) : noHoursHTML());
+  return banner() + card + (days.length ? weekHTML(days, { bestFit: rankedFragrances().length > 1 ? state.bestFit : null }) : state.loading ? skeletonHTML(1) : noHoursHTML());
 }
 
 // Packing for a trip (wear/trip.js): no forecast of your own needed, only bottles.
@@ -1081,6 +1154,33 @@ export const actions = {
     app.keepingFocus(el, '#app', app.render);
     // Wearing it asks for stars beside Wear this (askFor), maybe under the tab bar.
     if (worn && onNow) showAsk(app, '#app .pick .ask');
+  },
+  // Best fit, on Now, the Week and Occasion: the pane draws again by fit
+  // alone, or with bottles taking turns, and what that did is said. A toast
+  // says it only when it went on and nothing on screen shows it did: the pick
+  // is the one it was, or Now's hero, which names it, is scrolled away. (The
+  // toast lands over Wear this on a phone.)
+  'best-fit'(el, app) {
+    const pane = state.base?.pane;
+    const shown = () => state.contexts[pane === 'occasion' ? 'occ' : nowSlot()?.win.slot];
+    const weekPicks = () => Object.entries(state.contexts).filter(([key]) => key.startsWith('w:')).map(([key, c]) => [key, c.pick?.fragrance.id]);
+    const was = shown()?.pick?.fragrance, before = new Map(weekPicks());
+    setBestFit(!state.bestFit);
+    // A bottle page docked beside the page can be in one of the Week's
+    // lists, which only the Week and its own plan write again.
+    if (state.route?.dest === 'bottle' && state.forecast && state.wx) computeWeek();
+    app.keepingFocus(el, '#app', app.render);
+    const ctx = shown();
+    if (pane !== 'week' && !ctx?.pick) return;
+    if (pane === 'week') return app.announce(bestFitSaid(state.bestFit, { changed: weekPicks().filter(([key, id]) => before.get(key) !== id).length }));
+    const pick = ctx.pick.fragrance;
+    const said = bestFitSaid(state.bestFit, {
+      where: ctx.occasion ? `for ${eventPhrase({ ...ctx.win, occasion: ctx.occasion }, pane === 'occasion' ? when.todayThere() : todayISO())}` : whenOf(ctx.win),
+      pick, was, best: ctx.ranked[0].fragrance, worn: pane === 'now' && wornId(ctx.win) === pick.id,
+    });
+    const shows = pick.id !== was?.id && (pane !== 'now' || app.inSight(globalThis.document?.querySelector('.hero-pick')));
+    if (state.bestFit && !shows) app.showToast(`<span class="note">${esc(said)}</span>`);
+    else app.announce(said);
   },
   // The pick card's spray line: its bottle page, at the spray section. The
   // bottle flies from the hero when it's in view.
@@ -1261,7 +1361,7 @@ export const sheets = {
   'week-plan': s => {
     if (!state.forecast || !state.wx) return null;
     const rows = weekPlanRows(computeWeek(), eventAt);
-    return weekPlanSheetHTML(rows, { said: s.said ?? '', later: laterPlans(state.events, rows) });
+    return weekPlanSheetHTML(rows, { said: s.said ?? '', later: laterPlans(state.events, rows), saves: !state.bestFit });
   },
 };
 

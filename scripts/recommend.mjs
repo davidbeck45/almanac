@@ -4,6 +4,7 @@
 //   node scripts/recommend.mjs --loc "40.71,-74.01[,New York]" --exclude "Sauvage,Jake"
 //   node scripts/recommend.mjs --city "New York" --week   (day + night plan for the next 7 days)
 //   node scripts/recommend.mjs --city "New York" --week --events "2026-10-31 night formal"   (planned around it)
+//   node scripts/recommend.mjs --city "New York" --best   (by fit alone, whatever was worn lately; with --week, --date and --why too)
 //   node scripts/recommend.mjs --layer "Liquid Brun"       (what layers with it and what each blend smells like; --layer all for the best pairs)
 //   node scripts/recommend.mjs --layer "Liquid Brun" --city "New York" [--slot night] [--date 2026-11-07]   (for that weather)
 //   node scripts/recommend.mjs --layer all --occasion date   (the pairs whose blend suits an occasion)
@@ -102,7 +103,7 @@ const MODES = [
   ['find', []],
   ['pack', [...PLACE, 'from', 'to', 'max', 'occasion', 'slot', 'events']],
   ['spray', [...PLACE, 'date', 'slot', 'occasion']],
-  ['why', [...PLACE, 'occasion', 'slot', 'date', 'events']],
+  ['why', [...PLACE, 'occasion', 'slot', 'date', 'events', 'best']],
   ['check', [...PLACE, 'uses', 'value', 'no-value', 'style', 'mists']],
   ['gaps', [...PLACE, 'uses', 'value', 'no-value', 'mists', 'top']],
   ['roles', [...PLACE, 'uses']],
@@ -112,9 +113,9 @@ const MODES = [
   ['notes', [...FILTERS, 'top']],
   ['trending', [...FILTERS, 'top']],
   ['dupes', ['top']],
-  ['date', [...PLACE, 'occasion', 'slot', 'events', 'top']],
-  ['week', [...PLACE, 'occasion', 'slot', 'events']],
-  [null, [...PLACE, 'occasion', 'slot', 'events', 'top']],
+  ['date', [...PLACE, 'occasion', 'slot', 'events', 'top', 'best']],
+  ['week', [...PLACE, 'occasion', 'slot', 'events', 'best']],
+  [null, [...PLACE, 'occasion', 'slot', 'events', 'top', 'best']],
 ];
 const given = (args, key) => args[key] !== undefined && args[key] !== false;
 /** The mode parseArgs' values ask for: its flag (null for today's picks). */
@@ -146,6 +147,7 @@ function insteadOf(key, mode, name, args) {
   if (mode === 'why' && WHY_INSTEAD[key]) return WHY_INSTEAD[key];
   switch (key) {
     case 'events': return `--events goes with a plan (today's picks, --week, --date or --pack), not ${name}`;
+    case 'best': return `--best ranks picks by fit alone (today's, --week, --date or --why)${mode === 'pack' ? '; a trip\'s few bottles take turns' : `, not ${name}`}`;
     case 'week': return mode === 'date' ? '--date picks for one day; leave out --week' : off;
     case 'date': return mode === 'pack' ? `${off}; give the trip's dates with --from and --to` : `${off}; it goes with a place for that day's picks, --spray or --layer`;
     case 'from': case 'to': return `${off}; --from and --to give --pack its dates${mode === 'date' ? '' : ' (for one day\'s picks, use --date)'}`;
@@ -345,6 +347,7 @@ async function main() {
         exclude: { type: 'string', default: '' },
         json: { type: 'boolean', default: false },
         week: { type: 'boolean', default: false },
+        best: { type: 'boolean', default: false },
         layer: { type: 'string' },
         with: { type: 'string' },
         ideal: { type: 'string' },
@@ -460,11 +463,19 @@ async function main() {
       events.push({ dateISO: e.dateISO, slot: e.slot, occasion: o, stored: true });
     }
   }
+  // --best: by fit alone, as the app's Best fit switch ranks. No recent wear
+  // sets a bottle back, nothing is nudged or saved for an event, and each of
+  // a plan's windows takes its own best (planWindows' `rotate: false`). The
+  // journal's stars, switched-off bottles and planned events still count, and
+  // a wear logged for a window is still its pick.
+  const rotate = !args.best;
+  const counted = rotate ? history : [];
   // With a journal, a bottle left unworn for a month takes a slot it nearly wins.
-  const nudge = history.length > 0;
+  const nudge = counted.length > 0;
   // Plans say whether they counted recent wears (`journal` in the JSON: false,
   // or how current its wears are), and the text says so when they didn't, or
-  // when the newest wear is days old.
+  // when the newest wear is days old. With --best none are meant to count,
+  // and it says that instead (`best` in the JSON).
   // Read again by the place's own date once it's known (atPlace): late
   // evening here it's tomorrow in London, where last night's wear is two
   // days old, as the picks there count it.
@@ -473,6 +484,7 @@ async function main() {
     if (journal && dayISO) freshness = journalFreshness(history, dayISO);
   };
   const journalLine = () => {
+    if (!rotate) return 'By fit alone: what you\'ve worn lately doesn\'t count, so one bottle can take window after window.';
     if (!journal) return 'Not counting what you\'ve worn lately: send the app\'s Copy for Claude (Wardrobe › Worn) to fix that.';
     if (freshness.daysAgo >= 2) return `Newest wear in the journal: ${shortDate(freshness.newest)}, ${freshness.daysAgo} days ago; anything worn since isn't counted.`;
     return null;
@@ -511,6 +523,7 @@ async function main() {
           ...(date ? { date, weather: typical ? 'typical' : 'forecast' } : { now }),
           occasion: occasion?.id ?? null,
           journal: freshness || false,
+          ...(!rotate && { best: true }),
           bottle: { name: bottle.name, brand: bottle.brand, inspiredBy: inspiredBy(bottle), ...(Number.isFinite(bottle.personal?.rating) && { stars: bottle.personal.rating }), ...(switchedOff && { switchedOff: true }) },
           windows: windows.map(({ win, ...rest }) => rest),
         }, null, 2));
@@ -1197,7 +1210,7 @@ async function main() {
   // window ranked alone takes its top. None for a window whose occasion (its
   // event's, else --occasion) has ties that aren't news (TIE_OCCASIONS).
   const newsOnly = (result, ties) => ties.map((t, i) => (tiesNews(result[i].win?.occasion ?? occasion) ? t : []));
-  const tiesOf = (result, planned) => newsOnly(result, planned ? planTies(result, { history }) : result.map(r => tiesFor(r.pick, r.ranked)));
+  const tiesOf = (result, planned) => newsOnly(result, planned ? planTies(result, { history, rotate }) : result.map(r => tiesFor(r.pick, r.ranked)));
 
   // One date anywhere: the forecast's windows, or typical weather past them.
   // With --events on it, the date's windows are planned around them. The
@@ -1212,7 +1225,7 @@ async function main() {
     let result, windows, todayISO;
     try {
       if (wanted && !events.length) {
-        const picked = await picksFor(fragrances, { place, dateISO: args.date, slot: wanted, occasion, history, nudge, refusePast: true });
+        const picked = await picksFor(fragrances, { place, dateISO: args.date, slot: wanted, occasion, history: counted, nudge, refusePast: true });
         todayISO = picked?.todayISO;
         result = [picked].filter(Boolean).map(({ window: win, ranked }) => ({ win, ranked, pick: ranked[0] }));
       } else {
@@ -1222,7 +1235,7 @@ async function main() {
       weatherFailed(err, place, 'date', args.date);
     }
     atPlace(todayISO);
-    if (windows?.length) result = planWindows(fragrances, onWindows(windows, `--date ${args.date}`), { occasion, history, nudge: nudge && args.date <= todayISO, nowISO: todayISO });
+    if (windows?.length) result = planWindows(fragrances, onWindows(windows, `--date ${args.date}`), { occasion, history, nudge: nudge && args.date <= todayISO, rotate, nowISO: todayISO });
     if (!result?.length) fail(`No weather came back for ${args.date}`);
     if (sayWhy) return sayWhy(result, { place, todayISO, date: args.date });
     const typical = result.some(r => r.win.typical);
@@ -1234,6 +1247,7 @@ async function main() {
         weather: typical ? 'typical' : 'forecast',
         occasion: occasion?.id ?? null,
         journal: freshness || false,
+        ...(!rotate && { best: true }),
         slots: result.map((r, i) => slotJSON(r, ties[i])),
         ...(planLink && { planLink }),
       }, null, 2));
@@ -1257,8 +1271,8 @@ async function main() {
     const days = week(forecast);
     const wanted = slot ?? occasion?.slot ?? null;
     const windows = onWindows(days.flatMap(d => [d.day, d.night].filter(w => w && (!wanted || w.slot === wanted))), 'the week ahead');
-    const plan = planWindows(fragrances, windows, { occasion, history, nudge, nowISO: summarize(forecast).todayISO });
-    const ties = new Map(newsOnly(plan, planTies(plan, { history })).map((t, i) => [plan[i], t]));
+    const plan = planWindows(fragrances, windows, { occasion, history, nudge, rotate, nowISO: summarize(forecast).todayISO });
+    const ties = new Map(newsOnly(plan, planTies(plan, { history, rotate })).map((t, i) => [plan[i], t]));
     const pickFor = win => plan.find(p => p.win === win);
     const rows = days.map(d => ({ day: d, slots: windows.filter(w => w.dateISO === d.dateISO).map(pickFor) }))
       .filter(r => r.slots.length);
@@ -1267,6 +1281,7 @@ async function main() {
         place,
         occasion: occasion?.id ?? null,
         journal: freshness || false,
+        ...(!rotate && { best: true }),
         days: rows.map(({ day, slots }) => ({
           date: day.dateISO,
           name: day.name,
@@ -1312,22 +1327,22 @@ async function main() {
     const weekly = onWindows(week(forecast).flatMap(d => [d.day, d.night].filter(w => w && (!wanted || w.slot === wanted))), 'the week ahead');
     const later = weekly.filter(w => w.occasion && (!shown.length || byTime(w, shown.at(-1)) > 0));
     const next = nextOf(weekly);
-    const plan = planWindows(fragrances, [...withEvents(shown, events), ...next, ...later], { occasion, history, nudge, nowISO: wx.todayISO });
+    const plan = planWindows(fragrances, [...withEvents(shown, events), ...next, ...later], { occasion, history, nudge, rotate, nowISO: wx.todayISO });
     [result, after, ahead] = [plan.slice(0, shown.length), plan.slice(shown.length, shown.length + next.length), plan.slice(shown.length + next.length)];
   } else if (wanted) {
     result = shown.map(win => {
-      const ranked = rank(fragrances, win, win.slot, { occasion, history, nudge });
+      const ranked = rank(fragrances, win, win.slot, { occasion, history: counted, nudge });
       return { win, ranked, pick: ranked[0] };
     });
   } else {
     const next = nextOf(week(forecast).flatMap(d => [d.day, d.night].filter(Boolean)));
-    const plan = planWindows(fragrances, [...shown, ...next], { history, nudge });
+    const plan = planWindows(fragrances, [...shown, ...next], { history, nudge, rotate });
     [result, after] = [plan.slice(0, shown.length), plan.slice(shown.length)];
   }
   if (sayWhy) return sayWhy(result, { place, todayISO: wx.todayISO, now: wx.now });
   // A plan's ties are read over the window after it and the events after
   // today's windows too, which hold their bottles.
-  const ties = events.length || !wanted ? newsOnly(result, planTies([...result, ...after, ...ahead], { history }).slice(0, result.length)) : tiesOf(result, false);
+  const ties = events.length || !wanted ? newsOnly(result, planTies([...result, ...after, ...ahead], { history, rotate }).slice(0, result.length)) : tiesOf(result, false);
 
   if (args.json) {
     const eventJSON = ({ win, pick }) => ({ date: win.dateISO, slot: win.slot, occasion: win.occasion.id, pick: pick.fragrance.name });
@@ -1336,6 +1351,7 @@ async function main() {
       now: wx.now,
       occasion: occasion?.id ?? null,
       journal: freshness || false,
+      ...(!rotate && { best: true }),
       slots: result.map((r, i) => slotJSON(r, ties[i])),
       ...(events.length && { events: [...result, ...ahead].filter(p => p.win.occasion).map(eventJSON) }),
       ...(planLink && { planLink }),
@@ -1589,16 +1605,16 @@ function whyLines(w) {
   ].filter(Boolean);
 }
 
-const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) [--occasion ${OCCASIONS.map(o => o.id).join('|')}] [--slot day|night] [--week] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--top N] [--json]
+const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) [--occasion ${OCCASIONS.map(o => o.id).join('|')}] [--slot day|night] [--week] [--events "DATE [day|night] OCCASION; …"] [--best] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--top N] [--json]
        node scripts/recommend.mjs --layer NAME|all [--with NAME] [--occasion ID] [--city NAME | --loc LAT,LON[,NAME]] [--slot day|night] [--date YYYY-MM-DD] [--top N] [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --ideal NAME [--exclude NAME,NAME] [--json]
-       node scripts/recommend.mjs --why NAME (--city NAME | --loc LAT,LON[,NAME]) [--slot day|night] [--occasion ID] [--date YYYY-MM-DD] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--json]
+       node scripts/recommend.mjs --why NAME (--city NAME | --loc LAT,LON[,NAME]) [--slot day|night] [--occasion ID] [--date YYYY-MM-DD] [--events "DATE [day|night] OCCASION; …"] [--best] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --mix [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --doubles [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --styles NAME [--json]
        node scripts/recommend.mjs --describe NAME|all [--occasion ID] [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --find "WORD WORD" [--exclude NAME,NAME] [--demo] [--json]
-       node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) --date YYYY-MM-DD [--occasion ID] [--slot day|night] [--events "DATE [day|night] OCCASION; …"] [--journal FILE|TOKEN] [--json]
+       node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) --date YYYY-MM-DD [--occasion ID] [--slot day|night] [--events "DATE [day|night] OCCASION; …"] [--best] [--journal FILE|TOKEN] [--json]
        node scripts/recommend.mjs --pack (--city NAME | --loc LAT,LON[,NAME]) --from YYYY-MM-DD --to YYYY-MM-DD [--max N] [--occasion ID] [--slot day|night] [--events "DATE [day|night] OCCASION; …"] [--json]
        node scripts/recommend.mjs --spray NAME [--city NAME | --loc LAT,LON[,NAME]] [--date YYYY-MM-DD] [--occasion ID] [--slot day|night] [--json]
        node scripts/recommend.mjs --gaps [--city NAME | --loc LAT,LON[,NAME]] [--uses USE=never|sometimes|often,…] [--value | --no-value] [--mists] [--top N] [--exclude NAME,NAME] [--journal FILE|TOKEN] [--demo] [--json]

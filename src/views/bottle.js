@@ -268,11 +268,12 @@ export function bottleShare(f, base) {
 // (state.js dustWhen, as Gathering dust reads the Week), among the windows
 // with no wear logged yet (a logged wear has settled its window); null with
 // none, or before the forecast is in. The Week is planned once for the same
-// forecast, hour, journal, plans and list, however often the page draws.
+// forecast, hour, journal, plans, list and Best fit switch, however often
+// the page draws.
 let weekKept = null;
 function weekTurn(id) {
   if (!state.forecast || !state.wx) return null;
-  const key = [state.forecast, state.wx, state.history, state.events, rankedFragrances()];
+  const key = [state.forecast, state.wx, state.history, state.events, rankedFragrances(), state.bestFit];
   if (!weekKept || key.some((k, i) => k !== weekKept.key[i])) {
     const open = p => (p && !wornIn(state.history, p.win.dateISO, p.win.slot) ? p : null);
     weekKept = { key, days: computeWeek().map(d => ({ ...d, day: open(d.day), night: open(d.night) })) };
@@ -293,8 +294,9 @@ export function bottleModel(route) {
   if (!f) return null;
   const solo = !entry;
   const win = ctx?.win ?? null;
-  // An event's window ranks as the plan ranks it (rankEvent): recent wears don't count there.
-  if (!entry && win) entry = rank(applySkin([f], loadSkin()), win, win.slot, { occasion: ctx.occasion, history: ctx.event ? [] : state.history, todayISO: win.dateISO })[0];
+  // An event's window ranks as the plan ranks it (rankEvent), and so does a
+  // list ranked with the Best fit switch on: recent wears don't count there.
+  if (!entry && win) entry = rank(applySkin([f], loadSkin()), win, win.slot, { occasion: ctx.occasion, history: ctx.event || !ctx.rotate ? [] : state.history, todayISO: win.dateISO })[0];
   const owned = inSource(f.id);
   const active = isActive(f.id);
   const others = activeFragrances().filter(o => o.id !== f.id);
