@@ -324,6 +324,31 @@ test('notes and accords search: every term, forgiving how it’s typed', () => {
   assert.deepEqual(searchNotes('and the notes', ctx).terms, []);
 });
 
+test('a name from the notes library finds every name its note goes by, and beside them only kinds of it', () => {
+  const read = q => {
+    const { terms, unknown, corrected } = parseNotes(q, ctx);
+    assert.deepEqual([terms.length, unknown, corrected], [1, [], []], q);
+    return [...terms[0].notes];
+  };
+  for (const [q, holds, not] of [
+    ['orange', ['Orange', 'Blood Orange', 'Bitter Orange', 'Sweet Orange'], ['Orange Blossom', 'African Orange Flower', 'Mandarin Orange']],
+    ['orange blossom', ['Orange Blossom', 'African Orange Flower'], ['Orange', 'Neroli']],
+    ['mandarin', ['Mandarin Orange', 'Tangerine', 'Clementine'], ['Orange']],
+    ['lime', ['Lime', 'Kaffir Lime'], ['Lime (Linden) Blossom', 'Linden Blossom']],
+    ['sage', ['Sage', 'Clary Sage'], []],
+    ['candy', ['Bubble Gum', 'Cotton Candy'], ['Candied Fruits']],
+    ['cotton and linen', ['Linen', 'Cotton Flower'], ['Cotton Candy']],
+    ['woods', ['Woody Notes', 'Woodsy Notes'], ['Sandalwood']],
+    ['marine notes', ['Sea Notes', 'Sea water', 'Calone'], ['Sea Salt']],
+  ]) {
+    const found = read(q);
+    for (const name of holds) assert.ok(found.includes(name), `${q}: ${name} among ${found.join(', ')}`);
+    for (const name of not) assert.ok(!found.includes(name), `${q}: not ${name}`);
+  }
+  // The Notes screens' links ("Find perfumes with …") come back with bottles that list the note.
+  for (const q of ['oud and rose', 'vanilla and tobacco', 'cotton and linen']) assert.equal(searchNotes(q, ctx, {}, { k: 6 }).results.length, 6, q);
+});
+
 test('trending is the pool’s newest releases by how popular they’ve been lately, never one owned', () => {
   const newest = Math.max(...ctx.records.map(r => r.year ?? 0));
   assert.equal(trendSince(ctx), newest - TREND_YEARS);

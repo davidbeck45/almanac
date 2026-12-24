@@ -2,8 +2,9 @@
 // layer, each note a button that opens what it is and what it smells like
 // under the pyramid (src/notes.js, the glossary, loaded when a note is first
 // opened: it's all text), where it sits in this bottle and how much voters
-// smell it, the other bottles of yours that have it, and a way into
-// Discover's notes search. One note open at a time; tapping it again closes it.
+// smell it, the other bottles of yours that have it, and ways on: its page in
+// the notes library, what goes with it (Notes › Pairings) and Discover's notes
+// search. One note open at a time; tapping it again closes it.
 import { esc } from '../ui.js';
 import { icon } from '../ui/components.js';
 import { routeHash } from '../app/router.js';
@@ -56,6 +57,14 @@ const alsoHTML = also => {
   return `<p class="note-also">Also in your ${sentenceList(more > 0 ? [...named, `${more} more`] : named)}.</p>`;
 };
 
+// Where to go from a note: its page and what goes with it, for one the library
+// has (`id`), and bottles to find with it, by the name it's listed under here.
+function linksHTML(note, id) {
+  const listed = String(note).toLowerCase(), button = (route, text) => `<a class="btn secondary compact" href="${esc(routeHash(route))}">${text}</a>`;
+  return `${id ? `<div class="note-links">${button({ dest: 'note', arg: id }, 'More about it')}${button({ dest: 'notes', pane: 'pairings', query: { n: id } }, 'What goes with it')}</div>` : ''}
+    <a class="link-btn note-find" href="${esc(routeHash({ dest: 'discover', query: { q: listed } }))}">Find bottles with ${esc(listed)}</a>`;
+}
+
 /**
  * What an open note says: `lib` is src/notes.js once loaded (undefined while
  * it loads, null when it couldn't), `owned` the list ranked.
@@ -71,8 +80,7 @@ export function noteAboutHTML(f, note, { lib, owned = [] } = {}) {
   const info = lib.noteInfo(note);
   const here = standingLines(noteStanding(f, note));
   const hereHTML = here.length ? `<div><dt>In this bottle</dt><dd>${esc(here.join(' '))}</dd></div>` : '';
-  const find = `<a class="link-btn note-find" href="${esc(routeHash({ dest: 'discover', query: { q: String(note).toLowerCase() } }))}">Find bottles with ${esc(String(note).toLowerCase())}</a>`;
-  const foot = `${alsoHTML(alsoIn(f, note, owned, lib.sameNote))}${find}`;
+  const foot = `${alsoHTML(alsoIn(f, note, owned, lib.sameNote))}${linksHTML(note, info?.id)}`;
   if (!info) return frame(note, '', `<p class="note-line">There’s no description of this one yet.</p>${hereHTML ? `<dl class="note-facts">${hereHTML}</dl>` : ''}${foot}`);
   if (info.general) {
     return frame(note, '', `<dl class="note-facts">

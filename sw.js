@@ -28,7 +28,7 @@
 // the new one's from then on (a lazy import, the pool worker): it reloads
 // instead, at its next page change or once out of sight. It knows its
 // version by VERSION in src/app/version.js, which is CACHE: bump both.
-const CACHE = 'almanac-v34';
+const CACHE = 'almanac-v35';
 const NETWORK_WAIT_MS = 2500;
 const SLOW_MS = 1000;
 // Dataset files (data/fragrantica/) load a shard at a time as people search
@@ -42,6 +42,10 @@ const DATA_MAX = 120;
 // cache of their own, never trimmed: shards coming and going in the data
 // cache must not push them out, or the gap finder and Discover go dark offline.
 const POOL_CACHE = 'almanac-pool';
+// The notes library (data/notes/: its index, and a file a note) keeps one
+// too, for the same reason. It holds the notes looked up, 5 KB each and 308
+// of them at most, so it's never trimmed either.
+const NOTES_CACHE = 'almanac-notes';
 // Bottle photos from other hosts. They come back opaque (no CORS headers),
 // so the worker can't see whether one failed; a capped cache keeps a bad
 // one from sticking around for good. Chrome counts each opaque response as
@@ -62,8 +66,10 @@ const SHELL = [
   'src/css/wardrobe.css',
   'src/css/discover.css',
   'src/css/bottle.css',
+  'src/css/notes.css',
   'src/main.js',
   'src/app/early.js',
+  'src/app/page-query.js',
   'src/app/pool.js',
   'src/app/router.js',
   'src/app/sheets.js',
@@ -86,6 +92,12 @@ const SHELL = [
   'src/views/discover/query.js',
   'src/views/discover/templates.js',
   'src/views/guide.js',
+  'src/views/notes.js',
+  'src/views/notes/library.js',
+  'src/views/notes/page.js',
+  'src/views/notes/pairings.js',
+  'src/views/notes/parts.js',
+  'src/views/pair-depth.js',
   'src/views/sections.js',
   'src/views/settings.js',
   'src/views/wardrobe.js',
@@ -104,6 +116,7 @@ const SHELL = [
   'src/candidates.js',
   'src/climate.js',
   'src/collections.js',
+  'src/complements.js',
   'src/contrast.js',
   'src/custom.js',
   'src/discover.js',
@@ -120,6 +133,11 @@ const SHELL = [
   'src/blend.js',
   'src/find.js',
   'src/notes.js',
+  'src/note-names.js',
+  'src/note-search.js',
+  'src/note-words.js',
+  'src/note-affinity.js',
+  'src/note-data.js',
   'src/location.js',
   'src/occasions.js',
   'src/pack.js',
@@ -144,7 +162,7 @@ const SHELL = [
   'icons/icon.svg',
 ];
 const IMAGE_HOSTS = ['fimgs.net', 'cdn.fragella.com'];
-const KEEP = [CACHE, DATA_CACHE, POOL_CACHE, IMAGE_CACHE];
+const KEEP = [CACHE, DATA_CACHE, POOL_CACHE, NOTES_CACHE, IMAGE_CACHE];
 
 // Install revalidates each file with the server (`no-cache`), so it never
 // takes a stale copy, but a file the page just loaded comes back as a
@@ -226,9 +244,10 @@ self.addEventListener('fetch', e => {
     const appPage = req.mode === 'navigate' && isAppPage(url);
     if (req.mode === 'navigate' && !appPage) return;
     const key = appPage ? './' : req;
-    const data = url.pathname.includes('/data/fragrantica/');
+    const notes = url.pathname.includes('/data/notes/');
+    const data = notes || url.pathname.includes('/data/fragrantica/');
     const pool = data && /\/data\/fragrantica\/pool[\w-]*\.json$/.test(url.pathname);
-    const [store, max] = pool ? [POOL_CACHE, 0] : data ? [DATA_CACHE, DATA_MAX] : [CACHE, 0];
+    const [store, max] = notes ? [NOTES_CACHE, 0] : pool ? [POOL_CACHE, 0] : data ? [DATA_CACHE, DATA_MAX] : [CACHE, 0];
     const saved = () => caches.open(store).then(c => c.match(key, { ignoreSearch: true }));
     const keep = res => {
       if (res.ok) e.waitUntil(put(store, key, res.clone(), max));

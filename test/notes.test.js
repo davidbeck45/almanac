@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { noteInfo, sameNote, glossaryRows, familyLines } from '../src/notes.js';
+import { noteInfo, noteTexts, sameNote, glossaryRows, glossaryStrays, familyLines } from '../src/notes.js';
 import { noteFamily } from '../src/layering.js';
 
 const read = path => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -37,26 +37,26 @@ test('the glossary names nine in ten of the wardrobe’s notes, and of the pool�
 
 test('a specific name wins over the word it contains', () => {
   const pairs = {
-    'Orange Blossom': 'Orange blossom', 'African Orange Flower': 'Orange blossom', 'Blood Orange': 'Orange', 'Bitter Orange': 'Bitter orange',
+    'Orange Blossom': 'Orange blossom', 'African Orange Flower': 'Orange blossom', 'Blood Orange': 'Blood orange', 'Bitter Orange': 'Bitter orange',
     'Pink Pepper': 'Pink pepper', 'Black Pepper': 'Pepper', Peppermint: 'Mint', 'Sichuan Pepper': 'Sichuan pepper',
     Oakmoss: 'Oakmoss', 'oak moss': 'Oakmoss', Oak: 'Oak', Rosemary: 'Rosemary', 'Brazilian Rosewood': 'Rosewood', 'Bulgarian Rose': 'Rose', Tuberose: 'Tuberose',
-    Pineapple: 'Pineapple', 'Pine Tree': 'Pine and fir', 'Balsam Fir': 'Pine and fir', 'Peru Balsam': 'Balsam', 'Green Apple': 'Apple',
-    Honeysuckle: 'Honeysuckle', Honey: 'Honey', 'Lily-of-the-Valley': 'Lily of the valley', 'Water Lily': 'Water lily and lotus', Lily: 'Lily',
+    Pineapple: 'Pineapple', 'Pine Tree': 'Pine', 'Balsam Fir': 'Fir', 'Peru Balsam': 'Peru balsam', 'Tolu Balsam': 'Tolu balsam', Balsam: 'Balsam', 'Green Apple': 'Apple',
+    Honeysuckle: 'Honeysuckle', Honey: 'Honey', 'Lily-of-the-Valley': 'Lily of the valley', 'Water Lily': 'Water lily', Lotus: 'Lotus', Lily: 'Lily',
     'Violet Leaf': 'Violet leaf', Violet: 'Violet', 'Tobacco Leaf': 'Tobacco', 'Fig Leaf': 'Fig', 'Cherry Blossom': 'Cherry blossom', Cherry: 'Cherry',
     'White Musk': 'White musk', Musk: 'Musk', 'Ambrette (Musk Mallow)': 'Ambrette', Ambroxan: 'Ambroxan', Ambergris: 'Ambergris', Amberwood: 'Amberwood', Amber: 'Amber',
-    'Bourbon Vanilla': 'Vanilla', 'Madagascar Vanilla': 'Vanilla', 'Bourbon Vetiver': 'Vetiver', Whiskey: 'Spirits', Rum: 'Rum',
-    'Coconut Milk': 'Coconut', Milk: 'Milk and cream', Cashmeran: 'Cashmere wood', 'Cashmere Wood': 'Cashmere wood', 'Virginia Cedar': 'Cedar', Cedarwood: 'Cedar',
-    'Agarwood (Oud)': 'Oud', 'Guaiac Wood': 'Guaiac wood', 'Woody Notes': 'Woods', 'Green Tea': 'Tea', 'Tea Rose': 'Rose', Mate: 'Maté',
-    'Calabrian bergamot': 'Bergamot', Orris: 'Iris', 'Sea Salt': 'Salt', 'Sea Notes': 'Marine notes', Watermelon: 'Melon', Grapefruit: 'Grapefruit', Cassis: 'Blackcurrant', Cassia: 'Cinnamon',
-    Olibanum: 'Frankincense', Incense: 'Incense', Tonka: 'Tonka bean', Cloves: 'Clove', Licorice: 'Anise and licorice', Rice: 'Rice',
+    'Bourbon Vanilla': 'Vanilla', 'Madagascar Vanilla': 'Vanilla', 'Bourbon Vetiver': 'Vetiver', Whiskey: 'Whisky', Cognac: 'Cognac', Brandy: 'Cognac', Rum: 'Rum',
+    'Coconut Milk': 'Coconut', Milk: 'Milk', 'Whipped Cream': 'Cream', Cashmeran: 'Cashmere wood', 'Cashmere Wood': 'Cashmere wood', 'Virginia Cedar': 'Cedar', Cedarwood: 'Cedar',
+    'Agarwood (Oud)': 'Oud', 'Guaiac Wood': 'Guaiac wood', 'Woody Notes': 'Woods', 'Green Tea': 'Green tea', 'Black Tea': 'Black tea', Tea: 'Tea', 'Tea Rose': 'Rose', Mate: 'Maté',
+    'Calabrian bergamot': 'Bergamot', Orris: 'Iris', 'Sea Salt': 'Salt', 'Sea Notes': 'Marine notes', Watermelon: 'Watermelon', Melon: 'Melon', Grapefruit: 'Grapefruit', Cassis: 'Blackcurrant', Cassia: 'Cinnamon',
+    Olibanum: 'Frankincense', Incense: 'Incense', Tonka: 'Tonka bean', Cloves: 'Clove', Licorice: 'Licorice', 'Star Anise': 'Anise', Rice: 'Rice',
   };
   for (const [note, name] of Object.entries(pairs)) assert.equal(noteInfo(note)?.name, name, note);
 });
 
 test('a note outside the glossary reads as its family, and one nothing places as null', () => {
-  const info = noteInfo('Mahogany');
+  const info = noteInfo('Wolfwood');
   assert.equal(info.general, true);
-  assert.equal(info.family, noteFamily('Mahogany'));
+  assert.equal(info.family, noteFamily('Wolfwood'));
   assert.match(info.label, /^an? /);
   assert.equal(noteInfo('Tennis Ball'), null);
   assert.equal(noteInfo(''), null);
@@ -66,16 +66,20 @@ test('a note outside the glossary reads as its family, and one nothing places as
 test('two names of one material are the same note; two notes of one family aren’t', () => {
   assert.ok(sameNote('Bourbon Vanilla', 'Vanilla'));
   assert.ok(sameNote('Oak Moss', 'Oakmoss'));
-  assert.ok(sameNote('Mahogany', 'mahogany'));
-  assert.ok(!sameNote('Mahogany', 'Ebony'), 'both only “a woody note”');
+  assert.ok(sameNote('Wolfwood', 'wolfwood'));
+  assert.ok(!sameNote('Wolfwood', 'Palm Tree'), 'neither has a row, so only their names could say so');
+  assert.ok(!sameNote('Mahogany', 'Ebony'));
   assert.ok(!sameNote('Orange', 'Orange Blossom'));
 });
 
 test('every row matches its own name, reads as sentences and holds no temperature', () => {
   const rows = glossaryRows();
-  assert.equal(new Set(rows.map(r => r.name)).size, rows.length, 'names are unique');
+  assert.ok(rows.length >= 300 && new Set(rows.map(r => r.name)).size === rows.length, 'names are unique');
+  assert.deepEqual(glossaryStrays(), [], 'every line belongs to a material (src/note-names.js)');
   for (const r of rows) {
+    assert.ok(r.kind, `${r.name} has no line`);
     assert.equal(noteInfo(r.name)?.name ?? noteInfo(r.name.split(' and ')[0])?.name, r.name, `${r.name} finds its own row`);
+    assert.deepEqual(noteTexts(r.id), noteInfo(r.name) ?? noteInfo(r.name.split(' and ')[0]));
     for (const text of [r.what, r.smell]) {
       assert.match(text, /^[A-Z“].*\.$/, `${r.name}: ${text}`);
       assert.ok(!/\d\s?°|degrees/.test(text), r.name);

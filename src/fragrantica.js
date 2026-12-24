@@ -55,7 +55,8 @@ export function brandCase(brand) {
   return once(brandCases, brand, () => (brand !== brand.toUpperCase() || brand === brand.toLowerCase() || brand.replace(/ /g, '').length <= 4 ? brand
     : brand.toLowerCase().replace(/(^|[^\p{L}])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase())));
 }
-const thumbOf = id => `https://fimgs.net/mdimg/perfume-thumbs/dark-m.${id}.2x.webp`;
+/** A bottle's photo on a transparent ground, by its Fragrantica id. */
+export const thumbOf = id => `https://fimgs.net/mdimg/perfume-thumbs/dark-m.${id}.2x.webp`;
 
 // Words a note keeps in lowercase past its first ("Fleur de Sel").
 const SMALL_WORDS = new Set('de of la le du des and the et di da'.split(' '));

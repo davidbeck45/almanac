@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { loadPool, fromPool } from '../src/fragrantica.js';
 import { customRecord } from '../src/custom.js';
-import { ACCORD_SHARE, scentVector, similarity, centroid, sharedTraits, nearestOf } from '../src/similar.js';
+import { ACCORD_SHARE, SHORT_WORD, scentVector, similarity, centroid, sharedTraits, nearestOf, slipsTo, spellNote } from '../src/similar.js';
 
 const dir = new URL('../data/fragrantica/', import.meta.url);
 const pool = await loadPool(async path => {
@@ -109,4 +109,21 @@ test('nearestOf finds the closest of a list', () => {
   assert.equal(wardrobe[index].name, 'Liquid Brun');
   assert.ok(sim > 0.85);
   assert.deepEqual(nearestOf(althair, []), { index: -1, sim: 0 });
+});
+
+test('a misspelling is a slip or two from what it means, by how long the word is', () => {
+  for (const [word, name, slips] of [
+    ['lavender', 'lavender', 0], ['lavendar', 'lavender', 1], ['sandlewood', 'sandalwood', 2], ['frankinsence', 'frankincense', 2], ['peppr', 'pepper', 1], ['tobaco', 'tobacco', 1],
+    ['irsi', 'iris', 1], ['muks', 'musk', 1], // two neighbours swapped
+    ['irus', 'iris', Infinity], ['rosa', 'rose', Infinity], // any other slip turns too many four-letter words into a note
+    ['oud', 'odu', Infinity], ['figs', 'fig', Infinity], ['lemom', 'melon', Infinity], ['cedarwood', 'sandalwood', Infinity],
+  ]) assert.equal(slipsTo(word, name), slips, `${word} for ${name}`);
+  assert.equal(SHORT_WORD, 4);
+  // The root of a word counts by the letters typed: "irises" is six, though its root is four.
+  assert.equal(slipsTo('irus', 'iris', 6), 1);
+});
+
+test('a note’s name is said the same every time it’s asked', () => {
+  for (const name of ['Vanille', 'Cypriol Oil or Nagarmotha', 'Lime (Linden) Blossom', 'Myrhh']) assert.equal(spellNote(name), spellNote(name));
+  assert.equal(spellNote('Myrhh'), 'myrrh');
 });

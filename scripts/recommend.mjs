@@ -8,7 +8,10 @@
 //   node scripts/recommend.mjs --layer "Liquid Brun"       (what layers with it and what each blend smells like; --layer all for the best pairs)
 //   node scripts/recommend.mjs --layer "Liquid Brun" --city "New York" [--slot night] [--date 2026-11-07]   (for that weather)
 //   node scripts/recommend.mjs --layer all --occasion date   (the pairs whose blend suits an occasion)
-//   node scripts/recommend.mjs --layer "Liquid Brun" --with "Rifaaqat"   (would these two layer? whatever they'd rank)
+//   node scripts/recommend.mjs --layer "Liquid Brun" --with "Rifaaqat" [--more "Rifaaqat"]   (would these two layer? whatever they'd rank, note by note)
+//   node scripts/recommend.mjs --layer "Cream Velvet" --feel fresher   (what takes a bottle that way; with --layer all, the pairs that come out so)
+//   node scripts/recommend.mjs --note "oud"                (all the notes library has on a note; --note all for the shelves)
+//   node scripts/recommend.mjs --goes-with "vanilla, tobacco"   (what goes with a note, or up to four put down together, and the pairs owned that make it)
 //   node scripts/recommend.mjs --ideal "Amber Empire"     (the temperatures it wears best in)
 //   node scripts/recommend.mjs --why "Liam" --city "New York" [--slot night] [--occasion date] [--date 2026-11-07]   (where it ranks in a window's picks, and why)
 //   node scripts/recommend.mjs --mix                       (the collection's scent styles, bottle by bottle)
@@ -51,7 +54,18 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { rank, planWindows, comfortRange, eventPhrase, isDisliked } from '../src/engine.js';
-import { blendPicks, bestPairs, checkPair, blendJSON, bagLayers, pairLine, describeBottle, bottleFacts, wordsJSON, smellOf } from '../src/blend.js';
+import {
+  blendPicks, bestPairs, checkPair, rankedPairs, describePair, blendJSON, bagLayers, pairLine, describeBottle, bottleFacts, wordsJSON, smellOf, FEELS, feelById, canLean, listedWord, verdictWord,
+} from '../src/blend.js';
+import { noteByNote, pairWhy } from '../src/layering.js';
+import { GROUPS, cleanName, shelfOf } from '../src/note-names.js';
+import { loadNoteIndex, loadNote } from '../src/note-data.js';
+import { MOST_NOTES, betweenThem, bottlesWith, goesWith, holdingAll, layersFor, mixing, noteCounts, pyramidOf } from '../src/complements.js';
+import { findNotes } from '../src/note-search.js';
+import {
+  PLACE_NOTE, NOTE_DEPTH, andList, doesTo, metText, orList, said, count as grouped, perfumes, them, timesMark, mixingLine, strengthWord, yoursText, bringsText,
+  placeText, seasonText, soldText, yearsText, clearText, wearText, partOfText,
+} from '../src/note-words.js';
 import { OCCASIONS, occasionById, findOccasion } from '../src/occasions.js';
 import { findIn } from '../src/find.js';
 import { parseEventText, planText } from '../src/events.js';
@@ -94,7 +108,9 @@ const WARDROBE = ['json', 'exclude', 'journal', 'demo'];
 const PLACE = ['city', 'loc'];
 const FILTERS = ['season', 'slot', 'lean', 'min-value', 'min-rating', 'mists'];
 const MODES = [
-  ['layer', [...PLACE, 'slot', 'date', 'occasion', 'with', 'top']],
+  ['layer', [...PLACE, 'slot', 'date', 'occasion', 'with', 'more', 'feel', 'top']],
+  ['note', []],
+  ['goes-with', ['top']],
   ['ideal', []],
   ['mix', []],
   ['doubles', []],
@@ -164,6 +180,8 @@ function insteadOf(key, mode, name, args) {
     case 'value': case 'no-value': return suggesting ? `${off}; for value picks, set a floor with --min-value 3.8` : mode === 'roles' ? `${off}, which reads only the bottles you own; it goes with --gaps and --check` : `${off}; it goes with --gaps and --check`;
     case 'uses': return `${off}; it goes with --gaps, --check, --roles and --score`;
     case 'with': return `${off}; it names the second bottle of a pair for --layer NAME`;
+    case 'more': return `${off}; it names the one of a pair to go heavier on, for --layer NAME --with NAME`;
+    case 'feel': return `${off}; it goes with --layer, for the pairs that smell that way`;
     case 'style': return `${off}; --style on its own lists bottles of a style, and with --check names the styles you like`;
     case 'all': return `${off}; it goes with --style`;
     case 'season': case 'lean': case 'min-value': case 'min-rating': return `${off}; it filters --style, --more-like, --notes and --trending`;
@@ -209,12 +227,13 @@ const byTime = (a, b) => a.dateISO.localeCompare(b.dateISO) || SLOTS.indexOf(a.s
 const sign = r => `${r.tone === 'good' ? '+' : '-'} ${r.text}`;
 // A layered pair as --layer prints one: the two and their score, then what
 // the blend smells like, how it wears, what it's for, why the two go together
-// (what one does to the other is the description's to say) and how much of each.
-function pairLines(base, pair) {
+// (what one does to the other is the description's to say) and how much of
+// each. `word`: what the score reads as, for two asked about by name.
+function pairLines(base, pair, word = '') {
   const b = pair.blend;
   const why = pair.reasons.filter(r => r.kind !== 'complement');
   return [
-    `${base.name} + ${pair.fragrance.name} (${Math.round(pair.score * 100)}%)`,
+    `${base.name} + ${pair.fragrance.name} (${Math.round(pair.score * 100)}%)${word && `: ${word[0].toLowerCase()}${word.slice(1)}`}`,
     `  Smells: ${[b.smell, b.change.text].filter(Boolean).join(' ')}`,
     b.wear.text && `  Wears:  ${[b.wear.text, b.loud && `${b.loud}.`].filter(Boolean).join(' ')}`,
     `  For:    ${b.for.text}`,
@@ -222,6 +241,22 @@ function pairLines(base, pair) {
     `  Spray:  ${b.sprays.text}`,
   ].filter(Boolean);
 }
+// The rest of a pair asked about by name: its notes side by side (what both
+// have, what perfumers put together, what they seldom do) and what makes its
+// score, as the app lays them open under a pair.
+function pairDepthLines(base, pair, occasion = null) {
+  const { both, meet, rub } = noteByNote(base, pair.fragrance), { parts, moved } = pairWhy(pair, { occasion });
+  const two = ({ mine, theirs, times }) => `${said(mine.name)} with ${said(theirs.name)} ${timesMark(times)}`;
+  const notes = [both.length && `Both have ${andList(both.map(m => said(m.name)))}.`, meet.length && `Put together often: ${meet.map(two).join(', ')}.`, rub.length && `Seldom: ${rub.map(two).join(', ')}.`].filter(Boolean);
+  return [
+    notes.length && `  Notes:  ${notes.join(' ')}`,
+    `  Score:  ${parts.map((p, i) => `${p.label} ${p.pct}% (${i ? '' : 'weighs '}${Math.round(p.weight * 100)}%)`).join(' · ')}.${moved.map(m => ` ${m.text}`).join('')}`,
+  ].filter(Boolean);
+}
+const bondsJSON = ({ both, meet, rub }) => ({
+  both: both.map(({ id, name }) => ({ id, name })),
+  ...Object.fromEntries(Object.entries({ meet, rub }).map(([key, list]) => [key, list.map(({ mine, theirs, times }) => ({ mine: mine.name, theirs: theirs.name, times: +times.toFixed(2) }))])),
+});
 // "Althaïr (Parfums de Marly)" for a dupe; undefined drops out of the JSON.
 const inspiredBy = f => f.original ? `${f.original.name} (${f.original.brand})` : undefined;
 
@@ -350,6 +385,10 @@ async function main() {
         best: { type: 'boolean', default: false },
         layer: { type: 'string' },
         with: { type: 'string' },
+        more: { type: 'string' },
+        feel: { type: 'string' },
+        note: { type: 'string' },
+        'goes-with': { type: 'string' },
         ideal: { type: 'string' },
         why: { type: 'string' },
         journal: { type: 'string' },
@@ -612,10 +651,15 @@ async function main() {
   // weather is optional: with a place, pairs are scored for the next window
   // (or --slot's), or for --date's night (its day with --slot day), typical
   // weather past the forecast. With --occasion, the pairs are the ones whose
-  // blend suits it.
+  // blend suits it; with --feel, the ones that take the bottle that way, or
+  // come out so; with --more, a pair is sprayed heavier on one of the two.
   if (args.layer) {
     const everyPair = args.layer.toLowerCase() === 'all';
     if (args.with !== undefined && everyPair) fail('--with names the second bottle of a pair; give the first with --layer NAME');
+    const feel = args.feel === undefined ? null : feelById(args.feel);
+    if (args.feel !== undefined && !feel) fail(`Unknown feel "${args.feel}". Pick one of: ${FEELS.map(f => f.more).join(', ')}`);
+    if (feel && args.with !== undefined) fail(`--feel finds the pairs that smell that way; --with names the pair already, so leave one out`);
+    if (args.more !== undefined && args.with === undefined) fail('--more names the one of a pair to go heavier on; give the pair with --layer NAME --with NAME');
     let win = null;
     if (args.city || args.loc) {
       const place = await resolvePlace();
@@ -630,17 +674,22 @@ async function main() {
       }
     }
     const count = args.top === undefined ? (everyPair ? 10 : 5) : top;
-    let rows;
-    if (everyPair) rows = bestPairs(fragrances, count, win, { occasion });
+    let rows, base = null, more = null;
+    if (everyPair) rows = bestPairs(fragrances, count, win, { occasion, feel: feel?.id ?? null });
     else {
-      const base = findBottle(args.layer);
+      base = findBottle(args.layer);
       const others = fragrances.filter(f => f.id !== base.id);
       if (args.with !== undefined) {
         const other = findBottle(args.with);
         if (other.id === base.id) fail(`--with "${args.with}" names ${base.name} itself; give the bottle to layer it with`);
-        rows = [{ base, pair: checkPair(base, other, win, { occasion, collection: others }) }];
-      } else rows = blendPicks(base, fragrances, count, win, { occasion }).map(pair => ({ base, pair }));
+        if (args.more !== undefined) {
+          more = matchBottles([base, other], args.more)[0] ?? fail(`--more "${args.more}" names neither ${base.name} nor ${other.name}`);
+          if (occasion && !canLean(occasion)) console.error(`For ${occasion.phrase} one of each is the most, so there's nothing to go heavier on.`);
+        }
+        rows = [{ base, pair: checkPair(base, other, win, { occasion, collection: others, more: more?.id ?? null }) }];
+      } else rows = blendPicks(base, fragrances, count, win, { occasion, feel: feel?.id ?? null }).map(pair => ({ base, pair }));
     }
+    const asked = args.with !== undefined;
     if (args.json) {
       console.log(JSON.stringify(rows.map(({ base, pair }) => ({
         bottle: base.name,
@@ -648,19 +697,33 @@ async function main() {
         brand: pair.fragrance.brand,
         inspiredBy: inspiredBy(pair.fragrance),
         score: +pair.score.toFixed(3),
+        verdict: verdictWord(pair, occasion),
         ...(pair.community && { parfumo: { consensus: pair.community.consensus, ...(pair.community.via && { votedOn: pair.community.via }) } }),
         ...(pair.offWeather && { offWeather: true }),
         ...(occasion && { occasion: occasion.id, occasionFit: +pair.occasionFit.toFixed(2) }),
+        ...(feel && { asked: { feel: feel.id, by: +pair.feelBy.toFixed(3) } }),
+        ...(more && { more: more.name }),
         sprayFirst: pair.first.name,
         reasons: pair.reasons.map(sign),
         ...blendJSON(pair.blend),
+        ...(asked && { notes: bondsJSON(noteByNote(base, pair.fragrance)), made: pairWhy(pair, { occasion }) }),
         ...(win && { window: { label: win.label, ...(args.date && { date: win.dateISO }), feelsF: Math.round(win.feelsF), humidity: Math.round(win.humidity), condition: win.condition, ...(win.typical && { typical: true }) } }),
       })), null, 2));
     } else {
       if (win) console.log(`${win.label}${args.date ? ` ${win.dateISO}` : ''}: ${win.typical ? `typically ${win.condition.toLowerCase()}` : win.condition}, feels ${Math.round(win.feelsF)}°F, ${Math.round(win.humidity)}% humidity\n`);
-      console.log(rows.length ? rows.map(({ base, pair }) => pairLines(base, pair).join('\n')).join('\n\n')
-        : occasion ? `Nothing in the collection layers well with it for ${occasion.phrase}.` : 'Nothing in the collection layers well with it.');
+      const none = !feel ? (base ? `Nothing else in the collection layers well with ${base.name}` : 'No two bottles in the collection layer well')
+        : !base ? `No two bottles in the collection that go together come out ${feel.id}`
+        : smellOf(base).feel.includes(feel.id) ? `${base.name} is ${feel.id} already, and nothing that goes with it takes it further`
+        : `Nothing in the collection that goes with ${base.name} makes it ${feel.more}`;
+      console.log(rows.length ? rows.map(({ base, pair }) => [...pairLines(base, pair, listedWord(pair, occasion, !everyPair || Boolean(feel))), ...(asked ? pairDepthLines(base, pair, occasion) : [])].join('\n')).join('\n\n')
+        : `${none}${occasion ? ` for ${occasion.phrase}` : ''}.`);
     }
+    return;
+  }
+
+  // A note's page, or what goes with a few of them (the notes library).
+  if (args.note !== undefined || args['goes-with'] !== undefined) {
+    await notesLibrary(args, fragrances, { hidden, count: args.top === undefined ? 8 : top });
     return;
   }
 
@@ -1537,6 +1600,152 @@ const WHY_INSTEAD = {
   top: '--top doesn\'t apply to --why, which answers for one bottle; today\'s picks with --top N give the first N with their reasons',
 };
 
+// ---------- The notes library ----------
+
+// data/notes/ from disk, for its loader.
+const NOTES = new URL('../data/notes/', import.meta.url);
+const noteFile = async path => {
+  const file = new URL(path, NOTES);
+  return existsSync(file) ? readFileSync(file, 'utf8') : null;
+};
+
+/**
+ * --note NAME, all the library has on a note (its page in the app), --note
+ * all, every note by shelf, and --goes-with "NOTE, NOTE", what goes with one
+ * or up to four put down together (the app's Notes › Pairings), each with
+ * the bottles of `fragrances` that have them and the pairs of those to layer
+ * for them. `count`: how many of the best partners to list.
+ */
+async function notesLibrary(args, fragrances, { hidden, count }) {
+  const index = await loadNoteIndex(noteFile), counts = noteCounts(fragrances);
+  // A note by whatever it's called, as the app's search finds it. One found
+  // only by how it smells isn't the one named.
+  const byName = text => {
+    const named = findNotes(text, index).filter(hit => !hit.smells), [hit] = named;
+    if (!hit) return null;
+    if (hit.read) console.error(`Reading "${text}" as ${hit.read}.`);
+    else if (named.length > 1 && !hit.by && cleanName(hit.row.name) !== cleanName(text) && named[1].row.name.toLowerCase().startsWith(cleanName(text))) {
+      console.error(`"${text}" starts ${andList(named.slice(0, 4).map(h => said(h.row.name)))}${named.length > 4 ? ' among others' : ''}; using ${said(hit.row.name)}.`);
+    }
+    return hit.row;
+  };
+  const partner = (row, many) => ({ id: row.id, name: row.name, times: +row.times.toFixed(2), perfumes: row.joint, does: doesTo(row, many), ...(counts.get(row.id) && { inYours: counts.get(row.id) }) });
+  const brief = row => ({ id: row.id, name: row.name, times: +row.times.toFixed(2) });
+  const listed = rows => rows.map(row => `${row.name} ${timesMark(row.times)}`).join(', ');
+  // The bottles that have the notes, and the pairs to layer for them.
+  const mine = (chosen, goes) => {
+    const ids = chosen.map(note => note.id), many = ids.length > 1, find = list => (many ? holdingAll(list, ids) : bottlesWith(list, ids[0]));
+    const found = find(fragrances), layers = fragrances.length > 1 ? layersFor(chosen, goes, rankedPairs(fragrances)) : [];
+    return {
+      text: yoursText(found, fragrances.length, chosen.map(note => said(note.name)), many ? 0 : find(hidden).length),
+      bottles: found.map(({ frag, share, note }) => ({ name: frag.name, brand: frag.brand, ...(!many && { strength: strengthWord(share), listedAs: note }) })),
+      layer: layers.map(({ base, pair, brings }) => ({ bottle: base.name, partner: pair.fragrance.name, score: +pair.score.toFixed(3), brings: bringsText(brings), smells: describePair({ base, pair }).pair.blend.smell })),
+    };
+  };
+  const sayMine = (yours, many) => {
+    console.log(`\nIn your bottles: ${yours.text}`);
+    for (const b of yours.bottles) console.log(`  ${b.name} (${b.brand})${b.strength ? `: ${b.strength.toLowerCase()}` : ''}`);
+    if (yours.layer.length) console.log(`Layer for ${many ? 'them' : 'it'}, in any weather:`);
+    for (const l of yours.layer) console.log(`  ${l.bottle} + ${l.partner} (${Math.round(l.score * 100)}%): ${l.brings} ${l.smells}`);
+    if (!yours.layer.length && fragrances.length > 1) console.log(`  No two of them make a good pair for ${many ? 'them' : 'it'}.`);
+  };
+  const print = json => console.log(JSON.stringify({ ...json, credit: CREDIT }, null, 2));
+
+  if (args['goes-with'] !== undefined) {
+    const parts = args['goes-with'].split(/[,;+&]|\band\b/i).map(part => part.trim()).filter(Boolean);
+    if (!parts.length) fail('--goes-with takes a note, or up to four: "vanilla, tobacco"');
+    const rows = [...new Set(parts.map(part => byName(part) ?? fail(`No note in the library goes by "${part}". --note all lists them.`)))];
+    if (rows.length > MOST_NOTES) fail(`Four notes is the most --goes-with takes at once; past that nearly nothing goes with all of them (got ${rows.length})`);
+    const chosen = await Promise.all(rows.map(row => loadNote(row.id, noteFile))), many = chosen.length > 1;
+    const goes = goesWith(chosen, index, { best: count }), names = chosen.map(note => said(note.name)), who = andList(names);
+    const between = betweenThem(chosen, index), shape = pyramidOf(chosen, goes, index), yours = mine(chosen, goes);
+    if (args.json) {
+      return print({
+        notes: chosen.map(({ id, name }) => ({ id, name })),
+        ...(many ? { between: between.map(({ a, b, joint, times, word }) => ({ a: a.name, b: b.name, word, times: +times.toFixed(2), perfumes: joint })) } : { mixes: mixing(chosen[0], index) }),
+        best: goes.best.map(row => ({ ...partner(row, many), smell: row.smell, ...(many && { with: Object.fromEntries(row.bonds.map(b => [b.name, +b.times.toFixed(2)])) }) })),
+        ways: goes.ways.map(({ id, label, why, picks }) => ({ way: id, label: them(label, many), why: them(why, many), notes: picks.map(brief) })),
+        seldom: goes.seldom.map(way => way.id),
+        sameShelf: goes.own.map(brief), rarely: goes.rare.map(brief),
+        pyramid: shape.map(({ at, notes, add }) => ({ at, notes: notes.map(row => row.name), ...(add.length && { add: add.map(row => row.name) }) })),
+        yours,
+      });
+    }
+    console.log(`What goes with ${who}`);
+    for (const met of between) console.log(`  ${met.a.name} and ${said(met.b.name)}: ${met.word}. ${metText(met)}.`);
+    if (!many && mixingLine(mixing(chosen[0], index))) console.log(`  ${mixingLine(mixing(chosen[0], index))}`);
+    console.log(goes.best.length ? `\nBest with ${many ? 'them' : 'it'} (2× is twice as often as chance):` : `\n${many ? `Nothing goes with ${who} all at once. Take one off to see more.` : `Too few perfumes have ${who} to say.`}`);
+    for (const row of goes.best) {
+      const facts = [many ? row.bonds.map(b => `with ${said(b.name)} ${timesMark(b.times)}`).join(', ') : `${perfumes(row.joint)} ${row.joint === 1 ? 'has' : 'have'} both`, counts.get(row.id) && `in ${counts.get(row.id)} of yours`].filter(Boolean);
+      console.log(`  ${row.name} ${timesMark(row.times)} ${doesTo(row, many)}: ${row.smell} (${facts.join('; ')})`);
+    }
+    if (goes.ways.length) console.log(`\nWhat you could do with ${many ? 'them' : 'it'}:`);
+    for (const way of goes.ways) console.log(`  ${them(way.label, many)}: ${listed(way.picks)}`);
+    if (goes.seldom.length) console.log(`  Perfumers seldom ${orList(goes.seldom.map(way => them(way.label[0].toLowerCase() + way.label.slice(1), many)))}.`);
+    console.log('\nTop to bottom:');
+    for (const { at, notes, add } of shape) console.log(`  ${at[0].toUpperCase()}${at.slice(1)}: ${notes.length ? notes.map(row => row.name).join(', ') : `nothing yet${add.length ? `; ${add.map(row => said(row.name)).join(' or ')} would fill it` : ''}`}`);
+    if (goes.own.length) console.log(`\nMore of the same: ${listed(goes.own.slice(0, 8))}`);
+    if (goes.rare.length) console.log(`${goes.own.length ? '' : '\n'}Rarely together: ${listed(goes.rare)}`);
+    sayMine(yours, many);
+    console.log(`\n${CREDIT}.`);
+    return;
+  }
+
+  if (cleanName(args.note) === 'all') {
+    const shelves = GROUPS.map(({ id, label }) => ({ id, label, notes: index.notes.filter(row => row.group === id) }));
+    if (args.json) return print({ notes: index.notes.length, shelves: shelves.map(({ id, label, notes }) => ({ shelf: id, label, notes: notes.map(row => ({ id: row.id, name: row.name, perfumes: row.n, at: row.at, smell: row.smell, ...(counts.get(row.id) && { inYours: counts.get(row.id) }) })) })) });
+    console.log(`${index.notes.length} notes on ${shelves.length} shelves, most used first:`);
+    for (const { label, notes } of shelves) console.log(`  ${label} (${notes.length}): ${notes.map(row => row.name).join(', ')}`);
+    console.log(`\n${CREDIT}.`);
+    return;
+  }
+
+  const row = byName(args.note);
+  if (!row) {
+    // Not a note's name: the notes that smell so ("smoky").
+    const smells = findNotes(args.note, index);
+    if (!smells.length) fail(`No note in the library goes by "${args.note}", or smells of it. --note all lists them.`);
+    if (args.json) return print({ query: args.note, matches: smells.map(hit => ({ id: hit.row.id, name: hit.row.name, shelf: shelfOf(hit.row.group).label, smell: hit.row.smell })) });
+    console.log(`No note goes by "${args.note}"; ${smells.length === 1 ? 'one smells' : `${smells.length} smell`} so, or ${smells.length === 1 ? 'sits' : 'sit'} on that shelf:`);
+    for (const hit of smells) console.log(`  ${hit.row.name}: ${hit.row.smell}`);
+    return;
+  }
+  const note = await loadNote(row.id, noteFile), goes = goesWith([note], index, { best: count }), yours = mine([note], goes);
+  const { totals } = index, mixes = mixing(note, index);
+  const says = [
+    ['place', 'Where it sits', placeText(note.tiers)], ['season', 'When it’s worn', seasonText(note, totals)], ['sold', 'Who it’s sold to', soldText(note.gender, totals)],
+    ['years', 'Over the years', yearsText(note.decades, totals)], ['clear', 'How clearly it smells', clearText(note)], ['wears', 'How it wears', wearText(note)], ['partOf', 'What it’s part of', partOfText(note.accords)],
+  ].filter(([, , text]) => text);
+  const depth = NOTE_DEPTH.filter(([key]) => note[key]);
+  if (args.json) {
+    const bottle = ([id, name, brand, year, rating]) => ({ id: String(id), name, brand, year, rating });
+    const reach = list => list.map(([name, has, of]) => ({ name, has, of }));
+    return print({
+      id: note.id, name: note.name, kind: note.kind, shelf: shelfOf(note.group).label, at: row.at, smell: note.smell, what: note.what,
+      ...Object.fromEntries(depth.map(([key]) => [key, note[key]])),
+      perfumes: note.n, rank: note.rank, of: index.notes.length, listedAs: note.kinds.map(([name, has]) => ({ name, perfumes: has })),
+      goesWith: goes.best.map(row => partner(row, false)), rarelyWith: goes.rare.map(brief), mixes, says: Object.fromEntries(says.map(([key, , text]) => [key, text])),
+      known: note.known.map(bottle), loved: note.loved.map(bottle), houses: reach(note.houses), perfumers: reach(note.noses), near: note.near.map(([id]) => index.byId.get(id).name), yours,
+    });
+  }
+  console.log(`${note.name} (${[note.kind, row.at && PLACE_NOTE[row.at].toLowerCase()].filter(Boolean).join(', ')}): in ${perfumes(note.n)}, ${ordinal(note.rank)} most used of ${index.notes.length}`);
+  console.log(`  Smells: ${note.smell}\n  What it is: ${note.what}`);
+  for (const [key, label] of depth) console.log(`  ${label}: ${note[key]}`);
+  if (note.kinds.length > 1) console.log(`  How it’s listed: ${note.kinds.slice(0, 8).map(([name, has]) => `${name} (${grouped(has)})`).join(', ')}${note.kindCount > 8 ? ` and ${note.kindCount - 8} more` : ''}`);
+  console.log(goes.best.length ? `\nGoes with (2× is twice as often as chance): ${listed(goes.best)}` : '\nToo few perfumes have it to say what goes with it.');
+  if (goes.rare.length) console.log(`Rarely with: ${listed(goes.rare)}`);
+  if (mixingLine(mixes)) console.log(mixingLine(mixes));
+  console.log('\nBy the numbers:');
+  for (const [, label, text] of says) console.log(`  ${label}: ${text}`);
+  const bottles = list => list.slice(0, 5).map(([, name, brand, year]) => `${name} (${brand}${year ? `, ${year}` : ''})`).join('; ');
+  const reach = list => list.map(([name, has, of]) => `${name} (${has === of ? `all ${grouped(of)}` : `${grouped(has)} of ${grouped(of)}`})`).join(', ');
+  const rest = [note.known.length && `Best known: ${bottles(note.known)}`, note.loved.length && `Best loved: ${bottles(note.loved)}`, note.houses.length && `Houses that reach for it: ${reach(note.houses)}`,
+    note.noses.length && `Perfumers who do: ${reach(note.noses)}`, note.near.length && `Keeps the same company as ${andList(note.near.map(([id]) => said(index.byId.get(id).name)))}.`].filter(Boolean);
+  if (rest.length) console.log(`\n${rest.join('\n')}`);
+  sayMine(yours, false);
+  console.log(`\n${CREDIT}.`);
+}
+
 // The most bottles above a pick that its answer names (a wear logged for the
 // window can rank anywhere in its list).
 const AHEAD_MAX = 3;
@@ -1606,7 +1815,9 @@ function whyLines(w) {
 }
 
 const USAGE = `usage: node scripts/recommend.mjs (--city NAME | --loc LAT,LON[,NAME]) [--occasion ${OCCASIONS.map(o => o.id).join('|')}] [--slot day|night] [--week] [--events "DATE [day|night] OCCASION; …"] [--best] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--top N] [--json]
-       node scripts/recommend.mjs --layer NAME|all [--with NAME] [--occasion ID] [--city NAME | --loc LAT,LON[,NAME]] [--slot day|night] [--date YYYY-MM-DD] [--top N] [--exclude NAME,NAME] [--json]
+       node scripts/recommend.mjs --layer NAME|all [--with NAME [--more NAME] | --feel ${FEELS.map(f => f.id).join('|')}] [--occasion ID] [--city NAME | --loc LAT,LON[,NAME]] [--slot day|night] [--date YYYY-MM-DD] [--top N] [--exclude NAME,NAME] [--json]
+       node scripts/recommend.mjs --note NAME|all [--exclude NAME,NAME] [--demo] [--json]
+       node scripts/recommend.mjs --goes-with "NOTE, NOTE" [--top N] [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --ideal NAME [--exclude NAME,NAME] [--json]
        node scripts/recommend.mjs --why NAME (--city NAME | --loc LAT,LON[,NAME]) [--slot day|night] [--occasion ID] [--date YYYY-MM-DD] [--events "DATE [day|night] OCCASION; …"] [--best] [--journal FILE|TOKEN] [--exclude NAME,NAME] [--demo] [--json]
        node scripts/recommend.mjs --mix [--exclude NAME,NAME] [--demo] [--json]

@@ -58,6 +58,8 @@ export const icon = {
   wear: stroke('M9.5 9.5h5v2.2a3 3 0 0 1 1.5 2.6V19a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4.7a3 3 0 0 1 1.5-2.6Zm1-4h3v4h-3zM17 4.5l1.2-1.2M17.5 7.5h1.7'),
   wardrobe: stroke('M3 20.5h18M3 11.5h18M5.5 11.5V7.8a1.3 1.3 0 0 1 1.3-1.3h.9A1.3 1.3 0 0 1 9 7.8v3.7M6.5 6.5V4.5h1.5v2M12.5 11.5V8.5h3v3M15.5 20.5v-5a1.5 1.5 0 0 1 1.5-1.5h.5a1.5 1.5 0 0 1 1.5 1.5v5M16.5 14v-1.5h1.5V14M6 20.5v-3.5h4v3.5'),
   discover: stroke('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM15.6 8.4l-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z'),
+  // A perfume's pyramid: top, heart and base.
+  notes: stroke('M12 3.5 21 20H3L12 3.5ZM8.7 9.8h6.6M5.9 14.9h12.2'),
   gear: svg('<path d="M10.44 4.77L10.72 2.49L13.28 2.49L13.56 4.77L16.01 5.78L17.82 4.37L19.63 6.18L18.22 7.99L19.23 10.44L21.51 10.72L21.51 13.28L19.23 13.56L18.22 16.01L19.63 17.82L17.82 19.63L16.01 18.22L13.56 19.23L13.28 21.51L10.72 21.51L10.44 19.23L7.99 18.22L6.18 19.63L4.37 17.82L5.78 16.01L4.77 13.56L2.49 13.28L2.49 10.72L4.77 10.44L5.78 7.99L4.37 6.18L6.18 4.37L7.99 5.78Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
   heart: stroke('M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z'),
   chart: stroke('M4 20h16M7 16.5V11M12 16.5V6M17 16.5v-3.5'),
@@ -154,6 +156,9 @@ export function sheetFrame(titleId, inner, { narrow = true } = {}) {
 }
 
 // ---------- Data ----------
+
+// A season's or a time of day's color, on every bar that stands for one.
+export const SEASON_COLORS = { winter: '#8fc7f0', spring: '#9be39a', summer: '#f6a08f', fall: '#f2b264', day: '#f5c451', night: '#8ea3d9' };
 
 // A labelled bar. `value` shows at the end; `spoken` goes to screen readers instead.
 export function bar(label, pct, color, value, spoken = '') {

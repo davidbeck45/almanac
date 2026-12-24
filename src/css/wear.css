@@ -962,12 +962,11 @@ button.trip-cell:active { transform: scale(0.98); }
 
 /* ---------- Layer: pairs to wear together ---------- */
 .pairs-card .slot-head { margin-bottom: var(--s-3); }
-.pairs-for { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
-.pairs-for .trip-select { flex: 0 1 220px; }
-.pairs-intro { margin: 0 0 var(--s-4); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.pairs-card .choices { margin-bottom: var(--s-4); }
+.pairs-intro { margin: 0 0 var(--s-4); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
 .pairs-none { margin: 0; }
 .pairs { display: grid; gap: var(--s-3); }
-.pair { display: grid; align-content: start; padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); }
+.pair { container: pair / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); }
 .pair > .sk { margin: var(--s-2) 0; }
 /* The two bottles, the one sprayed first before the plus, and how well they pair. */
 .pair-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
@@ -985,22 +984,48 @@ button.trip-cell:active { transform: scale(0.98); }
 .pair-score b { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 700; }
 .pair-score small { max-width: 84px; color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 500; }
 .pair .pairing-facts { margin-top: var(--s-3); }
+/* Its facts read off the card too: beside their names but on the narrowest phones. */
+@container pair (min-width: 280px) { .pair .pairing-facts > div { grid-template-columns: 52px 1fr; } }
 .pair .reasons.compact { margin: var(--s-3) 0 0; }
 .pair-actions { display: flex; justify-content: flex-end; margin-top: var(--s-3); }
-/* On a narrow phone the names take the row and the score sits over them. */
-@container page (max-width: 420px) {
+/* On a phone the choices say what they are ("Any bottle", "Any feel"), so
+   their names give their room to the pairs; the bottle's, the longest, takes a row. */
+@container page (max-width: 599px) {
+  .pairs-card .choice > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pairs-card .choice:first-child { grid-column: 1 / -1; }
+  .pairs-card .choice:last-child { grid-column: auto; }
+}
+/* The head goes by its card's width (a phone's, or half a desktop column), so
+   a name has the 88px its longest word takes ("Pheromones", "Sandalwood").
+   Under 360px the names take the row and the score sits over them. */
+@container pair (max-width: 359px) {
   .pair-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .pair-score { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: baseline; justify-content: flex-start; gap: var(--s-2); padding: 0; }
   .pair-score small { max-width: none; }
 }
+/* Under 286px the two stand one over the other, the plus between their photos. */
+@container pair (max-width: 285px) {
+  .pair-head { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pair-head .pair-plus { width: 34px; text-align: center; }
+  .pair-score { margin-bottom: var(--s-1); }
+}
 @container page (min-width: 760px) {
   .pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pairs-try .pairs { grid-template-columns: minmax(0, 1fr); }
+  /* Cards beside each other are one height, until one is unfolded. */
+  .pairs:has(.pair-depth[open]) { align-items: start; }
 }
 /* Try any two: a bottle either side of the plus. */
 .pairs-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 .pairs-pick .trip-select { display: flex; }
-.pairs-pick .trip-select select { padding-right: var(--s-6); font-size: var(--fs-body); text-overflow: ellipsis; }
+.pairs-pick .trip-select select { padding-right: var(--s-6); border-color: var(--border-field); font-size: var(--fs-body); font-weight: 500; text-overflow: ellipsis; }
+.pairs-lean { margin-bottom: var(--s-3); }
+@container page (min-width: 600px) { .pairs-lean .choice { max-width: 320px; } }
+/* A 320px phone: two choices a row get 123px each, where "Any occasion" was cut short. */
+@container page (max-width: 300px) {
+  .pairs-card .choice .trip-select select, .pairs-pick .trip-select select { padding: 0 var(--s-5) 0 var(--s-2); font-size: var(--fs-footnote); }
+  .pairs-card .choice .trip-select svg, .pairs-pick .trip-select svg { right: var(--s-2); }
+}
 
 /* Trip: the packed bottles' pairs worth layering. */
 .trip-layers { display: grid; gap: var(--s-2); margin-top: var(--s-4); padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--fill-faint); }

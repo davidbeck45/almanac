@@ -204,7 +204,7 @@ test('Wear this pair: the Layer pane logs both, shows it pressed, and Now says w
   morning(t);
   const win = nowSlot().win;
   const route = parseRoute('#/wear/layer', { wear: wear.wear.panes.map(p => p.id) });
-  state.route = route;
+  state.base = state.route = route;
   const page = layer.renderLayer(null, route);
   const buttons = [...page.matchAll(/data-action="layer-wear" data-first="([^"]+)" data-second="([^"]+)"\s+data-date="([^"]+)" data-slot="([^"]+)" aria-pressed="(true|false)"/g)];
   assert.equal(buttons.length, layer.PAIRS_SHOWN);
@@ -240,7 +240,7 @@ test('Wear this pair: the Layer pane logs both, shows it pressed, and Now says w
   press({ date: '2026-11-01' });
   assert.equal(loadHistory().length, 0);
   // With an occasion chosen, the wear is logged for it.
-  state.route = parseRoute('#/wear/layer?for=office', { wear: wear.wear.panes.map(p => p.id) });
+  state.base = state.route = parseRoute('#/wear/layer?for=office', { wear: wear.wear.panes.map(p => p.id) });
   press();
   assert.equal(wornIn(state.history, win.dateISO, win.slot).occasion, 'office');
   // A window that can't take a wear draws no button (a pair for any weather, before the forecast).
@@ -251,7 +251,7 @@ test('a pair worn in a window planned for an occasion is logged for it, as Wear 
   morning(t);
   const win = nowSlot().win;
   const panes = { wear: wear.wear.panes.map(p => p.id) };
-  state.route = parseRoute('#/wear/layer', panes);
+  state.base = state.route = parseRoute('#/wear/layer', panes);
   const app = { keepingFocus(el, scope, draw) { draw(); }, render() {}, announce() {} };
   const press = () => {
     const [, first, second] = layer.renderLayer(null, state.route).match(/data-action="layer-wear" data-first="([^"]+)" data-second="([^"]+)"/);
@@ -266,7 +266,7 @@ test('a pair worn in a window planned for an occasion is logged for it, as Wear 
   press();
   assert.equal(wornIn(state.history, win.dateISO, win.slot), null, 'the same two again clear it');
   // Dressing for something else says so itself.
-  state.route = parseRoute('#/wear/layer?for=outdoors', panes);
+  state.base = state.route = parseRoute('#/wear/layer?for=outdoors', panes);
   assert.equal(press().occasion, 'outdoors');
 });
 

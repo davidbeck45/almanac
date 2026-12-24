@@ -544,7 +544,10 @@ const MAX_RESULTS = 10;
 // search that starts first (a #/discover?q= link) still finds them.
 let bottlesIn;
 const bottlesLoaded = new Promise(resolve => { bottlesIn = resolve; });
-export const markBottlesLoaded = () => bottlesIn();
+let bottlesAnswered = false;
+export const markBottlesLoaded = () => { bottlesAnswered = true; bottlesIn(); };
+/** Whether the list ranked is still on its way: David's wardrobe at boot (not one that failed to load), or a shared link's bottles. */
+export const listOnItsWay = () => (viewingDemo() && !bottlesAnswered) || Boolean(state.shared?.loading);
 
 /**
  * David's wardrobe (data/collection.json) and the catalog, into the state.

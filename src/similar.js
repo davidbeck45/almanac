@@ -24,6 +24,52 @@ const MAX_NOTES = 8;
 
 const noteKey = name => name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+// ---------- Misspellings ----------
+
+// Edits between two words (insert, delete, change, swap two neighbours), or
+// max + 1 once it's past max.
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
+      row.push(d);
+      best = Math.min(best, d);
+    }
+    if (best > max) return max + 1;
+    [prev2, prev] = [prev, row];
+  }
+  return prev[b.length];
+}
+
+// Whether b is a with two neighbouring letters swapped.
+function swapped(a, b) {
+  if (a.length !== b.length) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return i < a.length - 1 && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+}
+
+/** A word this short (iris, musk, rose) is misspelt only by a swap of two neighbours ("irsi"): any other edit turns too many short words into a note. */
+export const SHORT_WORD = 4;
+
+/**
+ * How many edits a misspelt `word` is from a `name` it could mean, or
+ * Infinity past what a slip runs to: one for a word of up to 6 letters, two
+ * for a longer one, a swap alone for one of SHORT_WORD, none for a shorter
+ * one. `letters`: the word's as typed, where `word` is its root.
+ */
+export function slipsTo(word, name, letters = word.length) {
+  if (word === name) return 0;
+  if (letters <= SHORT_WORD) return letters === SHORT_WORD && swapped(word, name) ? 1 : Infinity;
+  const max = letters <= 6 ? 1 : 2, d = editDistance(word, name, max);
+  return d > max ? Infinity : d;
+}
+
 // ---------- Note names ----------
 
 // Words Fragrantica spells its own way in note names, most of them pages of
@@ -34,7 +80,7 @@ const RESPELL = {
   hiacynth: 'hyacinth', cardamon: 'cardamom', cinammon: 'cinnamon', rhuburb: 'rhubarb', marshamallow: 'marshmallow',
   graperfuit: 'grapefruit', tabacco: 'tobacco', bloosom: 'blossom', lillac: 'lilac', massioa: 'massoia', 'acácia': 'acacia',
   camelia: 'camellia', pitosporum: 'pittosporum', civetta: 'civet', coton: 'cotton', anemona: 'anemone', cocktal: 'cocktail',
-  licor: 'liqueur',
+  licor: 'liqueur', rumenian: 'romanian',
 };
 const RESPELL_RE = new RegExp(`(^|[^a-zà-ÿ])(${Object.keys(RESPELL).join('|')})(?![a-zà-ÿ])`, 'g');
 // Whole names that read as something else as listed: "Lime (Linden) Blossom"
@@ -55,10 +101,16 @@ const RENAMED = {
  * glossary row, its votes) by the name its page gives it.
  */
 export function spellNote(name) {
+  const known = spelled.get(name);
+  if (known !== undefined) return known;
   const n = String(name).toLowerCase().replace(/[™®©]/g, '').replace(/\s+/g, ' ').trim();
   const one = RENAMED[n] ?? n.replace(/^([^(]*?)(?: or |, |\/).*$/, '$1').trim();
-  return (one || n).replace(RESPELL_RE, (_, before, word) => before + RESPELL[word]);
+  const said = (one || n).replace(RESPELL_RE, (_, before, word) => before + RESPELL[word]);
+  spelled.set(name, said);
+  return said;
 }
+// Kept by name: a wardrobe's pairs read the same few hundred over and over.
+const spelled = new Map();
 
 // Names for one note or accord, any of which finds them all: Discover's notes
 // search (an accord's name finds the accord, any other name a note) and the

@@ -1,7 +1,10 @@
 // Hash routes, so deep links and Back work without a server:
-//   #/wear/now | week[?plan=…] | occasion[/<id>] | trip | layer[?for=<occasion>&pair=<id>,<id>]
+//   #/wear/now | week[?plan=…] | occasion[/<id>] | trip
+//   #/wear/layer[?with=<id>&for=<occasion>&feel=<feel>&pair=<id>,<id>&more=<id>] (`try` for a pair picked there)
 //   #/wardrobe/owned | wishlist | worn | insights
 //   #/discover[?q=…&styles=…&seeds=…&…] (a bottle's style links: ?styles=<id>,<id>)
+//   #/notes/pairings[?n=<note>,<note>] | library[?q=…&shelf=…&season=…&place=…&sort=…]
+//   #/note/<note>
 //   #/bottle/<id>[?ctx=<context key>]
 //   #/compare/<id>,<id>[,<id>]
 //   #/settings
@@ -10,6 +13,7 @@
 // go() only changes the URL.
 
 import { occasionById } from '../occasions.js';
+import { materialById, materialOf } from '../note-names.js';
 
 export const HOME = '#/wear/now';
 
@@ -19,13 +23,23 @@ const LEGACY_VIEWS = { today: '#/wear/now', week: '#/wear/week', occasion: '#/we
 // (src/views/discover/query.js reads and writes them).
 const DISCOVER_KEYS = ['q', 'by', 'tab', 'styles', 'mode', 'seeds', 'season', 'time', 'lean', 'longevity', 'projection', 'safe', 'discontinued', 'mists'];
 // The query keys each kind of route keeps (a pane's under 'dest/pane'): the
-// Week's `plan` is a plan link's events to confirm (src/events.js parseEventText),
-// the Layer pane's `for` the occasion its pairs dress for and `pair` the two
-// bottles tried against each other (src/views/wear/layer.js).
-const QUERY_KEYS = { bottle: ['ctx'], discover: DISCOVER_KEYS, 'wear/week': ['plan'], 'wear/layer': ['for', 'pair'] };
+// Week's `plan` is a plan link's events to confirm (src/events.js parseEventText);
+// the Layer pane's `with` the bottle its pairs start from, `for` the occasion
+// they dress for, `feel` what the blend should be, `pair` the two bottles a link
+// names, `try` two picked on the pane and `more` the one of them to spray more
+// of (src/views/wear/layer.js);
+// Pairings' `n` the notes put down, and Library's what it's narrowed to (src/views/notes/).
+const QUERY_KEYS = {
+  bottle: ['ctx'], discover: DISCOVER_KEYS, 'wear/week': ['plan'], 'wear/layer': ['with', 'for', 'feel', 'pair', 'try', 'more'],
+  'notes/pairings': ['n'], 'notes/library': ['q', 'shelf', 'season', 'place', 'sort'],
+};
 // The panes that take an argument, and which ones they know: an unknown one
 // is dropped, so the shell rewrites the URL to the pane alone.
 const PANE_ARGS = { 'wear/occasion': id => Boolean(occasionById(id)) };
+// Where a note's page nobody knows leads.
+const LIBRARY = '#/notes/library';
+/** The note an id or any of its names means ("oud", "agarwood"), or null. */
+export const noteId = text => (materialById(text) ?? materialOf(text))?.id ?? null;
 
 /**
  * '#/wear/occasion/office' -> { dest: 'wear', pane: 'occasion', arg: 'office', query: {} }.
@@ -43,6 +57,8 @@ export function parseRoute(hash, panes) {
   const query = keep(dest);
   if (dest === 'bottle' && first) return { dest, pane: null, arg: first, query };
   if (dest === 'settings' || dest === 'guide') return { dest, pane: null, arg: null, query: {} };
+  // A note by its id; by another of its names the URL is rewritten to it.
+  if (dest === 'note') return noteId(first) ? { dest, pane: null, arg: noteId(first), query: {} } : parseRoute(LIBRARY, panes);
   // Up to three bottles side by side; the order they were picked in.
   if (dest === 'compare') return { dest, pane: null, arg: compareIds(first).join(',') || null, query: {} };
   const list = panes[dest];

@@ -11,8 +11,8 @@ import { notesHTML, noteAboutHTML, noteStanding, alsoIn } from '../src/views/bot
 const { fragrances } = JSON.parse(readFileSync(new URL('../data/collection.json', import.meta.url), 'utf8'));
 const byName = name => fragrances.find(f => f.name === name);
 const f = {
-  id: '7', name: 'Test', notes: { top: ['Calabrian bergamot', 'Pink Pepper'], mid: ['Mahogany'], base: ['Vanilla', 'Tennis Ball', 'Musk'] },
-  noteVotes: { 'Calabrian bergamot': 100, 'Pink Pepper': 70, Mahogany: 40, Vanilla: 20, Musk: 30 },
+  id: '7', name: 'Test', notes: { top: ['Calabrian bergamot', 'Pink Pepper'], mid: ['Wolfwood'], base: ['Vanilla', 'Tennis Ball', 'Musk'] },
+  noteVotes: { 'Calabrian bergamot': 100, 'Pink Pepper': 70, Wolfwood: 40, Vanilla: 20, Musk: 30 },
 };
 
 test('the section is registered once, where the pyramid always was', () => {
@@ -57,14 +57,27 @@ test('where a note sits and how voters rate it there', () => {
 });
 
 test('a note outside the glossary reads as its family, one nothing places says so, and both keep the way into Discover', () => {
-  const general = noteAboutHTML(f, 'Mahogany', { lib });
-  assert.match(general, /<h4 id="bp-note-name">Mahogany<\/h4>/);
+  const general = noteAboutHTML(f, 'Wolfwood', { lib });
+  assert.match(general, /<h4 id="bp-note-name">Wolfwood<\/h4>/);
   assert.match(general, /It’s a woody note\. Dry, warm and solid\./);
   assert.ok(!general.includes('What it is'));
   const none = noteAboutHTML(f, 'Tennis Ball', { lib });
   assert.match(none, /There’s no description of this one yet\./);
   assert.match(none, /A base note here/);
-  for (const html of [general, none]) assert.match(html, /class="link-btn note-find" href="#\/discover\?q=[^"]+">Find bottles with /);
+  for (const html of [general, none]) {
+    assert.match(html, /class="link-btn note-find" href="#\/discover\?q=[^"]+">Find bottles with /);
+    assert.ok(!html.includes('note-links'), 'the library has no page for it');
+  }
+});
+
+test('a note the library knows leads to its page and to what goes with it, by the material it is', () => {
+  for (const [note, id] of [['Calabrian bergamot', 'bergamot'], ['Pink Pepper', 'pink-pepper'], ['Vanilla', 'vanilla']]) {
+    const html = noteAboutHTML(f, note, { lib });
+    assert.match(html, new RegExp(`<div class="note-links"><a class="btn secondary compact" href="#/note/${id}">More about it</a><a class="btn secondary compact" href="#/notes/pairings\\?n=${id}">What goes with it</a></div>`), note);
+  }
+  assert.match(noteAboutHTML({ ...f, notes: { all: ['Agarwood (Oud)'] } }, 'Agarwood (Oud)', { lib }), /href="#\/note\/oud"/);
+  // Every note of every bottle of David's has one.
+  for (const b of fragrances) for (const note of Object.values(b.notes ?? {}).flat()) assert.match(noteAboutHTML(b, note, { lib }), /href="#\/note\/[a-z-]+">More about it</, `${b.name}: ${note}`);
 });
 
 test('while the glossary loads the panel says so, and when it didn’t arrive it says that', () => {

@@ -14,6 +14,7 @@ import { setTheme, theme, paint } from '../theme.js';
 import { esc, deg, plural, toastName } from '../ui.js';
 import { icon, segLinksHTML, messageHTML, FALLBACK_THUMB } from '../ui/components.js';
 import { parseRoute, routeHash, sameRoute, legacyHash, go, HOME } from './router.js';
+import { caughtUp } from './page-query.js';
 import { locationFromURL } from './early.js';
 import { askPool } from './pool.js';
 import { loadWants, setWant } from '../wishlist.js';
@@ -32,6 +33,7 @@ import {
 import * as wearView from '../views/wear.js';
 import * as wardrobeView from '../views/wardrobe.js';
 import * as discoverView from '../views/discover.js';
+import * as notesView from '../views/notes.js';
 import * as bottleView from '../views/bottle.js';
 import * as settingsView from '../views/settings.js';
 import * as compareView from '../views/compare.js';
@@ -43,10 +45,10 @@ const $ = sel => document.querySelector(sel);
 
 // ---------- The views ----------
 
-const VIEWS = [wearView, wardrobeView, discoverView, bottleView, settingsView, compareView, guideView];
+const VIEWS = [wearView, wardrobeView, discoverView, notesView, bottleView, settingsView, compareView, guideView];
 // The nav's destinations, in order, and every page a route can name.
-const DESTINATIONS = [wearView.wear, wardrobeView.wardrobe, discoverView.discover];
-const PAGES = Object.fromEntries([...DESTINATIONS, settingsView.settings, compareView.compare, guideView.guide].map(p => [p.id, p]));
+const DESTINATIONS = [wearView.wear, wardrobeView.wardrobe, discoverView.discover, notesView.notes];
+const PAGES = Object.fromEntries([...DESTINATIONS, notesView.note, settingsView.settings, compareView.compare, guideView.guide].map(p => [p.id, p]));
 const PANES = Object.fromEntries(DESTINATIONS.map(d => [d.id, (d.panes ?? []).map(p => p.id)]));
 
 // One map per kind of handler, from every view and from bottle-page sections
@@ -205,15 +207,17 @@ function renderTint() {
   $('meta[name="theme-color"]')?.setAttribute('content', top);
 }
 
-// Where each destination was last, so its tab goes back there.
-const lastRoute = {};
+// Where each destination was last, so its tab goes back there, and each of
+// its panes, for a sub-navigation that does the same (`keepPanes`).
+const lastRoute = {}, lastPane = {};
 
 // The rail's location button by name: what it does, then all it shows. Named
 // for the place alone, the weather under it never reached a screen reader.
 const navLocLabel = (loc, now) => `Change location: ${loc?.name ?? 'not set'}${loc && now ? `, ${deg(now.tempF)}, ${now.label}` : ''}`;
 
 function renderNav() {
-  const here = state.base?.dest;
+  // A page `under` a destination (a note's) lights its tab.
+  const here = PAGES[state.base?.dest]?.under ?? state.base?.dest;
   const now = state.wx?.now;
   const items = DESTINATIONS.map(d => {
     const href = routeHash(lastRoute[d.id] ?? parseRoute(`#/${d.id}`, PANES));
@@ -239,8 +243,9 @@ function currentPage() {
 // sticks under the top edge: the sub-navigation, and the gear on phones.
 function headHTML(page, pane, r) {
   const quiet = Boolean(page.hiddenHeading);
+  const at = p => (page.keepPanes && lastPane[`${page.id}/${p.id}`]) || { dest: page.id, pane: p.id };
   const sub = page.panes
-    ? segLinksHTML(page.panes.map(p => ({ href: routeHash({ dest: page.id, pane: p.id }), label: p.label, on: p.id === r.pane })), { label: `${page.label} views`, cls: 'subnav' })
+    ? segLinksHTML(page.panes.map(p => ({ href: routeHash(at(p)), label: p.label, on: p.id === r.pane })), { label: `${page.label} views`, cls: 'subnav' })
     : '';
   const gear = r.dest === 'settings' ? '' : `<a class="icon-btn gear-link" href="#/settings" aria-label="Settings">${icon.gear}</a>`;
   return `<header class="page-head${quiet ? ' quiet' : ''}">
@@ -288,13 +293,20 @@ function renderHero(r, page) {
   el.innerHTML = page.hero.render(r, state.heroAspect);
 }
 
-// Sideways strips marked data-keep-scroll (the shelves, the occasion strip)
-// keep their place through a re-render of the page or the bottle page.
-function keptScrolls(region) {
-  return new Map([...region.querySelectorAll('[data-keep-scroll]')].map(el => [el.dataset.keepScroll, el.scrollLeft]));
+// What a re-render of the page or the bottle page leaves as the reader had
+// it: sideways strips marked data-keep-scroll (the shelves, the occasion
+// strip) keep their place, and folds marked data-keep-open (a pair's notes)
+// stay open or closed. A mark names the thing, so another pair's starts afresh.
+const NOTHING_KEPT = { scrolls: new Map(), folds: new Map() };
+function keptAsRead(region) {
+  return {
+    scrolls: new Map([...region.querySelectorAll('[data-keep-scroll]')].map(el => [el.dataset.keepScroll, el.scrollLeft])),
+    folds: new Map([...region.querySelectorAll('details[data-keep-open]')].map(el => [el.dataset.keepOpen, el.open])),
+  };
 }
-function keepScrolls(region, kept) {
-  for (const el of region.querySelectorAll('[data-keep-scroll]')) el.scrollLeft = kept.get(el.dataset.keepScroll) ?? 0;
+function keepAsRead(region, { scrolls, folds }) {
+  for (const el of region.querySelectorAll('details[data-keep-open]')) el.open = folds.get(el.dataset.keepOpen) ?? el.open;
+  for (const el of region.querySelectorAll('[data-keep-scroll]')) el.scrollLeft = scrolls.get(el.dataset.keepScroll) ?? 0;
 }
 
 function renderPage() {
@@ -302,13 +314,14 @@ function renderPage() {
   const { r, page, pane } = currentPage();
   renderHero(r, page);
   const main = $('#main');
-  const kept = keptScrolls(main);
+  const kept = keptAsRead(main);
   const stuck = Boolean(main.querySelector('.head-bar.stuck'));
   // Every page ranks or counts David's wardrobe while it's the list, but
-  // Settings: without it, they say so, with Try again.
-  const unloaded = bottlesFailed && viewingDemo() && r.dest !== 'settings';
+  // Settings and the ones that stand `apart` from it (Notes): without it,
+  // they say so, with Try again.
+  const unloaded = bottlesFailed && viewingDemo() && r.dest !== 'settings' && !page.apart;
   main.innerHTML = `${headHTML(page, pane, r)}<div class="pane" data-pane="${esc(r.dest)}${r.pane ? `/${esc(r.pane)}` : ''}">${unloaded ? bottlesMissingHTML() : pane.render(app, r)}</div>`;
-  keepScrolls(main, kept);
+  keepAsRead(main, kept);
   watchHeadBar(stuck);
   main.classList.toggle('updating', state.updating);
   main.setAttribute('aria-busy', String(state.updating));
@@ -455,11 +468,11 @@ function renderBottle({ fresh = false, instant = false } = {}) {
   const reading = sameBottle && panel ? bottleView.readingAt(panel) : null;
   const focused = sameBottle && el.contains(document.activeElement) ? document.activeElement : null;
   const seen = inSight(focused);
-  const kept = sameBottle ? keptScrolls(el) : new Map();
+  const kept = sameBottle ? keptAsRead(el) : NOTHING_KEPT;
   const model = bottleModelFor(r);
   const opening = el.hidden;
   el.innerHTML = bottleView.bottlePageHTML(model, { modal });
-  keepScrolls(el, kept);
+  keepAsRead(el, kept);
   // Focus on its successor, else on the element with its id, else the close button: never the body.
   if (focused && !refocus(focused, '#bottle', { reveal: seen })) {
     ((focused.id && document.getElementById(focused.id)) || $('#bottle .bp-close'))?.focus({ preventScroll: true });
@@ -511,10 +524,12 @@ function closeBottle() {
 // ---------- Routing ----------
 
 // Where each page was left: by its route less a pane's argument (Occasion's
-// pick), so each of Discover's lists, its own query, keeps its own.
+// pick), so each of Discover's lists, its own query, keeps its own. A note's
+// page is its argument.
 const scrolls = new Map();
-const scrollKey = r => routeHash({ ...r, arg: null });
-const samePane = (a, b) => Boolean(a && b) && a.dest === b.dest && a.pane === b.pane;
+const pageArg = r => (r.dest === 'note' ? r.arg : null);
+const scrollKey = r => routeHash({ ...r, arg: pageArg(r) });
+const samePane = (a, b) => Boolean(a && b) && a.dest === b.dest && a.pane === b.pane && pageArg(a) === pageArg(b);
 let pushedBottle = false; // the bottle page's entry was pushed by the app
 
 // `restore`: a return to a page (the nav, the sub-navigation), which opens
@@ -543,6 +558,8 @@ let arriving = null;
 
 function transition(next, { quiet = false, instant = false, restore = false } = {}) {
   const prev = state.route;
+  // A bottle page closing onto the page it was over, which may have changed beside it.
+  if (prev?.dest === 'bottle' && next.dest !== 'bottle') next = caughtUp(next);
   if (sameRoute(arriving ?? prev, next)) return;
   // Another version took over mid-visit: the page reloads into it whole,
   // onto the route, which is in the URL already.
@@ -629,6 +646,7 @@ function setBase(next, { quiet = false, restore = false, keepScroll = false } = 
   state.base = next;
   state.armed = null; // a "Tap again to…" doesn't survive leaving its page
   lastRoute[next.dest] = next;
+  if (next.pane) lastPane[`${next.dest}/${next.pane}`] = next;
   const newPane = !prev || scrollKey(prev) !== scrollKey(next);
   if (newPane) settleToast();
   renderNav();
@@ -865,10 +883,11 @@ function listen() {
   }
 
   // Back online: a bottle page that couldn't load tries again, and so do
-  // the place's climate, a wardrobe that didn't load and a forecast that
-  // couldn't be had.
+  // the place's climate, the notes library, a wardrobe that didn't load and a
+  // forecast that couldn't be had.
   window.addEventListener('online', () => {
     retryClimate();
+    notesView.retryLibrary(app);
     if (state.route?.dest === 'bottle') retryBottle();
     if (bottlesFailed) retryBottles();
     if (state.loc && !state.loading && (state.error || state.wx?.stale)) refreshWeather();

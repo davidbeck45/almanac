@@ -11,7 +11,8 @@ import { performanceRating, steadyShares, isDisliked } from './engine.js';
 import { fromPool } from './fragrantica.js';
 import { journalStats } from './history.js';
 import { STYLES, STYLE_MIN, STYLE_LEAN, WEARS_CLOSE, styleScores, topOf, shownOf, closeOf, styleMix } from './scent-styles.js';
-import { centroid, sharedTraits, similarity, SYNONYMS } from './similar.js';
+import { centroid, sharedTraits, similarity, slipsTo, SHORT_WORD, SYNONYMS } from './similar.js';
+import { MATERIALS, materialOf } from './note-names.js';
 import {
   MIN_RATING, allow, allowContext, candidateQuality, cheaperTwin, familyIndex, genderLean, novelty, ownedVectors,
   poolNorms, poolRowOf, riskOf, signalsOf, valueSlope,
@@ -780,47 +781,23 @@ const addAlias = (word, more) => {
 for (const group of SYNONYMS) for (const word of group) addAlias(word, group.filter(w => w !== word));
 for (const [word, more] of Object.entries(BROADER)) addAlias(word, more);
 
-// A typo is read as the nearest name search knows: one edit away for a word
-// of up to 6 letters, two for longer ones (a swap counts one), from
-// TYPO_MIN_LETTERS. A word that names nothing is read so. One that names only
-// notes on under RARE_TERM bottles stays as typed, with the near name as a
-// suggestion when that's on TYPO_GAIN times as many: "vanila" is a misspelt
-// note on 43 bottles, but clover isn't clove. A word of TYPO_SWAP_LETTERS
-// (iris, musk, rose) is read so only through a swap of two neighbours
-// ("irsi"), and only when it names nothing: any other edit turns too many
-// short words into a note.
-const TYPO_MIN_LETTERS = 5;
-const TYPO_SWAP_LETTERS = 4;
+// The notes library's names (src/note-names.js). One typed whole finds every
+// name its note goes by, whatever the words ("woods": Woody Notes, "candy":
+// Bubble Gum). A longer name that means another note stays only when that's a
+// kind of it: clary sage is a sage and a blood orange an orange, but neither
+// orange blossom (another shelf of the library's) nor Mandarin Orange (the
+// library's Mandarin) is an orange, nor is Lime (Linden) Blossom a lime.
+const LIBRARY = new Map(MATERIALS.map(note => [roots(note.name).join(' '), note]));
+const NOTE_ROOTS = new Map(MATERIALS.map(note => [note, roots(note.name)]));
+
+// A typo is read as the nearest name search knows (slipsTo: a slip or two
+// away, a swap of neighbours for a word of four letters). A word that names
+// nothing is read so. One that names only notes on under RARE_TERM bottles
+// stays as typed, with the near name as a suggestion when that's on TYPO_GAIN
+// times as many: "vanila" is a misspelt note on 43 bottles, but clover isn't
+// clove. Four letters are read so only when they name nothing.
 const RARE_TERM = 100;
 const TYPO_GAIN = 10;
-
-// Edits between two words (insert, delete, change, swap two neighbours), or
-// max + 1 once it's past max.
-function editDistance(a, b, max) {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const row = [i];
-    let best = i;
-    for (let j = 1; j <= b.length; j++) {
-      let d = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d = Math.min(d, prev2[j - 2] + 1);
-      row.push(d);
-      best = Math.min(best, d);
-    }
-    if (best > max) return max + 1;
-    [prev2, prev] = [prev, row];
-  }
-  return prev[b.length];
-}
-
-// Whether b is a with two neighbouring letters swapped.
-function swapped(a, b) {
-  if (a.length !== b.length) return false;
-  let i = 0;
-  while (i < a.length && a[i] === b[i]) i++;
-  return i < a.length - 1 && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
-}
 
 // The note names search knows: the pool's and the wardrobe's, by their roots,
 // each with how many pool bottles carry it (`count`), and how many carry each
@@ -834,7 +811,7 @@ function noteVocabulary(ctx) {
     for (const a in r.accords ?? {}) accordCount.set(a, (accordCount.get(a) ?? 0) + 1);
   }
   const list = [...counts].map(([name, count]) => ({ name, roots: roots(name), count }));
-  list.known = new Set([...ACCORD_BY_ROOTS.keys(), ...list.map(v => v.roots.join(' ')), ...ALIAS_BY_ROOTS.keys()]);
+  list.known = new Set([...ACCORD_BY_ROOTS.keys(), ...list.map(v => v.roots.join(' ')), ...ALIAS_BY_ROOTS.keys(), ...LIBRARY.keys()]);
   list.words = [...list.known].filter(w => !w.includes(' '));
   list.accordCount = accordCount;
   return (ctx.memo.notes = list);
@@ -845,23 +822,24 @@ function noteVocabulary(ctx) {
 function termOf(text, vocab) {
   const runs = [text, ...(ALIAS_BY_ROOTS.get(roots(text).join(' ')) ?? [])].map(roots);
   const accords = new Set(runs.map(r => ACCORD_BY_ROOTS.get(r.join(' '))).filter(Boolean));
-  const matched = vocab.filter(v => runs.some(r => containsRun(v.roots, r)));
+  const meant = runs.map(r => LIBRARY.get(r.join(' '))).filter(Boolean);
+  const matched = vocab.filter(({ name, roots: words }) => {
+    const note = meant.length ? materialOf(name) : null, inName = list => runs.some(r => containsRun(list, r));
+    return meant.includes(note) || (inName(words) && (!note || (meant.some(m => m.group === note.group) && inName(NOTE_ROOTS.get(note)))));
+  });
   const reach = Math.max(0, ...[...accords].map(a => vocab.accordCount.get(a) ?? 0)) + matched.reduce((n, v) => n + v.count, 0);
   return { text, accords, notes: new Set(matched.map(v => v.name)), reach };
 }
 
-// The name a mistyped word most likely means (TYPO_MIN_LETTERS and up, or a
-// swap in a TYPO_SWAP_LETTERS word that names nothing), as a term reaching
+// The name a mistyped word most likely means (slipsTo), as a term reaching
 // more than `reach` × TYPO_GAIN bottles, or null.
 function retype(word, reach, vocab) {
-  if (/\d/.test(word)) return null;
-  const short = word.length < TYPO_MIN_LETTERS;
-  if (short && (word.length !== TYPO_SWAP_LETTERS || reach > 0)) return null;
-  const max = word.length <= 6 ? 1 : 2, w = root(word);
+  if (/\d/.test(word) || (word.length <= SHORT_WORD && reach > 0)) return null;
+  const w = root(word);
   let best = null;
   for (const entry of vocab.words) {
-    const d = short ? (swapped(w, entry) ? 1 : max + 1) : editDistance(w, entry, max);
-    if (d > max || d === 0) continue;
+    const d = slipsTo(w, entry, word.length);
+    if (!d || d === Infinity) continue;
     const term = termOf(entry, vocab);
     if (term.reach > Math.max(reach * TYPO_GAIN, 0) && (!best || d < best.d || (d === best.d && term.reach > best.term.reach))) best = { d, term };
   }

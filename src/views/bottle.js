@@ -18,7 +18,8 @@ import { isCustomId, shareToken } from '../custom.js';
 import { styleById } from '../scent-styles.js';
 import { pickGapLine, whyParts, whyNotes } from '../contrast.js';
 import { esc, deg, temp, matchPct, relativeDay, toastName } from '../ui.js';
-import { icon, img, bar, reasonsList, accordColor, wearButton, magDot, messageHTML, shelfHTML, pairBodyHTML } from '../ui/components.js';
+import { icon, img, bar, SEASON_COLORS, reasonsList, accordColor, wearButton, magDot, messageHTML, shelfHTML, pairBodyHTML } from '../ui/components.js';
+import { pairDepthHTML } from './pair-depth.js';
 import { askPool } from '../app/pool.js';
 import {
   state, findRecord, inSource, isActive, activeFragrances, sourceRecords, viewingDemo, nowSlot, canWear, wornId,
@@ -375,7 +376,6 @@ export function bottlePageHTML(model, { modal = true } = {}) {
 
 // ---------- Sections ----------
 
-const SEASON_COLORS = { winter: '#8fc7f0', spring: '#9be39a', summer: '#f6a08f', fall: '#f2b264', day: '#f5c451', night: '#8ea3d9' };
 const GENDER = { men: 'for men', women: 'for women', 'women and men': 'unisex' };
 // Why's bars, by the part of the score each shows (whyParts in src/contrast.js).
 const FACTOR_COLORS = { occasion: '#e7b6ff', season: '#9be39a', weather: '#8fc7f0', time: '#f5c451', quality: '#f2b264' };
@@ -520,8 +520,8 @@ function altsSection({ alts, ctx, ctxLabel, worn }) {
   return `<section class="bp-section"><h3>Also good for ${esc(inSentence(ctxLabel))}</h3>${shelfHTML(alts, ctx, { wornId: worn })}</section>`;
 }
 
-// The Layer pane with this bottle chosen (and the occasion, when the page came from one's list).
-const layerHash = ({ occasion, pair }) => routeHash({ dest: 'wear', pane: 'layer', query: { for: occasion?.id ?? '', pair: pair.join(',') } });
+// The Layer pane starting from this bottle (and dressing for the occasion, when the page came from one's list).
+const layerHash = ({ f, occasion }) => routeHash({ dest: 'wear', pane: 'layer', query: { with: f.id, for: occasion?.id ?? '' } });
 
 // Partners from the same collection (src/layering.js), heavier one sprayed first.
 // A list this long works out its pairings (n²) after the page draws, while
@@ -550,16 +550,17 @@ function layeringSection({ f, partners, ctx, occasion, active }) {
   }
   if (!partners) return '';
   const rows = partners.map(p => {
-    const o = p.fragrance;
+    const o = p.fragrance, [first, second] = p.first.id === f.id ? [f, o] : [o, f];
     return `<li class="pairing">
         <button class="pairing-head" data-action="open" data-ctx="${esc(ctx ?? '')}" data-id="${esc(o.id)}">
-          ${img(o)}<span><b>${esc(o.name)}</b><small>${esc(o.brand)}</small></span>${icon.chevron}
+          ${img(o)}<span><b>${esc(o.name)}</b><small>${esc(o.brand)}</small></span><span class="pairing-score">${Math.round(p.score * 100)}%<span class="visually-hidden"> as a pair</span></span>${icon.chevron}
         </button>
         ${pairBodyHTML(p, f)}
+        ${pairDepthHTML(first, second, p, { occasion })}
       </li>`;
   }).join('');
-  // One in the list being ranked can be tried against any other there (Wear › Layer).
-  const more = active ? `<p class="pairing-more"><a class="link-btn" href="${esc(layerHash({ occasion, pair: [f.id, ''] }))}" data-focus="bp-layer-more">Try it with any other bottle</a></p>` : '';
+  // One in the list being ranked goes on in Wear › Layer: more partners, ones that make it fresher or darker, any other bottle tried with it.
+  const more = active ? `<p class="pairing-more"><a class="link-btn" href="${esc(layerHash({ f, occasion }))}" data-focus="bp-layer-more">More to layer it with</a></p>` : '';
   return `<section class="bp-section"><h3>${title}</h3>${rows
     ? `<ul class="pairings">${rows}</ul>`
     : `<p class="muted small">Nothing else in this collection layers well with it${occasion ? ` for ${esc(occasion.phrase)}` : ''}.</p>`}${more}</section>`;

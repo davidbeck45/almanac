@@ -5,10 +5,10 @@
 #   bash .claude/skills/ui-check/gallery.sh [APP] [OUT] [NAME...]
 # APP defaults to http://127.0.0.1:5173/, OUT to shots/gallery. NAMEs pick
 # screens: now week occasion trip layer owned wishlist worn insights discover
-# bottle shop compare settings (shop: the page of a bottle not in the
-# wardrobe). Files are OUT/<theme>-<name>-<W>x<H>.png. dev/shoot.mjs's
-# lines about console errors, failed requests or waits that timed out go to
-# stderr, and the exit code is 1 when there were any.
+# pairings library note bottle shop compare settings (shop: the page of a
+# bottle not in the wardrobe). Files are OUT/<theme>-<name>-<W>x<H>.png.
+# dev/shoot.mjs's lines about console errors, failed requests or waits that
+# timed out go to stderr, and the exit code is 1 when there were any.
 set -u
 APP=${1:-http://127.0.0.1:5173/}
 OUT=${2:-shots/gallery}
@@ -27,6 +27,9 @@ SCREENS=(
   'worn|#/wardrobe/worn|.calendar'
   'insights|#/wardrobe/insights|.ins-pick'
   'discover|#/discover?styles=skin,clean,intimate|.bcard-name'
+  'pairings|#/notes/pairings?n=oud,rose|.nt-goes'
+  'library|#/notes/library|.nt-shelf .nt-chip'
+  'note|#/note/oud|.nt-stat'
   'bottle|#/bottle/70748|.bp-head'
   'shop|#/bottle/124649|.bc-verdict'
   'compare|#/compare/70748,85097|.cmp-table'

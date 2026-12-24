@@ -5,13 +5,14 @@ description: Add a bottle to David's wardrobe (data/collection.jsonl), refresh o
 
 # Add a bottle
 
-A new bottle changes what every pinned figure says about the wardrobe, so the job isn't done when the line is in: it's done when the suite, the date matrix and CLAUDE.md's figures agree with the new wardrobe again. The reasoning behind each step is in CLAUDE.md's "Collection data", "Fragrantica dataset" and "Engine" sections; this is the order to do it in.
+A new bottle changes what every pinned figure says about the wardrobe, so the job isn't done when the line is in: it's done when the suite, the date matrix and CLAUDE.md's figures agree with the new wardrobe again. The reasoning behind each step is in CLAUDE.md's "Collection data", "Fragrantica dataset", "Engine" and "The notes library" sections; this is the order to do it in.
 
 ## 1. Get its line
 
 - **In the Fragrantica dataset** (most bottles): find its id with `python3 scripts/decant.py similar "<name brand>"`, then `python3 scripts/decant.py add collection <id>` (use `catalog` for a friend's bottle, `originals` for a dupe's original). It appends or replaces the line. No browser.
 - **Newer than the dataset**: open its page with Claude in Chrome (David is logged in), run `scripts/fragrantica-extract.js` on the rendered page with the javascript tool, and append or replace that one JSON line in `data/collection.jsonl`. CLAUDE.md's Fragrantica gotchas apply (Cloudflare's check: ask David to click it).
 - Any accord the line has that `src/accords.js` lacks needs a row there and a `FAMILY_ALIAS` in `src/layering.js`; `test/accords.test.js` names them.
+- Any note no material names reads by its family alone, and counts for nothing in how the bottle layers: `test/notes.test.js` and `test/layering.test.js` name the ones that matter, and CLAUDE.md's "The notes library" says how to add one.
 
 ## 2. Its dupe and original
 
@@ -31,7 +32,7 @@ Before anything else, save the backtest: `node scripts/backtest.mjs --gaps --sav
 python3 scripts/decant.py extras
 npm run build:data
 npm run fit                 # accord weights; a weight moves only past its band
-node scripts/fit-layering.mjs   # the layering fit still at 67% and rho 0.1 or better
+node scripts/fit-layering.mjs   # the layering fit still at 71% and rho 0.1 or better
 npm test
 node scripts/backtest.mjs --gaps --against "$S/before.json"
 ```

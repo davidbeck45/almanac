@@ -302,6 +302,53 @@
   .pairing-facts > div { grid-template-columns: 52px 1fr; }
 }
 
+/* A few selects that say what's listed under them, each under its name: the
+   Layer pane's, the notes library's. Two a row on a phone, an odd one across both. */
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.choice { display: grid; gap: var(--s-1); min-width: 0; color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
+.choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.choice .trip-select { display: flex; }
+/* Over .trip-select's own size and padding, which come later (wear.css). */
+.choice .trip-select select { padding-right: var(--s-6); border-color: var(--border-field); font-size: var(--fs-body); font-weight: 500; text-overflow: ellipsis; }
+@container (min-width: 560px) {
+  .choices { grid-template-columns: repeat(3, minmax(0, 220px)); gap: var(--s-3); }
+  .choice:last-child:nth-child(odd) { grid-column: auto; }
+  .choice .trip-select select { font-size: var(--fs-headline); }
+}
+
+/* A fold (<details>): a line that opens what's under it, its chevron turning. */
+.fold > summary { display: inline-flex; align-items: center; min-height: var(--hit); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; cursor: pointer; }
+.fold > summary::before { content: ''; width: 7px; height: 7px; margin: 0 var(--s-3) 0 var(--s-1); border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform var(--dur-2); }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary::-webkit-details-marker { display: none; }
+@media (hover: hover) { .fold > summary:hover { color: var(--text-primary); } }
+
+/* A pair, note by note (src/views/pair-depth.js): what both bottles have, the
+   notes perfumers put together across the two, and what the score is made of. */
+.pair-depth { margin-top: var(--s-2); }
+.pd { container: pd / inline-size; display: grid; gap: var(--s-4); padding: var(--s-1) 0 var(--s-2); }
+.pd > div { min-width: 0; }
+.pd-label { margin: 0 0 var(--s-2); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; text-align: left; }
+.pd .muted.small { margin: var(--s-2) 0 0; }
+.pd-notes { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.pd-notes th { padding: 0 0 var(--s-1); color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 500; text-align: left; vertical-align: bottom; overflow-wrap: anywhere; }
+.pd-notes th:nth-child(2) { width: 52px; }
+.pd-notes tbody tr { border-top: 1px solid var(--border-subtle); }
+.pd-notes td { padding: 0; }
+.pd-times { color: var(--ambient); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.pd-note { display: flex; align-items: center; gap: var(--s-2); min-height: var(--hit); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.pd-note .nt-mark { width: 18px; }
+@media (hover: hover) { .pd-note:hover { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text-primary) 40%, transparent); text-underline-offset: 3px; } }
+.pd-parts .bar { grid-template-columns: minmax(0, 146px) minmax(0, 1fr) 40px; }
+.pd-moved { display: grid; gap: var(--s-1); margin-top: var(--s-3); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+/* A card on the narrowest phones: a note's name takes its mark's room ("Ambroxan"
+   broke mid-word beside it), and a part's bar goes under its name. */
+@container pd (max-width: 265px) {
+  .pd-note .nt-mark { display: none; }
+  .pd-parts .bar { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); }
+  .pd-parts .bar-track { grid-area: 2 / 1 / auto / -1; }
+}
+
 /* The match: a ring in the sky's color and the number. */
 .match {
   --p: 50;

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { datasetRows, readLists, parfumoName, partnerFinder, listPairs, rankLists, report, auc, spearman } from '../scripts/fit-layering.mjs';
+import { datasetRows, readLists, parfumoName, partnerFinder, listPairs, rankLists, report, affinityRange, auc, spearman } from '../scripts/fit-layering.mjs';
 import { layerPair, PART } from '../src/layering.js';
 
 const lines = name => readFileSync(new URL(`../data/${name}`, import.meta.url), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
@@ -83,21 +83,23 @@ test('the model ranks what members layer over what they don\'t, and goes with th
   const pairs = listPairs({ rows });
   assert.ok(pairs.length >= 70 && pairs.every(p => p.listed.size >= 3 && p.pool.length > 600), `${pairs.length} bases`);
   const out = await report(pairs);
-  // Fitted at 70.3% and rho 0.11 (December 2026, alike at half and complement a tenth; 69.1% and 0.12 at
-  // 0.4 and 0.2); the model before it, at 41% and -0.01.
-  assert.ok(out.model.auc >= 0.69, `a listed partner over an unlisted one ${(100 * out.model.auc).toFixed(1)}% of the time`);
+  // Fitted at 72.4% and rho 0.12 (late December 2026, with what perfumers put together, src/note-affinity.js);
+  // 70.3% and 0.11 with a table of families in the notes' place, 41% and -0.01 for the model before that.
+  assert.ok(out.model.auc >= 0.71, `a listed partner over an unlisted one ${(100 * out.model.auc).toFixed(1)}% of the time`);
   assert.ok(out.model.rho >= 0.1, `rho ${out.model.rho.toFixed(3)} against the consensus`);
   assert.ok(out.model.pairs >= 1300);
-  // What each part says alone: alike and the two "when" parts rank them, complement and base go with the consensus.
+  // What each part says alone: the notes most, then alike and the two "when" parts; base goes with the consensus.
   for (const key of ['alike', 'time', 'season']) assert.ok(out.parts[key].auc >= 0.62, `${key}: ${out.parts[key].auc}`);
-  for (const key of ['complement', 'base']) assert.ok(out.parts[key].rho > 0.03, `${key}: rho ${out.parts[key].rho}`);
+  assert.ok(out.parts.notes.auc >= 0.68 && out.parts.notes.auc > out.parts.alike.auc, `notes: ${out.parts.notes.auc}`);
+  assert.ok(out.parts.notes.rho > 0.07 && out.parts.base.rho > 0.07, `notes ${out.parts.notes.rho}, base ${out.parts.base.rho}`);
   assert.deepEqual(Object.keys(out.parts), Object.keys(PART));
-  // The old model's two ideas, each on its own: opposites in weight don't attract, and families that only
-  // complement each other rank a listed partner no better than a coin.
+  // The notes' part reads from about a tenth of the lists' pairs up to all but a twentieth (AFFINITY_FLOOR, AFFINITY_SPAN).
+  const [low, , high] = await affinityRange(pairs);
+  assert.ok(Math.abs(low - -0.06) < 0.015 && Math.abs(high - 0.1) < 0.015, `${low} to ${high}`);
+  // The old model's idea of one heavy bottle with one light: opposites in weight don't attract.
   const { heaviness } = await import('../src/accords.js');
   const contrast = rankLists(pairs, (a, b) => Math.abs(heaviness(a.accords) - heaviness(b.accords)));
   assert.ok(contrast.auc < 0.42, `one heavy with one light: ${contrast.auc}`);
-  assert.ok(Math.abs(out.parts.complement.auc - 0.5) < 0.03);
   // A score that knows nothing ranks at chance.
   assert.ok(Math.abs(rankLists(pairs, () => 0).auc - 0.5) < 1e-9);
 });
@@ -106,7 +108,8 @@ test('the wardrobe\'s own voted pairs rank well above its unvoted ones', () => {
   // The bottles with a list of their own: a vote between two of them was possible. The model before
   // this one ranked them at chance (0.47 in October 2026, 0.40 on these lists). 0.69 on 46 voted pairs
   // until Ombre Nomade's list (December 2026) added Ombre Nomade + Imagination, an oud-leather with a
-  // citrus tea the model scores 0.19: 0.678 on 48.
+  // citrus tea the model scores 0.19: 0.678 on 48, and 0.707 once the notes count by what perfumers
+  // put together.
   const records = new Map(['collection', 'catalog', 'originals'].flatMap(stem => JSON.parse(readFileSync(new URL(`../data/${stem}.json`, import.meta.url), 'utf8')).fragrances).map(f => [String(f.id), f]));
   const listed = lines('parfumo.jsonl').filter(l => l.layer.length && records.has(String(l.id)));
   const byPid = new Map(listed.map(l => [l.pid, l]));
@@ -119,5 +122,5 @@ test('the wardrobe\'s own voted pairs rank well above its unvoted ones', () => {
     }
   }
   assert.ok(pos.length >= 35 && neg.length >= 400, `${pos.length} voted, ${neg.length} not`);
-  assert.ok(auc(pos, neg) >= 0.67, `${pos.length} voted, ${neg.length} not, AUC ${auc(pos, neg).toFixed(3)}`);
+  assert.ok(auc(pos, neg) >= 0.69, `${pos.length} voted, ${neg.length} not, AUC ${auc(pos, neg).toFixed(3)}`);
 });

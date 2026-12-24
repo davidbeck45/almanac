@@ -25,9 +25,9 @@ import {
   countedWears,
 } from '../app/state.js';
 import { familyOf } from './bottle-dupes.js';
-import { checkPair, describeBottle } from '../blend.js';
+import { checkPair, describeBottle, verdictWord } from '../blend.js';
 import { pairingKept } from '../layering.js';
-import { verdictWord, layerHash } from './wear/layer.js';
+import { layerHash } from './wear/layer.js';
 import { riskLine } from './bottle-crowd.js';
 import { linkId, inSentence } from './bottle.js';
 import { liveHTML, speak } from './wardrobe/parts.js';

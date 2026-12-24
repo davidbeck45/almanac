@@ -144,6 +144,11 @@ test('a flag its mode doesn\'t read stops with what to do instead, not a quiet a
     [{ find: 'vanilla', occasion: 'date' }, /^--occasion doesn't apply to --find$/],
     [{ loc: '40.7,-74', pack: true, best: true }, /^--best ranks picks by fit alone \(today's, --week, --date or --why\); a trip's few bottles take turns$/],
     [{ layer: 'all', best: true }, /^--best ranks picks by fit alone \(today's, --week, --date or --why\), not --layer$/],
+    [{ loc: '40.7,-74', feel: 'fresh' }, /^--feel doesn't apply to today's picks; it goes with --layer, for the pairs that smell that way$/],
+    [{ describe: 'Liam', more: 'Liam' }, /^--more doesn't apply to --describe; it names the one of a pair to go heavier on, for --layer NAME --with NAME$/],
+    [{ note: 'oud', city: 'Paris' }, /^--city doesn't apply to --note$/],
+    [{ note: 'oud', top: '3' }, /^--top doesn't apply to --note$/],
+    [{ 'goes-with': 'oud', layer: 'Liam' }, /^--goes-with doesn't apply to --layer; ask one at a time$/],
     [{ city: 'Paris', loc: '48.9,2.3' }, /not both$/],
   ]) assert.match(misread(args) ?? 'answered', message, JSON.stringify(args));
   assert.deepEqual([modeOf({ check: 'X', style: 'skin' }), modeOf({ loc: '1,2', date: '2026-11-05' }), modeOf({ loc: '1,2' })], ['check', 'date', null]);
@@ -191,20 +196,20 @@ test('--layer says what each blend smells like, what it\'s for and how much of e
   assert.equal(blocks.length, 5);
   for (const block of blocks) {
     const lines = block.split('\n');
-    assert.match(lines[0], /^Liquid Brun \+ .+ \(\d+%\)$/);
+    assert.match(lines[0], /^Liquid Brun \+ .+ \(\d+%\): (a natural pair|worth trying|a stretch|not a natural pair)$/);
     assert.deepEqual(lines.slice(1).map(l => l.trim().split(':')[0]), ['Smells', 'Wears', 'For', 'Why', 'Spray'], block);
     assert.match(block, /Smells: .+\. (Both bring|.+ leads with) /);
     assert.match(block, /For: +(Made for|Good for|An everyday blend)/);
     assert.match(block, /Spray: +\d sprays? of .+ first, then \d of .+ on top\.$/);
     assert.doesNotMatch(block, /°|undefined|NaN/);
   }
-  assert.match(blocks[0], /^Liquid Brun \+ Rifaaqat \(100%\)\n {2}Smells: Warm, sweet and spicy\. Both bring vanilla and warm spice;/);
+  assert.match(blocks[0], /^Liquid Brun \+ Rifaaqat \(100%\): a natural pair\n {2}Smells: Warm, sweet and spicy\. Both bring vanilla and warm spice;/);
   assert.match(blocks[0], /Why: +Parfumo voters layer these two; /);
   // The same as data: the old fields, and the description's.
   const rows = JSON.parse(json.stdout);
   assert.deepEqual(rows.map(r => r.partner), blocks.map(b => b.match(/^Liquid Brun \+ (.+) \(/)[1]));
   for (const r of rows) {
-    assert.deepEqual(Object.keys(r).filter(k => !['parfumo', 'inspiredBy', 'change', 'projection'].includes(k)), ['bottle', 'partner', 'brand', 'score', 'sprayFirst', 'reasons', 'feel', 'smell', 'wear', 'for', 'sprays']);
+    assert.deepEqual(Object.keys(r).filter(k => !['parfumo', 'inspiredBy', 'change', 'projection'].includes(k)), ['bottle', 'partner', 'brand', 'score', 'verdict', 'sprayFirst', 'reasons', 'feel', 'smell', 'wear', 'for', 'sprays']);
     assert.ok([r.sprays.first.name, r.sprays.second.name].includes('Liquid Brun') && r.sprays.first.name === r.sprayFirst);
     assert.equal(r.for.occasions.length, OCCASIONS.length);
   }
@@ -213,11 +218,129 @@ test('--layer says what each blend smells like, what it\'s for and how much of e
   assert.equal(dressed.length, 4);
   for (const r of dressed) assert.ok(r.occasion === 'office' && r.occasionFit >= 0.6 && /^(Made|Good) for the office/.test(r.for.text), JSON.stringify([r.bottle, r.partner, r.for.text]));
   // Two bottles asked about by name get their verdict, however low it ranks.
-  assert.match(poor.stdout, /^Cream Velvet \+ Atlantis Extrait \(\d{1,2}%\)\n/);
-  assert.match(poor.stdout, /Why: +They peak in different seasons; Airy notes fight the caramel\.\n/);
+  assert.match(poor.stdout, /^Cream Velvet \+ Atlantis Extrait \(\d{1,2}%\): not a natural pair\n/);
+  assert.match(poor.stdout, /Why: +Perfumers put caramel with coconut 2\.\d times as often as chance; They peak in different seasons; Airy notes fight the caramel\.\n/);
   assert.equal(poor.stdout.trim().split('\n\n').length, 1);
   assert.deepEqual([itself.status, itself.stderr], [1, '--with "Liam" names Liam itself; give the bottle to layer it with\n']);
   assert.deepEqual([every.status, every.stderr], [1, '--with names the second bottle of a pair; give the first with --layer NAME\n']);
+});
+
+test('--layer --with lays a pair open note by note, says what makes its score and goes heavier on either bottle', async () => {
+  const pair = ['--layer', 'Cream Velvet', '--with', 'Liam'];
+  const [text, other, json, leaned, office, neither, alone] = await Promise.all([
+    run(...pair), run('--layer', 'Liam', '--with', 'Cream Velvet'), run(...pair, '--json'), run(...pair, '--more', 'Liam', '--json'),
+    run(...pair, '--more', 'Liam', '--occasion', 'office'), run(...pair, '--more', 'Aristo'), run('--layer', 'Liam', '--more', 'Liam'),
+  ]);
+  for (const r of [text, other, json, leaned, office]) assert.equal(r.status, 0, r.stderr);
+  const lines = text.stdout.trim().split('\n');
+  assert.match(lines[0], /^Cream Velvet \+ Liam \(\d\d%\): (a natural pair|worth trying)$/);
+  assert.deepEqual(lines.slice(1).map(l => l.trim().split(':')[0]), ['Smells', 'Wears', 'For', 'Why', 'Spray', 'Notes', 'Score']);
+  assert.match(text.stdout, /Notes: +Both have vanilla and tonka bean\. Put together often: caramel with vanilla 1\.\d×/);
+  assert.match(text.stdout, /Score: +Alike in scent \d+% \(weighs 30%\) · Notes that go together \d+% \(30%\) · Same time of day \d+% \(20%\) · Same seasons \d+% \(10%\)\. Parfumo’s votes add \d+ points\./);
+  assert.doesNotMatch(text.stdout, /°|undefined|NaN/);
+  // Asked the other way round, it's the same pair: its score, and the notes from the other side.
+  const [one] = JSON.parse(json.stdout), pct = out => out.stdout.match(/\((\d+)%\)/)[1];
+  assert.equal(pct(text), pct(other));
+  assert.match(other.stdout, /Put together often: vanilla with caramel 1\.\d×/);
+  assert.ok(one.notes.both.length && one.notes.meet.every(m => m.mine && m.theirs && m.times >= 1.15) && one.notes.rub.every(m => m.times <= 0.7));
+  assert.deepEqual(one.made.parts.map(p => p.key), ['alike', 'notes', 'time', 'season']);
+  assert.ok(one.verdict && one.made.moved.some(m => m.key === 'votes' && m.points > 0));
+  // Heavier on one: more of it goes on and it leads; the pair is as good as it was.
+  const [more] = JSON.parse(leaned.stdout), sprays = r => Object.fromEntries([r.sprays.first, r.sprays.second].map(s => [s.name, s.count]));
+  assert.equal(more.score, one.score);
+  assert.ok(sprays(more).Liam > sprays(one).Liam && sprays(more)['Cream Velvet'] < sprays(one)['Cream Velvet'], JSON.stringify([sprays(one), sprays(more)]));
+  assert.match(more.smell, /Liam leads with/);
+  assert.equal(more.more, 'Liam');
+  // One spray of each is the most the office takes, so there's nothing to lean, and it says so.
+  assert.equal(office.stderr, 'For the office one of each is the most, so there\'s nothing to go heavier on.\n');
+  assert.match(office.stdout, /Spray: +1 spray of .+ first, then 1 of .+ on top\./);
+  assert.deepEqual([neither.status, neither.stderr], [1, '--more "Aristo" names neither Cream Velvet nor Liam\n']);
+  assert.deepEqual([alone.status, alone.stderr], [1, '--more names the one of a pair to go heavier on; give the pair with --layer NAME --with NAME\n']);
+});
+
+test('--layer --feel lists what takes a bottle that way, or the pairs that come out so', async () => {
+  const [fresher, text, pairs, already, unknown, named] = await Promise.all([
+    run('--layer', 'Cream Velvet', '--feel', 'fresher', '--json'), run('--layer', 'Cream Velvet', '--feel', 'Fresh'),
+    run('--layer', 'all', '--feel', 'dark', '--json'), run('--layer', 'Cream Velvet', '--feel', 'sweeter'),
+    run('--layer', 'Liam', '--feel', 'zesty'), run('--layer', 'Liam', '--with', 'Rifaaqat', '--feel', 'fresh'),
+  ]);
+  for (const r of [fresher, text, pairs, already]) assert.equal(r.status, 0, r.stderr);
+  const rows = JSON.parse(fresher.stdout);
+  assert.ok(rows.length >= 2);
+  for (const r of rows) {
+    assert.ok(r.asked.feel === 'fresh' && r.asked.by > 0, r.partner);
+    assert.match(r.change, /^Fresher .*than Cream Velvet alone/, r.partner);
+  }
+  // The word or what it makes a bottle: one question.
+  assert.deepEqual(text.stdout.match(/^Cream Velvet \+ .+(?= \(\d)/gm).map(l => l.slice('Cream Velvet + '.length)), rows.map(r => r.partner));
+  for (const r of JSON.parse(pairs.stdout)) assert.ok(r.asked.feel === 'dark' && r.feel.includes('dark'), `${r.bottle} + ${r.partner}`);
+  assert.equal(already.stdout, 'Cream Velvet is sweet already, and nothing that goes with it takes it further.\n');
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /^Unknown feel "zesty"\. Pick one of: fresher, brighter, .+, darker\n$/);
+  assert.deepEqual([named.status, named.stderr], [1, '--feel finds the pairs that smell that way; --with names the pair already, so leave one out\n']);
+});
+
+test('--note prints a note’s page: what it is, what goes with it, the figures and the bottles that have it', async () => {
+  const [oud, json, typo, smell, smellJSON, none, every, everyJSON, demo] = await Promise.all([
+    run('--note', 'oud'), run('--note', 'Agarwood', '--json'), run('--note', 'vanila'), run('--note', 'leathery'), run('--note', 'leathery', '--json'),
+    run('--note', 'xyzzy'), run('--note', 'all'), run('--note', 'all', '--json'), run('--note', 'citrus', '--demo', '--json'),
+  ]);
+  for (const r of [oud, json, typo, smell, smellJSON, every, everyJSON, demo]) assert.equal(r.status, 0, r.stderr);
+  assert.match(oud.stdout, /^Oud \(Wood, base note\): in [\d,]+ perfumes, \d+(st|nd|rd|th) most used of \d+\n {2}Smells: Dark, woody and animal/);
+  for (const label of ['What it is', 'Where it comes from', 'What it does', 'Layering it', 'Worth knowing', 'How it’s listed', 'Where it sits', 'When it’s worn', 'Who it’s sold to', 'Over the years', 'How clearly it smells', 'How it wears', 'What it’s part of']) {
+    assert.match(oud.stdout, new RegExp(`\\n {2}${label}: .+\\.?\\n`), label);
+  }
+  for (const label of ['Best known', 'Best loved', 'Houses that reach for it', 'Perfumers who do']) assert.match(oud.stdout, new RegExp(`\\n${label}: .+\\n`), label);
+  assert.match(oud.stdout, /\nGoes with \(2× is twice as often as chance\): Saffron 3\.0×, /);
+  assert.match(oud.stdout, /\nIn your bottles: \d+ of your \d+ bottles have oud, .+\n(?: {2}.+ \(.+\): .+\n)+Layer for it, in any weather:\n {2}.+ \+ .+ \(\d+%\): .+ brings the oud, /);
+  assert.match(oud.stdout, /\nFrom Le Decanteur's Fragrantica dataset \(CC BY-NC-SA 4\.0\)\.\n$/);
+  assert.doesNotMatch(oud.stdout, /undefined|NaN|null|\[object/);
+  // The same as data, by another of its names.
+  const data = JSON.parse(json.stdout);
+  assert.deepEqual([data.id, data.name, data.shelf, data.at], ['oud', 'Oud', 'Oud, leather and smoke', 'base']);
+  assert.ok(data.says.years.startsWith('On the rise') && data.known.length >= 5 && data.houses[0].has <= data.houses[0].of && data.near.includes('Saffron') && data.credit);
+  assert.ok(data.goesWith[0].name === 'Saffron' && data.goesWith[0].times > 2.5 && data.goesWith[0].does && data.rarelyWith.every(r => r.times < 1));
+  assert.ok(data.yours.bottles.length && data.yours.bottles.every(b => b.strength && b.listedAs) && data.yours.layer.every(l => l.score >= 0.4 && l.brings && l.smells));
+  // A slip is read as the note meant, saying so; a word for a smell lists the notes that have it.
+  assert.equal(typo.stderr, 'Reading "vanila" as vanilla.\n');
+  assert.match(typo.stdout, /^Vanilla \(/);
+  assert.match(smell.stdout, /^(Leather \(|No note goes by "leathery"; \d+ smell so)/);
+  assert.ok(JSON.parse(smellJSON.stdout).credit);
+  assert.deepEqual([none.status, none.stderr], [1, 'No note in the library goes by "xyzzy", or smells of it. --note all lists them.\n']);
+  // Every note, by shelf.
+  const all = JSON.parse(everyJSON.stdout);
+  assert.equal(all.shelves.reduce((n, s) => n + s.notes.length, 0), all.notes);
+  assert.match(every.stdout, new RegExp(`^${all.notes} notes on ${all.shelves.length} shelves, most used first:\\n`));
+  for (const { label, notes } of all.shelves) assert.ok(every.stdout.includes(`  ${label} (${notes.length}): ${notes[0].name}`), label);
+  // Over the demo's list, a bottle first-time visitors never see isn't named.
+  assert.ok(!JSON.parse(demo.stdout).yours.bottles.some(b => b.name === 'Jake'));
+});
+
+test('--goes-with answers for one note or up to four put down together', async () => {
+  const [one, two, json, both, five, unknown, blank] = await Promise.all([
+    run('--goes-with', 'vanilla', '--top', '3'), run('--goes-with', 'oud and rose'), run('--goes-with', 'oud, rose', '--json'), run('--goes-with', 'vanilla', '--json'),
+    run('--goes-with', 'oud, rose, vanilla, musk, amber'), run('--goes-with', 'oud, xyzzy'), run('--goes-with', ' , '),
+  ]);
+  for (const r of [one, two, json, both]) assert.equal(r.status, 0, r.stderr);
+  // One note: its best partners, what each does to it, the ways to take it.
+  assert.match(one.stdout, /^What goes with vanilla\n/);
+  assert.equal(one.stdout.split('\nBest with it (')[1].split('\n\n')[0].split('\n').length - 1, 3, '--top 3');
+  assert.match(one.stdout, /\n {2}Coconut 1\.\d× softens it: .+ \([\d,]+ perfumes have both; in \d+ of yours\)\n/);
+  assert.match(one.stdout, /\nWhat you could do with it:\n(?: {2}\S.+: .+ \d\.\d×.*\n)+/);
+  assert.match(one.stdout, /\nTop to bottom:\n {2}Top: .+\n {2}Heart: .+\n {2}Base: .*Vanilla/);
+  // Several: how they stand with each other first, then what goes with all of them.
+  assert.match(two.stdout, /^What goes with oud and rose\n {2}Oud and rose: Good friends\. [\d,]+ perfumes have both, .+ as often as chance\.\n/);
+  assert.match(two.stdout, /\n {2}Saffron 2\.\d× spices them up: .+ \(with oud 3\.0×, with rose 1\.\d×; in \d+ of yours\)\n/);
+  assert.match(two.stdout, /\nLayer for them, in any weather:\n {2}.+ brings the oud, .+ the rose\. /);
+  for (const r of [one, two]) assert.doesNotMatch(r.stdout, /undefined|NaN|null|\[object/);
+  const data = JSON.parse(json.stdout), plain = JSON.parse(both.stdout);
+  assert.deepEqual(data.notes.map(n => n.id), ['oud', 'rose']);
+  assert.ok(data.between.length === 1 && data.between[0].word === 'Good friends' && data.best[0].name === 'Saffron' && data.best[0].with.Oud > data.best[0].with.Rose);
+  assert.ok(data.ways.every(w => w.notes.length && /them/.test(w.label)) && data.pyramid.length === 3 && data.credit);
+  assert.ok(!plain.between && 'mixes' in plain && plain.ways.every(w => /it/.test(w.label)));
+  assert.deepEqual([five.status, five.stderr], [1, 'Four notes is the most --goes-with takes at once; past that nearly nothing goes with all of them (got 5)\n']);
+  assert.deepEqual([unknown.status, unknown.stderr], [1, 'No note in the library goes by "xyzzy". --note all lists them.\n']);
+  assert.deepEqual([blank.status, blank.stderr], [1, '--goes-with takes a note, or up to four: "vanilla, tobacco"\n']);
 });
 
 test('--loc takes an optional name after the coordinates, like the app\'s ?loc=', () => {

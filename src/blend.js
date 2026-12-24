@@ -21,7 +21,7 @@
 import { accordNoun, heaviness } from './accords.js';
 import { steadyShares, performanceLevel, performanceRating, ratingAtLevel, occasionRaw, occasionPart, SEASONS, STAYS_CLOSE } from './engine.js';
 import { OCCASIONS, occasionById } from './occasions.js';
-import { profileOf, noteFamily, layerPicks, sayNote, sameMaterial } from './layering.js';
+import { profileOf, noteFamily, layerPair, layerPicks, layerPick, sayNote, sameMaterial } from './layering.js';
 import { sprayGuide } from './spray.js';
 import { weakLongevity } from './candidates.js';
 
@@ -439,14 +439,19 @@ const TOGETHER = 0.55;
 const PAIR_MAX = { office: 2, interview: 2, flight: 2, gym: 2, bedtime: 2, date: 4, cozy: 4, formal: 4, wedding: 4, festive: 4 };
 const PAIR_MOST = 5;
 
+/** Whether an occasion leaves room for more of one bottle than of the other (one of each is all the office takes). */
+export const canLean = occasion => (PAIR_MAX[typeof occasion === 'string' ? occasion : occasion?.id] ?? PAIR_MOST) > 2;
+
 /**
  * How much of each bottle of a pair to spray, `first` going on first:
  * { first: { fragrance, count, unit, alone: its own [lo, hi] }, second: {…}, where, text }. Each takes
  * about half its own spray guide for the window and occasion (sprayGuide, so
  * heat, cold, the occasion and your skin count), and the louder one gives way
- * when the pair would pass the most the occasion takes.
+ * when the pair would pass the most the occasion takes. `more`: the id of the
+ * one to go heavier on, which takes a spray over from the other, or one more
+ * where the other has none to spare (canLean).
  */
-export function blendSprays(first, second, conditions = null, occasion = null) {
+export function blendSprays(first, second, conditions = null, occasion = null, { more = null } = {}) {
   const key = typeof occasion === 'string' ? occasion : occasion?.id ?? null;
   const guides = [first, second].map(f => sprayGuide(f, conditions, occasion));
   const counts = guides.map(g => Math.max(1, Math.round(((g.sprays[0] + g.sprays[1]) / 2) * TOGETHER)));
@@ -456,6 +461,11 @@ export function blendSprays(first, second, conditions = null, occasion = null) {
     // The louder of the two that can still give one up.
     const i = counts[0] > 1 && (counts[1] === 1 || loud[0] >= loud[1]) ? 0 : 1;
     counts[i]--;
+  }
+  const lean = more === null ? -1 : [first, second].findIndex(f => String(f.id) === String(more));
+  if (lean >= 0 && canLean(key)) {
+    if (counts[1 - lean] > 1) counts[1 - lean]--;
+    if (counts[0] + counts[1] < most && counts[lean] < Math.max(2, guides[lean].sprays[1])) counts[lean]++;
   }
   const part = (fragrance, i) => ({ fragrance, count: counts[i], unit: guides[i].unit, alone: guides[i].sprays });
   const said = ({ count, unit }) => `${count} ${unit}${count === 1 ? '' : 's'}`;
@@ -475,16 +485,34 @@ export function blendSprays(first, second, conditions = null, occasion = null) {
  * layerPair's, else the heavier), `sprays` of each (blendSprays), `frag`'s
  * `share` of the mix at those counts and the blend as one `record`. What a
  * pair is called for an occasion and where it ranks for it both read this
- * one record, so the two never disagree.
+ * one record, so the two never disagree. `more`: blendSprays'.
  */
-function wornAs(frag, other, { conditions = null, occasion = null, first = null } = {}) {
+function wornAs(frag, other, { conditions = null, occasion = null, first = null, more = null } = {}) {
   const base = first ?? (heaviness(frag.accords) >= heaviness(other.accords) ? frag : other);
   const top = base === frag ? other : frag;
-  const sprays = blendSprays(base, top, conditions, occasion);
+  const sprays = blendSprays(base, top, conditions, occasion, { more });
   const presence = ({ count, alone }) => count / ((alone[0] + alone[1]) / 2);
   const baseShare = mixShare([presence(sprays.first), presence(sprays.second)]);
   const share = base === frag ? baseShare : 1 - baseShare;
   return { base, top, sprays, baseShare, share, record: blendRecord(frag, other, share) };
+}
+
+// A blend's feel, strongest first: its strongest word, then each bottle's own
+// (the lead's, `L`, then the other's) when the blend's doesn't speak for it (a
+// rich bottle's many families each come out small beside a simple one's few,
+// and it's still half of what you smell), then the next strongest, one a group.
+function feelsOf(L, A, profile) {
+  const feels = feelOf(profile).sort((x, y) => y.score - x.score);
+  const scoreIn = new Map(feels.map(f => [f.word, f]));
+  const feel = [];
+  const take = f => { if (f && feel.length < FEEL_WORDS && !feel.some(x => x.group === f.group)) feel.push(f); };
+  if (feels[0].score >= FEEL_MIN) take(feels[0]);
+  for (const side of [L, A]) {
+    const own = feelOf(side.profile).sort((x, y) => y.score - x.score).slice(0, 2);
+    if (feel.length && !own.some(f => feel.some(x => x.group === f.group)) && scoreIn.get(own[0].word).score >= FEEL_OWN) take(scoreIn.get(own[0].word));
+  }
+  for (const f of feels) if (f.score >= FEEL_MIN && f.score >= FEEL_NEAR * feels[0].score) take(f);
+  return feel.sort((x, y) => y.score - x.score);
 }
 
 /**
@@ -499,10 +527,12 @@ function wornAs(frag, other, { conditions = null, occasion = null, first = null 
  *      when it changes little), wear: { opening, drydown, text }, loud:
  *      how far it carries in a word or null, for: blendFor's, sprays:
  *      blendSprays', text: the lot as one paragraph }.
- * `first` is the bottle sprayed first (layerPair's; the heavier one when not given).
+ * `first` is the bottle sprayed first (layerPair's; the heavier one when not
+ * given), `more` the id of the one to go heavier on (blendSprays), and `feel`
+ * the word asked for (FEELS), which `change` leads with when the pair does it.
  */
-export function describeBlend(frag, other, { conditions = null, occasion = null, first = null } = {}) {
-  const { base, top, sprays, baseShare, share, record } = wornAs(frag, other, { conditions, occasion, first });
+export function describeBlend(frag, other, { conditions = null, occasion = null, first = null, more: leaning = null, feel: asked = null } = {}) {
+  const { base, top, sprays, baseShare, share, record } = wornAs(frag, other, { conditions, occasion, first, more: leaning });
   const [a, b] = [profileOf(frag), profileOf(other)];
   const profile = mixProfiles(a.profile, b.profile, share);
 
@@ -512,21 +542,7 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
   const [L, A] = lead === frag ? [a, b] : [b, a];
   const leadShare = lead === frag ? share : 1 - share;
 
-  // Its feel: the blend's strongest word, then each bottle's own when the
-  // blend's doesn't speak for it (a rich bottle's many families each come out
-  // small beside a simple one's few, and it's still half of what you smell),
-  // then the next strongest, one a group.
-  const feels = feelOf(profile).sort((x, y) => y.score - x.score);
-  const scoreIn = new Map(feels.map(f => [f.word, f]));
-  const feel = [];
-  const take = f => { if (f && feel.length < FEEL_WORDS && !feel.some(x => x.group === f.group)) feel.push(f); };
-  if (feels[0].score >= FEEL_MIN) take(feels[0]);
-  for (const side of [L, A]) {
-    const own = feelOf(side.profile).sort((x, y) => y.score - x.score).slice(0, 2);
-    if (feel.length && !own.some(f => feel.some(x => x.group === f.group)) && scoreIn.get(own[0].word).score >= FEEL_OWN) take(scoreIn.get(own[0].word));
-  }
-  for (const f of feels) if (f.score >= FEEL_MIN && f.score >= FEEL_NEAR * feels[0].score) take(f);
-  feel.sort((x, y) => y.score - x.score);
+  const feel = feelsOf(L, A, profile);
 
   // Kindred bottles: what both bring, then what each adds. Others: what the
   // lead is known by, then what the accent does to it (the families it adds
@@ -564,7 +580,7 @@ export function describeBlend(frag, other, { conditions = null, occasion = null,
   const alone = new Map(feelOf(a.profile).map(f => [f.word, f.score]));
   const moved = feelOf(profile).map(f => ({ ...f, by: f.score - alone.get(f.word) }));
   const more = [], lessOf = moved.filter(f => f.by <= -LESS).sort((x, y) => x.by - y.by)[0] ?? null;
-  for (const f of moved.filter(f => f.by >= MORE).sort((x, y) => y.by - x.by)) {
+  for (const f of moved.filter(f => f.by >= MORE).sort((x, y) => (y.word === asked) - (x.word === asked) || y.by - x.by)) {
     if (more.length < 2 && !more.some(x => x.group === f.group)) more.push(f);
   }
   const less = lessOf && !more.some(x => x.group === lessOf.group) ? lessOf : null;
@@ -763,15 +779,63 @@ const occasionOf = occasion => (typeof occasion === 'string' ? occasionById(occa
 // A pick for the occasion asked: its rank moved by the blend's fit there, and
 // where it stands for it (0 suits it, 1 fair, 2 not one for it), in
 // blendFor's own words and from the record it reads.
-function forOccasion(frag, pick, occasion, conditions) {
-  const { record } = wornAs(frag, pick.fragrance, { conditions, occasion, first: pick.first });
+function forOccasion(frag, pick, occasion, conditions, more = null) {
+  const { record } = wornAs(frag, pick.fragrance, { conditions, occasion, first: pick.first, more });
   const fit = occasionPart(occasionRaw(record, occasion, occasion.slot), occasion);
-  const rank = pick.rank + OCCASION_PULL * (fit - 0.5);
-  return { ...pick, rank, score: clamp(rank, 0, 1), occasionFit: fit, offOccasion: fit < OCCASION_OFF, occasionTier: fit >= SUITS ? 0 : fit >= OCCASION_OFF ? 1 : 2 };
+  const pull = OCCASION_PULL * (fit - 0.5), rank = pick.rank + pull;
+  return { ...pick, rank, score: clamp(rank, 0, 1), pull, occasionFit: fit, offOccasion: fit < OCCASION_OFF, occasionTier: fit >= SUITS ? 0 : fit >= OCCASION_OFF ? 1 : 2 };
 }
-// Best first: pairs that suit the weather before any that don't; for an
-// occasion, the pairs that suit it, then the fair ones, then the rest.
-const byFit = (x, y) => x.offWeather - y.offWeather || (x.occasionTier ?? 0) - (y.occasionTier ?? 0) || y.rank - x.rank;
+// Best first: pairs that suit the weather before any that don't; two scents
+// before one twice (as byPick orders them); for an occasion, the pairs that
+// suit it, then the fair ones, then the rest; for a feel, the ones that do
+// most for it move up (`order`).
+const byFit = (x, y) => x.offWeather - y.offWeather || x.tooAlike - y.tooAlike
+  || (x.occasionTier ?? 0) - (y.occasionTier ?? 0) || (y.order ?? y.rank) - (x.order ?? x.rank);
+
+// ---------- Asked for a feel ----------
+
+// The feels people ask a blend for by name, light to rich. The rest of
+// FEEL's words are close to one of these, or hardly ever a blend's.
+const ASKED = ['fresh', 'bright', 'aromatic', 'floral', 'fruity', 'powdery', 'sweet', 'creamy', 'warm', 'spicy', 'woody', 'dark'];
+/** What a pair can be asked to smell, light to rich: [{ id: 'fresh', more: 'fresher' }]. */
+export const FEELS = Object.freeze(ASKED.map(id => Object.freeze({ id, more: FEEL.find(([word]) => word === id)[1] })));
+/** A feel by its word or its comparative, in any case ("fresh", "Fresher", "more floral"), or null. */
+export const feelById = text => {
+  const said = String(text ?? '').trim().toLowerCase();
+  return FEELS.find(f => f.id === said || f.more === said) ?? null;
+};
+// What the feel asked for moves a pair up the list by: its score in the
+// blend, or how far the pair moves a bottle toward it, as it stands. That
+// runs to about 0.3, what separates a bottle's first partner from its tenth,
+// so a pair that turns it properly fresh passes one that hardly does, but not
+// one that barely goes together. The pair's own score doesn't move: how well
+// two bottles go together doesn't hang on what was asked.
+const FEEL_PULL = 1;
+const feelScore = (profile, word) => feelOf(profile).find(f => f.word === word).score;
+
+// A bottle's partners that make it more of a feel, by MORE at least (what its
+// blend's words say "fresher than X alone" from): each with `feelBy`, how far.
+function towardFeel(frag, picks, word, conditions, occasion) {
+  const own = profileOf(frag).profile, alone = feelScore(own, word);
+  return picks.map(pick => {
+    const { share } = wornAs(frag, pick.fragrance, { conditions, occasion, first: pick.first });
+    const feelBy = feelScore(mixProfiles(own, profileOf(pick.fragrance).profile, share), word) - alone;
+    return { ...pick, feelBy, order: pick.rank + FEEL_PULL * feelBy };
+  }).filter(pick => pick.feelBy >= MORE);
+}
+
+// The pairs of a list whose own words say a feel ("Fresh, warm and spicy.").
+function withFeel(rows, word, conditions, occasion) {
+  return rows.map(({ base, pair }) => {
+    const { base: first, top, share, baseShare } = wornAs(base, pair.fragrance, { conditions, occasion, first: pair.first });
+    const [a, b] = [profileOf(base), profileOf(pair.fragrance)];
+    const [L, A] = (baseShare >= LEAD_MIN ? first : top) === base ? [a, b] : [b, a];
+    const said = feelsOf(L, A, mixProfiles(a.profile, b.profile, share)).find(f => f.word === word);
+    return said && { base, pair: { ...pair, feelBy: said.score, order: pair.rank + FEEL_PULL * said.score } };
+  }).filter(Boolean).sort((x, y) => byFit(x.pair, y.pair));
+}
+
+// ---------- Lists ----------
 
 // The last answer: a page drawn twice asks twice.
 let lastPicks = { key: [], picks: [] };
@@ -779,20 +843,29 @@ let lastPicks = { key: [], picks: [] };
 /**
  * The best partners for `frag` among `collection` (layerPicks: for the
  * weather when `conditions` are given), each with `blend`, what the pair
- * smells like and is for (describeBlend). With an `occasion` (object or id)
+ * smells like and is for (describeBlend). They're chosen as this bottle's own
+ * (layerPicks), then listed and scored by the pair's own standing, so a pair
+ * reads the same here as when the two are asked about by name (checkPair).
+ * With an `occasion` (object or id)
  * the partners are the ones whose blend suits it: the pairs that suit it
  * first, then the fair ones, then any that aren't for it (`offOccasion`),
  * each by its rank moved by the blend's fit there (`occasionFit`), and the
- * description leads with how it does.
+ * description leads with how it does. With a `feel` (a FEELS id) only the
+ * partners that move `frag` that way are listed, the ones that do it most
+ * moved up (`feelBy`: how far).
  */
-export function blendPicks(frag, collection, limit = 3, conditions = null, { occasion = null } = {}) {
+export function blendPicks(frag, collection, limit = 3, conditions = null, { occasion = null, feel = null } = {}) {
   const asked = occasionOf(occasion);
-  const key = [frag, limit, conditions, asked, collection.length, ...collection];
+  const key = [frag, limit, conditions, asked, feel, collection.length, ...collection];
   if (key.length === lastPicks.key.length && key.every((k, i) => k === lastPicks.key[i])) return [...lastPicks.picks];
-  const ranked = asked
-    ? layerPicks(frag, collection, Infinity, conditions).map(p => forOccasion(frag, p, asked, conditions)).sort(byFit).slice(0, limit)
-    : layerPicks(frag, collection, limit, conditions);
-  const picks = ranked.map(p => ({ ...p, blend: describeBlend(frag, p.fragrance, { conditions, occasion: asked, first: p.first }) }));
+  const asAsked = picks => {
+    const dressed = asked ? picks.map(p => forOccasion(frag, p, asked, conditions)) : picks;
+    return (feel ? towardFeel(frag, dressed, feel, conditions, asked) : dressed).sort(byFit);
+  };
+  const mine = layerPicks(frag, collection, asked || feel ? Infinity : limit, conditions);
+  const all = collection.some(f => f.id === frag.id) ? collection : [...collection, frag];
+  const own = asAsked(mine).slice(0, limit).map(({ fragrance }) => ownStanding(mine.find(p => p.fragrance === fragrance), layerPick(fragrance, frag, all, conditions)));
+  const picks = asAsked(own).map(p => ({ ...p, blend: describeBlend(frag, p.fragrance, { conditions, occasion: asked, first: p.first, feel }) }));
   lastPicks = { key, picks };
   return [...picks];
 }
@@ -810,18 +883,19 @@ function ownStanding(here, there) {
 }
 
 /**
- * A collection's best pairs, best first: [{ base, pair }], `pair` as
- * blendPicks gives one for `base` (its `fragrance` the other bottle, with
- * `blend`), at the pair's own standing (ownStanding: what checkPair says of
- * the two, so a pair listed here reads the same asked about by name); a pair
- * is listed when either bottle would list the other, from the side that
- * ranks it lower, and no bottle is in more than PAIRS_EACH of them.
+ * Every pair of a collection at the pair's own standing (ownStanding: what
+ * checkPair says of the two, so a pair listed here reads the same asked
+ * about by name), best first: [{ base, pair }], from the side that ranks it
+ * lower, `pair` as layerPicks gives one for `base` (its `fragrance` the
+ * other bottle). A pair is here when either bottle would list the other;
+ * none has its reasons or its words yet (describePair), so choosing among
+ * hundreds is cheap.
  */
-export function bestPairs(collection, limit = 10, conditions = null, { occasion = null } = {}) {
+export function rankedPairs(collection, conditions = null, { occasion = null } = {}) {
   const asked = occasionOf(occasion);
   const sides = new Map();
   for (const f of collection) {
-    for (const found of layerPicks(f, collection, Infinity, conditions, { all: true })) {
+    for (const found of layerPicks(f, collection, Infinity, conditions, { all: true, bare: true })) {
       const key = [String(f.id), String(found.fragrance.id)].sort().join('+');
       sides.set(key, [...(sides.get(key) ?? []), { base: f, pair: found }]);
     }
@@ -833,12 +907,33 @@ export function bestPairs(collection, limit = 10, conditions = null, { occasion 
     const own = ownStanding(here, there);
     pairs.push({ base, pair: asked ? forOccasion(base, own, asked, conditions) : own });
   }
-  const used = new Map(), out = [];
-  for (const row of pairs.sort((x, y) => byFit(x.pair, y.pair))) {
+  return pairs.sort((x, y) => byFit(x.pair, y.pair));
+}
+
+/** A row of rankedPairs with its `reasons` and `blend`, what the two smell like together (describeBlend), on its pair. */
+export const describePair = ({ base, pair }, conditions = null, { occasion = null } = {}) => ({
+  base,
+  pair: {
+    ...pair,
+    reasons: pair.reasons ?? layerPair(base, pair.fragrance, conditions, { common: pair.common }).reasons,
+    blend: describeBlend(base, pair.fragrance, { conditions, occasion: occasionOf(occasion), first: pair.first }),
+  },
+});
+
+/**
+ * A collection's best pairs, best first: rankedPairs' with their words
+ * (`pair.blend`), `limit` at most, no bottle in more than PAIRS_EACH of them
+ * and never two that are nearly one scent twice (`tooAlike`: worn together
+ * they smell like either). With a `feel` (a FEELS id), only the pairs whose
+ * words say it.
+ */
+export function bestPairs(collection, limit = 10, conditions = null, { occasion = null, feel = null } = {}) {
+  const used = new Map(), out = [], all = rankedPairs(collection, conditions, { occasion });
+  for (const row of feel ? withFeel(all, feel, conditions, occasionOf(occasion)) : all) {
     const ids = [String(row.base.id), String(row.pair.fragrance.id)];
-    if (ids.some(id => (used.get(id) ?? 0) >= PAIRS_EACH)) continue;
+    if (row.pair.tooAlike || ids.some(id => (used.get(id) ?? 0) >= PAIRS_EACH)) continue;
     for (const id of ids) used.set(id, (used.get(id) ?? 0) + 1);
-    out.push({ base: row.base, pair: { ...row.pair, blend: describeBlend(row.base, row.pair.fragrance, { conditions, occasion: asked, first: row.pair.first }) } });
+    out.push(describePair(row, conditions, { occasion }));
     if (out.length === limit) break;
   }
   return out;
@@ -851,18 +946,45 @@ export function bestPairs(collection, limit = 10, conditions = null, { occasion 
  * (ownStanding), the same whichever of the two is `frag`; the reasons and
  * the description read from `frag`'s side. `collection` gives the notes too
  * common there to tie a pair together, and each bottle's all-round pairing.
+ * `more`: the id of the one to go heavier on (blendSprays), which the words
+ * and the occasion's fit read; the two's score is the same either way.
  */
-export function checkPair(frag, other, conditions = null, { occasion = null, collection = null } = {}) {
+export function checkPair(frag, other, conditions = null, { occasion = null, collection = null, more = null } = {}) {
   const asked = occasionOf(occasion);
-  const rest = (collection ?? []).filter(f => f.id !== other.id && f.id !== frag.id);
-  const seen = (a, b) => layerPicks(a, [b, ...rest], Infinity, conditions, { all: true }).find(p => p.fragrance.id === b.id);
-  const pick = ownStanding(seen(frag, other), seen(other, frag));
-  const scored = asked ? forOccasion(frag, pick, asked, conditions) : pick;
-  return { ...scored, blend: describeBlend(frag, other, { conditions, occasion: asked, first: pick.first }) };
+  const all = [frag, other, ...(collection ?? []).filter(f => f.id !== other.id && f.id !== frag.id)];
+  const pick = ownStanding(layerPick(frag, other, all, conditions), layerPick(other, frag, all, conditions));
+  const scored = asked ? forOccasion(frag, pick, asked, conditions, more) : pick;
+  return { ...scored, blend: describeBlend(frag, other, { conditions, occasion: asked, first: pick.first, more }) };
 }
 
-/** From this score two bottles are worth layering (Wear › Layer's "Worth trying"). */
+/** From this score two bottles are worth layering ("Worth trying"). */
 export const WORTH_TRYING = 0.55;
+const NATURAL = 0.75;
+const STRETCH = 0.4;
+
+/**
+ * What a pair's score reads as, for two bottles someone asked about: what
+ * holds it back first (this weather, the occasion asked for, two that are
+ * nearly one scent twice, whose score says they'd blend, not that the blend
+ * adds anything), else how well the two go together.
+ */
+export function verdictWord(pair, occasion = null) {
+  if (pair.offWeather) return 'Not for this weather';
+  if (pair.offOccasion && occasion) return `Not one for ${occasion.phrase}`;
+  if (pair.tooAlike) return 'Too alike to add much';
+  return pair.score >= NATURAL ? 'A natural pair' : pair.score >= WORTH_TRYING ? 'Worth trying' : pair.score >= STRETCH ? 'A stretch' : 'Not a natural pair';
+}
+
+// Whether a pair is worth offering with nothing said of how good it is.
+const holdsUp = (pair, occasion = null) => pair.score >= WORTH_TRYING && !pair.offWeather && !(pair.offOccasion && occasion) && !pair.tooAlike;
+
+/**
+ * What a listed pair says of itself beside its score: verdictWord's words for
+ * a bottle's partners or the pairs with a feel (`always`), which run further
+ * down than the best; for a collection's best pairs nothing, as each is a good
+ * one, save where a small collection's isn't.
+ */
+export const listedWord = (pair, occasion = null, always = false) => (always || !holdsUp(pair, occasion) ? verdictWord(pair, occasion) : '');
 
 /**
  * The pairs worth layering among a few bottles packed for a trip, best
@@ -870,14 +992,14 @@ export const WORTH_TRYING = 0.55;
  * judged as checkPair judges it within the whole `collection` (in any
  * weather: a trip has many). A pair is one more scent from the same bag,
  * so never two that are nearly one scent twice (`tooAlike`: Rifaaqat and
- * Terra score 0.64 together, and smell like either).
+ * Terra score 0.67 together, and smell like either).
  */
 export function bagLayers(packed, collection, { limit = 2 } = {}) {
   const out = [];
   for (let i = 0; i < packed.length; i++) {
     for (let j = i + 1; j < packed.length; j++) {
       const pair = checkPair(packed[i], packed[j], null, { collection });
-      if (pair.score >= WORTH_TRYING && !pair.tooAlike) out.push({ base: packed[i], pair });
+      if (holdsUp(pair)) out.push({ base: packed[i], pair });
     }
   }
   return out.sort((x, y) => y.pair.rank - x.pair.rank).slice(0, limit);

@@ -1,0 +1,296 @@
+/* Notes: Pairings (the bench where notes are put down, and what goes with
+   them), the Library (its shelves and rows) and a note's own page, drawn by
+   src/views/notes/. A note wears its mark wherever it shows: a perfume's
+   pyramid in three bands, the one it sits in lit in its shelf's color (--c).
+
+   The pages take a wider column than the others (--notes-col), as Discover
+   does, so the bench can sit beside its results. */
+
+body:is([data-route='notes'], [data-route='note']) .page > :is(#main, #foot) { --notes-col: 1120px; max-width: var(--notes-col); }
+
+/* ---------- The mark, and chips ---------- */
+
+.nt-mark { display: block; flex: none; width: 28px; }
+.nt-mark svg { width: 100%; height: auto; fill: var(--c); }
+
+.nt-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.nt-chips li { display: flex; min-width: 0; }
+.nt-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--s-3) 0 var(--s-2);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: var(--fs-footnote);
+  line-height: var(--lh-footnote);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color var(--dur-2), border-color var(--dur-2), transform var(--dur-1) var(--ease-out);
+}
+/* 36px drawn, 44px to tap: the rows of chips sit 8px apart, so no two overlap. */
+.nt-chip::before { content: ''; position: absolute; inset: min(0px, calc(50% - var(--hit) / 2)); }
+.nt-chip:active { transform: scale(0.97); }
+@media (hover: hover) { .nt-chip:hover { border-color: color-mix(in srgb, var(--text-primary) 26%, transparent); background: var(--surface-3); } }
+.nt-chip .nt-mark { width: 16px; }
+.nt-chip small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-variant-numeric: tabular-nums; }
+
+/* A small heading inside a card, and the lines a card ends on. */
+.nt-sub { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.nt-sub svg { width: 16px; height: 16px; flex: none; color: var(--ambient); }
+.nt-sub + .muted.small { margin: calc(-1 * var(--s-1)) 0 var(--s-3); }
+.nt-chips + .nt-sub, .nt-bottles + .nt-sub, .fold + .nt-sub, .nt-reach + .nt-sub, .nt-mixes + .nt-sub { margin-top: var(--s-5); }
+.nt-foot { margin-top: var(--s-4); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.nt-counted { margin-top: 0; }
+
+/* ---------- Pairings: the bench ---------- */
+
+.nt-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.nt-main { container: notes / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-4); min-width: 0; }
+@container page (min-width: 600px) { .nt-main { gap: var(--s-5); } }
+@container page (min-width: 940px) {
+  .nt-layout { grid-template-columns: 340px minmax(0, 1fr); align-items: start; gap: var(--s-5); }
+  .nt-bench {
+    position: sticky;
+    top: calc(var(--s-2) + var(--head-bar) + var(--s-4) + env(safe-area-inset-top));
+    max-height: calc(100vh - var(--head-bar) - var(--s-8));
+    max-height: calc(100dvh - var(--head-bar) - var(--s-8));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+.nt-bench { scroll-margin-top: var(--s-10); }
+.nt-lede { margin: 0 0 var(--s-3); text-wrap: pretty; }
+
+/* A note put down: its name opens its page, the × takes it off. */
+.nt-down { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-3); }
+.nt-put { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--surface-3); }
+.nt-put-name { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; min-height: 42px; padding-left: var(--s-3); border-radius: var(--r-pill); font-weight: 600; text-decoration: none; }
+.nt-put-name .nt-mark { width: 18px; }
+.nt-put-name span { overflow-wrap: anywhere; }
+@media (hover: hover) { .nt-put-name:hover { color: var(--ambient); } }
+.nt-put-x { width: 42px; height: 42px; color: var(--text-secondary); }
+.nt-put-x::after { background: none; }
+.nt-put-x svg { width: 14px; height: 14px; }
+.nt-full { margin: 0; }
+
+.nt-hits { display: grid; margin: var(--s-2) calc(-1 * var(--s-2)) 0; }
+.nt-hits-none { margin: var(--s-3) 0 0; }
+.nt-hit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); width: 100%; min-height: 52px; padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2); border-radius: var(--r-control); text-align: left; }
+.nt-hit .nt-mark { width: 22px; }
+.nt-hit > svg { width: 18px; height: 18px; color: var(--text-secondary); }
+@media (hover: hover) { .nt-hit:hover { background: var(--fill); } .nt-hit:hover > svg { color: var(--text-primary); } }
+/* The first is Enter's while the field has focus. */
+.nt-bench:has(#nt-q:focus) .nt-hits li:first-child .nt-hit { background: var(--fill); }
+.nt-hit-text { display: grid; min-width: 0; }
+.nt-hit-text b { font-weight: 600; }
+.nt-hit-text small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* What it is, or how each two get along. */
+.nt-about { display: grid; gap: var(--s-2); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--border-subtle); }
+.nt-about .muted.small, .nt-about .nt-sub { margin-block: 0; }
+.nt-more-link { justify-self: start; font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.nt-between { display: grid; gap: var(--s-3); }
+.nt-between li { display: grid; grid-template-columns: minmax(0, 1fr); }
+.nt-between-names { font-weight: 500; }
+.nt-between b { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
+.nt-between b[data-kind='good'] { color: var(--positive); }
+.nt-between b[data-kind='bad'] { color: var(--negative); }
+.nt-between small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* ---------- Pairings: where to start ---------- */
+
+.nt-classics { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s-2); }
+.nt-classics li { display: grid; }
+.nt-classic { display: grid; align-content: start; gap: var(--s-1); padding: var(--s-3) var(--s-4) var(--s-4); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); text-decoration: none; transition: background-color var(--dur-2), border-color var(--dur-2); }
+@media (hover: hover) { .nt-classic:hover { border-color: var(--border-strong); background: var(--surface-3); } }
+.nt-classic-marks { display: flex; gap: var(--s-1); margin-bottom: var(--s-1); }
+.nt-classic-marks .nt-mark { width: 20px; }
+.nt-classic b { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 600; }
+.nt-classic-line { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.nt-classic small { color: var(--text-primary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* ---------- Pairings: what goes with them ---------- */
+
+/* The results as they were, while a note just put down loads. */
+.nt-waiting { display: grid; gap: inherit; opacity: 0.45; }
+
+.nt-goes-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--s-6); }
+/* The name, its count and its + share a line; the words run under all three. */
+.nt-goes { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-content: start; align-items: center; gap: 0 var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--border-subtle); }
+.nt-goes:first-child { border-top: 0; }
+.nt-goes > .nt-mark { grid-row: 1 / span 3; align-self: start; margin-top: var(--s-2); }
+.nt-goes-text { display: contents; }
+.nt-goes h3 { grid-area: 1 / 2; }
+.nt-goes-smell, .nt-goes-facts { grid-column: 2 / -1; }
+.nt-goes h3 { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 600; }
+/* A row opens the note's page from anywhere on it but its +. */
+.nt-goes h3 a, .nt-row-text > a { text-decoration: none; }
+.nt-goes h3 a::after, .nt-row-text > a::after { content: ''; position: absolute; inset: 0; border-radius: var(--r-control); }
+:is(.nt-goes h3, .nt-row-text) > a:focus-visible { outline: none; }
+:is(.nt-goes h3, .nt-row-text) > a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .nt-goes:hover h3 a, .nt-row:hover .nt-row-text > a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text-primary) 40%, transparent); text-underline-offset: 3px; } }
+.nt-does { display: inline-block; color: var(--ambient); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 500; }
+.nt-goes-smell { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.nt-goes-facts { margin-top: var(--s-0); color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.nt-times { grid-area: 1 / 3; display: grid; justify-items: end; gap: var(--s-0); width: 46px; }
+.nt-times b { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nt-times i { display: block; width: 100%; height: 4px; border-radius: var(--r-pill); background: linear-gradient(90deg, var(--ambient) var(--w), var(--fill-strong) var(--w)); }
+.nt-plus { grid-area: 1 / 4; z-index: 1; margin-right: calc(-1 * var(--s-1)); }
+@container notes (min-width: 700px) {
+  .nt-goes-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nt-goes:nth-child(2) { border-top: 0; }
+}
+
+.nt-ways { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--s-5) var(--s-6); }
+.nt-ways h3 { font-size: var(--fs-body); line-height: var(--lh-body); font-weight: 600; }
+.nt-ways p { margin-bottom: var(--s-2); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.nt-ways + .muted.small { margin-top: var(--s-4); }
+
+/* Top to bottom: a stage a row, as the scent wears. */
+.nt-shape { display: grid; }
+.nt-shape li[data-at] { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--border-subtle); }
+.nt-shape li[data-at]:first-child { border-top: 0; }
+.nt-stage { display: grid; }
+.nt-stage b { font-weight: 600; }
+.nt-stage small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.nt-shape .gap .nt-stage b { color: var(--text-secondary); }
+.nt-stage-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); min-width: 0; }
+.nt-stage-notes .muted.small { margin: 0; }
+@container notes (min-width: 560px) { .nt-shape li[data-at] { grid-template-columns: 160px minmax(0, 1fr); } }
+
+.nt-rest { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s-5) var(--s-6); align-items: start; }
+
+/* ---------- Your bottles ---------- */
+
+.nt-bottles { margin-inline: calc(-1 * var(--s-2)); }
+.nt-bottles .row-text b { font-family: var(--display); font-style: italic; }
+.nt-owned { flex: none; padding: var(--s-0) var(--s-2); border-radius: var(--r-pill); background: color-mix(in srgb, var(--positive) 14%, transparent); color: var(--positive); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 600; }
+
+.nt-layer { display: grid; gap: var(--s-2); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--border-subtle); }
+.section-head + .nt-layer { margin-top: 0; }
+.nt-layer .nt-sub, .nt-layer .muted.small { margin-block: 0; }
+.nt-pairs { display: grid; gap: var(--s-2); }
+.nt-pair { display: grid; gap: var(--s-2); padding: var(--s-3); border-radius: var(--r-inset); border: 1px solid var(--border-subtle); background: var(--surface-2); text-decoration: none; transition: background-color var(--dur-2), border-color var(--dur-2); }
+@media (hover: hover) { .nt-pair:hover { border-color: var(--border-strong); background: var(--surface-3); } }
+.nt-pair-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); }
+.nt-pair-two { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); min-width: 0; }
+.nt-pair-bottle { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.nt-pair-bottle img { width: 26px; height: 30px; flex: none; object-fit: contain; filter: var(--drop-small); }
+.nt-pair-bottle b { font-family: var(--display); font-style: italic; font-weight: 600; overflow-wrap: anywhere; }
+.nt-pair-score { color: var(--ambient); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nt-pair-text { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+
+/* ---------- The library ---------- */
+
+/* Named for Discover's chips, which wrap in a container of this name. */
+.nt-lib { container: disc / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.nt-lib-lede { max-width: 62ch; color: var(--text-secondary); text-wrap: pretty; }
+.nt-lib-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-3); font-weight: 600; }
+.nt-lib-head .link-btn { font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 500; }
+.nt-lib-head + .nt-lib-lede { margin-top: calc(-1 * var(--s-3)); }
+
+.nt-shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--s-3); }
+.nt-shelf { display: grid; align-content: start; gap: var(--s-2); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 11%, transparent), transparent 132px), var(--surface-1); }
+.nt-shelf h2 { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); font-family: var(--display); font-size: var(--fs-title-3); line-height: var(--lh-title-3); font-weight: 600; letter-spacing: -0.01em; }
+.nt-shelf h2 a { position: relative; text-decoration: none; }
+.nt-shelf h2 a::before { content: ''; position: absolute; inset: min(0px, calc(50% - var(--hit) / 2)) 0; }
+@media (hover: hover) { .nt-shelf h2 a:hover { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--text-primary) 40%, transparent); text-underline-offset: 4px; } }
+.nt-shelf h2 small { flex: none; color: var(--text-secondary); font-family: var(--sans); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 500; letter-spacing: 0; }
+.nt-shelf p { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.nt-shelf .nt-chips { margin-top: var(--s-1); }
+
+.nt-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--s-6); padding-block: var(--s-2); }
+/* All 308 of them can be here: the ones out of sight wait to be drawn. */
+.nt-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--s-3); padding: var(--s-3) var(--s-1); border-top: 1px solid var(--border-subtle); content-visibility: auto; contain-intrinsic-size: auto none auto 86px; }
+.nt-row:first-child { border-top: 0; }
+.nt-row .nt-mark { margin-top: var(--s-0); }
+.nt-row-text > a { font-size: var(--fs-headline); line-height: var(--lh-headline); font-weight: 600; }
+.nt-row-text p { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); text-wrap: pretty; }
+.nt-row-text small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+@container disc (min-width: 760px) {
+  .nt-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nt-row:nth-child(2) { border-top: 0; }
+}
+
+/* ---------- A note's page ---------- */
+
+.nt-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); margin-top: calc(-1 * var(--s-3)); color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.nt-crumbs svg { width: 12px; height: 12px; color: var(--text-tertiary); }
+.nt-page, .nt-side-a, .nt-side-b { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s-4); min-width: 0; }
+@container page (min-width: 600px) { .nt-page, .nt-side-a, .nt-side-b { gap: var(--s-5); } }
+@container page (min-width: 940px) {
+  .nt-page { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: start; }
+  .nt-hero { grid-column: 1 / -1; }
+}
+
+.nt-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--s-3) var(--s-4); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 13%, transparent), transparent 220px), var(--surface-1); }
+.nt-mark.big { width: 56px; margin-top: var(--s-1); }
+.nt-hero-text { display: grid; gap: var(--s-2); min-width: 0; }
+.nt-hero-text > p { max-width: 66ch; }
+.nt-kind { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-weight: 600; }
+.nt-smell { font-family: var(--display); font-size: var(--fs-title-3); line-height: 26px; font-weight: 500; letter-spacing: -0.005em; text-wrap: pretty; }
+.nt-what { color: var(--text-secondary); text-wrap: pretty; }
+.nt-hero-text .muted.small { margin-block: 0; }
+.nt-hero .action-row { grid-column: 1 / -1; margin-top: var(--s-1); }
+@container page (max-width: 420px) { .nt-hero .action-row .btn { flex: 1 1 100%; } }
+@container page (min-width: 600px) {
+  .nt-hero { gap: var(--s-4) var(--s-6); padding: var(--s-6); }
+  .nt-mark.big { width: 112px; }
+  .nt-smell { font-size: var(--fs-title-2); line-height: 32px; }
+  .nt-hero .action-row { grid-column: 2; }
+}
+
+.nt-depth { display: grid; gap: var(--s-4); margin: 0; }
+.nt-depth dt { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-body); font-weight: 600; }
+.nt-depth dd { margin: 0; text-wrap: pretty; }
+@container page (min-width: 600px) { .nt-depth > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: var(--s-4); } }
+.nt-kinds { display: flex; flex-wrap: wrap; gap: var(--s-0) var(--s-4); }
+.nt-kinds small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-variant-numeric: tabular-nums; }
+.nt-depth .muted.small { margin-top: var(--s-1); }
+.nt-mixes { margin-top: var(--s-4); color: var(--text-secondary); }
+
+/* By the numbers: what each comes to in a sentence, then the bars it's read
+   from. The tick on a bar is the average perfume. */
+.nt-numbers { display: grid; gap: var(--s-4); }
+.nt-numbers .section-head { margin-bottom: 0; }
+.nt-stat { display: grid; gap: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--border-subtle); }
+.nt-stat .nt-sub { margin: 0; color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); }
+.nt-stat > p { text-wrap: pretty; }
+.nt-stat > .muted.small { margin-block: 0; }
+.nt-stat > :is(.nt-meter, .nt-decades, .chips) { margin-top: var(--s-1); }
+.nt-meter .bar { grid-template-columns: 68px minmax(0, 1fr) 44px; }
+.nt-meter .bar-track { position: relative; overflow: visible; }
+.nt-meter .bar-track i { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: var(--r-pill); background: var(--text-primary); }
+/* A bar a decade: the share of its perfumes that list the note. */
+.nt-decades { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-1); }
+.nt-decades li { display: grid; grid-template-rows: var(--lh-caption) 56px var(--lh-caption); justify-items: center; gap: var(--s-1); min-width: 0; }
+.nt-decades b { color: var(--text-primary); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nt-decades small { color: var(--text-secondary); font-size: var(--fs-caption); line-height: var(--lh-caption); white-space: nowrap; }
+.nt-column { display: flex; align-items: flex-end; width: 100%; max-width: 24px; border-bottom: 1px solid var(--border-strong); }
+.nt-column span { display: block; width: 100%; min-height: 1px; border-radius: var(--s-1) var(--s-1) 0 0; background: linear-gradient(0deg, color-mix(in srgb, var(--c) 62%, transparent), var(--c)); }
+
+.nt-reach { display: grid; }
+.nt-reach li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s-3); padding: var(--s-2) 0; border-top: 1px solid var(--border-subtle); }
+.nt-reach li:first-child { border-top: 0; }
+.nt-reach span { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.nt-reach small { color: var(--text-secondary); font-size: var(--fs-footnote); line-height: var(--lh-footnote); font-variant-numeric: tabular-nums; }
+
+/* ---------- Loading, and high contrast ---------- */
+
+.nt-sk { display: grid; gap: var(--s-3); }
+.nt-sk .w40:not(:first-of-type) { margin-top: var(--s-3); }
+.nt-shelf .sk-line { margin: var(--s-1) 0; }
+
+@media (forced-colors: active) {
+  .nt-mark svg { forced-color-adjust: none; fill: CanvasText; }
+  .nt-times i, .nt-column span, .nt-meter .bar-track i { forced-color-adjust: none; background: CanvasText; }
+  .nt-meter .bar-track i { background: Highlight; }
+}

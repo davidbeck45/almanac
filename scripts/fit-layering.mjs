@@ -15,8 +15,8 @@
 //   node scripts/fit-layering.mjs --match      look up each partner in the dataset (fills `id` in layering-partners.jsonl)
 //   node scripts/fit-layering.mjs --parts      what each part of the score, and a few it doesn't use, says on its own
 //   node scripts/fit-layering.mjs --json       the report's figures
-// Rerun after changing how pairs score (PAIRS, the part weights, the note
-// families) or refreshing the lists; test/layering-fit.test.js holds the
+// Rerun after changing how pairs score (the part weights, the note families,
+// the note evidence: scripts/notes.mjs --write) or refreshing the lists; test/layering-fit.test.js holds the
 // figures the model has to keep.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -297,6 +297,13 @@ export function rankListsBy(pairs, scores) {
 /** rankListsBy for one score: `score(base record, partner record)` -> { auc, rho, bases, pairs }. */
 export const rankLists = (pairs, score) => rankListsBy(pairs, (a, b) => ({ score: score(a, b) })).score;
 
+/** Where two bottles' notes stand by what perfumers put together: the 10th, 50th and 95th percentile of noteAffinity over the lists' pairs (AFFINITY_FLOOR and AFFINITY_SPAN's reach). */
+export async function affinityRange(pairs = listPairs()) {
+  const { noteAffinity } = await import('../src/layering.js');
+  const all = pairs.flatMap(({ record, pool }) => pool.map(p => noteAffinity(record, p.record))).sort((a, b) => a - b);
+  return [0.1, 0.5, 0.95].map(q => all[Math.floor(q * (all.length - 1))]);
+}
+
 /** The model's figures on the lists, and each of its parts' on its own. */
 export async function report(pairs = listPairs()) {
   const { layerPair, PART } = await import('../src/layering.js');
@@ -311,7 +318,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const { values: args } = parseArgs({ options: { match: { type: 'boolean' }, parts: { type: 'boolean' }, json: { type: 'boolean' } } });
   if (args.match) match();
   else {
-    const out = await report();
+    const pairs = listPairs(), out = await report(pairs);
     const pct = x => `${(100 * x).toFixed(1)}%`;
     if (args.json) console.log(JSON.stringify(out, null, 2));
     else {
@@ -320,6 +327,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       if (args.parts) {
         console.log('\nEach part on its own (its weight):');
         for (const [key, r] of Object.entries(out.parts)) console.log(`  ${key.padEnd(11)} ${pct(r.auc).padStart(6)}  rho ${r.rho.toFixed(3).padStart(6)}  (${out.weights[key]})`);
+        const [low, mid, high] = await affinityRange(pairs);
+        console.log(`\nNotes: the average over a pair's notes runs from ${low.toFixed(3)} (a tenth of pairs under it) through ${mid.toFixed(3)} to ${high.toFixed(3)} (a twentieth over it).`);
       }
     }
   }

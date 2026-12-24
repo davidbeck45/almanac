@@ -463,6 +463,28 @@ test('the suggestion pool’s files stay cached offline, however many dataset sh
   assert.equal(await w.get('data/fragrantica/x/0.json'), '', 'the oldest shards make room');
 });
 
+test('the notes looked up stay readable offline, whatever else comes and goes, and through a new version', async () => {
+  const max = Number(sw.match(/const DATA_MAX = (\d+)/)[1]);
+  const w = serviceWorker(), from = (path, version) => `/almanac/data/notes/${path} from the network (${version})`;
+  for (const path of ['index.json', 'oud.json']) assert.equal(await w.get(`data/notes/${path}`), from(path, 'v1'));
+  assert.ok(w.cached('almanac-notes', 'data/notes/oud.json'), 'in a cache of its own');
+  assert.equal(w.cached(sw.match(/const CACHE = '([\w-]+)'/)[1], 'data/notes/oud.json'), undefined);
+  for (let i = 0; i < max + 20; i++) await w.get(`data/fragrantica/x/${i}.json`);
+  w.net.online = false;
+  assert.equal(await w.get('data/notes/oud.json'), from('oud.json', 'v1'));
+  assert.equal(await w.get('data/notes/index.json'), from('index.json', 'v1'));
+  // One never looked up isn't there: the app says the library didn't load.
+  assert.equal(await w.get('data/notes/rose.json'), '');
+  // Back online, a saved one answers at once and is checked behind it.
+  w.net.online = true;
+  w.net.version = 'v2';
+  assert.equal(await w.get('data/notes/oud.json'), from('oud.json', 'v1'), 'the saved copy first');
+  assert.equal(await w.get('data/notes/oud.json'), from('oud.json', 'v2'));
+  assert.match(sw, /const KEEP = \[[^\]]*\bNOTES_CACHE\b/, 'a new version keeps it');
+  // Nothing of the library is part of a launch, or of the install.
+  assert.ok(![...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].some(([, path]) => path.startsWith('data/notes/')));
+});
+
 test('a climate archive that fails isn’t asked again by every pool question', async () => {
   const { state, localClimate, retryClimate } = await import('../src/app/state.js');
   const realFetch = globalThis.fetch;
